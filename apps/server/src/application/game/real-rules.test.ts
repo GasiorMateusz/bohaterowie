@@ -78,6 +78,45 @@ it('recruits only once for a repeated request', () => {
   expect(game.viewOf(0)?.viewVersion).toBe(2)
 })
 
+it('finishes the route of a disconnected player, with its fight', () => {
+  const { clock, game, send } = play(
+    withMilitia(
+      drawMatch({
+        map: ['A.......', ...Array<string>(6).fill('........'), '.......B'],
+        heroes: { a1: [2, 2], b1: [5, 2] },
+      }),
+      { a1: 9, b1: 3 },
+    ),
+  )
+  const route = path([3, 2], [4, 2], [5, 2])
+  send('a', { type: 'hero.move', heroId: 'a1', path: route })
+  game.drop('a')
+  const deliveries = route.map(() => {
+    clock.advance(stepIntervalMs)
+    return game.tick()
+  })
+  expect(deliveries).toMatchObject([
+    [],
+    [],
+    [
+      {
+        connectionId: 'b',
+        message: { type: 'combat.resolved', outcome: 'loss', winnerId: 'a' },
+      },
+    ],
+  ])
+
+  expect(game.admit('a2', { resumeToken: 'token-1' }).ok).toBe(true)
+  expect(JSON.parse(game.viewOf(0)?.ownPlayer ?? '').heroes).toMatchObject([
+    {
+      position: { x: 5, y: 2 },
+      activePath: null,
+      // 9 * 0.8 * 3 / 9 = 2.4 are lost.
+      army: { stacks: [{ unitTypeId: 'militia', count: 7 }] },
+    },
+  ])
+})
+
 describe('the end of a match', () => {
   const result = { winnerId: 'a', reason: 'town' }
 

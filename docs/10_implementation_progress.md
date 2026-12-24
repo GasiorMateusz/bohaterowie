@@ -5,20 +5,19 @@
 
 ## Status
 
-| Milestone            | Packages | Status                                                             |
-| -------------------- | -------- | ------------------------------------------------------------------ |
-| M0 — Foundation      | P0–P2    | Done                                                               |
-| M1 — Room, rules, UI | P3–P8    | Committed. Server reviewed; fixes in progress (see known problems) |
-| M2 — Map, movement   | P9, P12  | P9 committed, not reviewed. P12 in progress                        |
-| M3 — Economy, town   | P10, P13 | P10 committed, not reviewed. P13 in progress                       |
-| M4 — Combat, result  | P11      | In progress                                                        |
-| M5 — Integration     | P14–P16  | Not started                                                        |
+| Milestone            | Packages | Status                                                                              |
+| -------------------- | -------- | ----------------------------------------------------------------------------------- |
+| M0 — Foundation      | P0–P2    | Done                                                                                |
+| M1 — Room, rules, UI | P3–P8    | Server done and reviewed. Client committed, review in progress                      |
+| M2 — Map, movement   | P9, P12  | Server done and reviewed. Client committed, review in progress                      |
+| M3 — Economy, town   | P10, P13 | Server done and reviewed. Client committed, review in progress                      |
+| M4 — Combat, result  | P11      | Committed, review in progress                                                       |
+| M5 — Integration     | P14–P16  | P14: full matches played with two headless phones (capture, turn limit, disconnect) |
 
-**Next step:** fix the M1 review findings, finish P11 (`apps/server/src/application`) and P12/P13 (`apps/client`), then review M2–M4, each with a new reviewer.
+**Next step:** fix what the client review and the M4 review confirm, make the client close its connection when the page is left, repeat the live matches, then the final review (P15).
 
 ## Conventions
 
-- Module signatures were committed as stubs that call `notImplemented`. Replace the stub; keep the signature. A signature change goes through the orchestrator.
 - State is never mutated. Rules return `Result<T>` from `apps/server/src/kernel`, which also holds the clock and the random generator.
 - `config/balance.ts` holds every balance value. Modules receive the values as parameters and do not import the configuration.
 - ESLint enforces the module dependencies from section 2.1 of the plan.
@@ -56,6 +55,18 @@ None of these changes the rules, the protocol, or the scope.
 - A client may send 30 messages per second. The server remembers the last 2,000 requests of a match for repeated deliveries.
 - The client sends one command at a time, pings every 3 s, and stops reconnecting after the 60 s window plus 15 s.
 
+**Combat**
+
+- What a garrison owner sees of the enemy is judged again before each stage of an attack.
+- Capturing an undefended town sends only the match result, without a combat report.
+- A draw that empties a guard leaves it on the map with an empty army.
+- Units of the opponent are always sent in the order of the balance configuration, because the stored order would reveal earlier exchanges.
+
+**Client**
+
+- "Ready" needs a second press within 4 s, because it cannot be withdrawn.
+- With a hero selected, a tap on the own town is a move. The bottom bar always selects.
+
 **Tooling**
 
 - `@colyseus/sdk` is a development dependency of the server, for integration tests with real clients. It was already installed for the client. npm 11.6.2 crashed on `npm install`, so the entry was added by hand; `npm ci --dry-run` accepts it.
@@ -64,7 +75,6 @@ None of these changes the rules, the protocol, or the scope.
 
 ## Known problems
 
-- **Being fixed:** a resumed player can receive stale duplicates of map tiles when a tile changes directly after the resume (`writePrivateViews` in `session-room.ts`).
-- **Being fixed:** stopping the server can take about 15 s when a client reserved a seat and never joined.
+- **Being fixed:** after a player leaves the page, Chrome can keep the old connection alive for a while. The opponent then sees "playing", and the 60 s countdown starts late.
 - When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.

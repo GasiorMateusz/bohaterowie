@@ -206,6 +206,21 @@ it('shows a hero to the opponent as soon as it comes into sight', async () => {
   )
 })
 
+/** What the client already shows at the moment when each message arrives. */
+function recordViewsAtMessages(client: TestClient) {
+  const views: { hero: unknown; result: string | undefined }[] = []
+  for (const type of ['combat.resolved', 'match.ended']) {
+    client.room.onMessage(type, () => {
+      const [hero] = client.ownPlayer.heroes
+      views.push({
+        hero: [hero?.status, hero?.army.stacks[0]?.count],
+        result: client.view?.result,
+      })
+    })
+  }
+  return views
+}
+
 it('reports a hero fight and a capture to both players', async () => {
   server = await startServerWith({
     ...realEngine,
@@ -221,6 +236,8 @@ it('reports a hero fight and a capture to both players', async () => {
   })
   const [first, second] = await startMatch(server.port)
   const { id: winnerId } = first.ownPlayer
+  const viewsOfFirst = recordViewsAtMessages(first)
+  const viewsOfSecond = recordViewsAtMessages(second)
   const messagesArrive = (count: number) =>
     eventually(`both players have ${count} messages`, () =>
       [first, second].every(({ messages }) => messages.length === count),
@@ -280,6 +297,20 @@ it('reports a hero fight and a capture to both players', async () => {
     expect(client.messages[2]).toEqual(ended)
     expect(JSON.parse(client.view?.result ?? '')).toEqual(ended.result)
   }
+
+  // Each message follows the state that it is about. The winner of the second
+  // fight has lost floor(32 * 0.8 * 9 / 32) = 7 more.
+  const result = JSON.stringify(ended.result)
+  expect(viewsOfFirst).toEqual([
+    { hero: ['active', 32], result: '' },
+    { hero: ['active', 25], result },
+    { hero: ['active', 25], result },
+  ])
+  expect(viewsOfSecond).toEqual([
+    { hero: ['defeated', undefined], result: '' },
+    { hero: ['defeated', undefined], result },
+    { hero: ['defeated', undefined], result },
+  ])
 
   const next = await joinGame(server.port)
   expect(next.room.roomId).not.toBe(first.room.roomId)

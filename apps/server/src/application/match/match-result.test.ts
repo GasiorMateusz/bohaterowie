@@ -67,6 +67,21 @@ describe('the turn limit', () => {
     })
   })
 
+  it('counts the armies of all active heroes', () => {
+    const field = inLastTurn(
+      withMilitia(
+        drawMatch({ map, heroes: { a1: [6, 0], a2: [4, 0], b1: [0, 6] } }),
+        { a1: 1, a2: 10, b1: 6 },
+      ),
+    )
+    // 37 for resources and garrison; without the second hero, b would win.
+    expect(nextTurn(field).result).toEqual({
+      winnerId: 'a',
+      reason: 'turn_limit',
+      scoreByPlayer: { a: 48, b: 43 },
+    })
+  })
+
   it('counts the losses of a fight in the last step', () => {
     const field = inLastTurn(
       withMilitia(drawMatch({ map, heroes: { a1: [4, 4], b1: [5, 4] } }), {

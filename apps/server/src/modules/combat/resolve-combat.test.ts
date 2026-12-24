@@ -118,6 +118,10 @@ describe('resolveCombat', () => {
     expect(
       resolveCombat(army(25, 0, 1), army(21), rules).attacker.losses,
     ).toEqual(army(14).stacks)
+    // Strength 55 + 6 + 5 = 66 against 45: 55 * 0.8 * 45 / 66 = 30
+    expect(
+      resolveCombat(army(55, 3, 1), army(45), rules).attacker.losses,
+    ).toEqual(army(30, 1).stacks)
     // 100 * 0.55 = 55
     expect(
       resolveCombat(army(100), army(100), { ...rules, drawLossPercent: 55 })

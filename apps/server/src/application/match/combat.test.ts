@@ -2,6 +2,7 @@ import type { Army, CombatResolvedMessage, MapObject } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { countUnits, createArmy } from '../../modules/heroes/index.js'
 import {
+  cellsAround,
   deepFreeze,
   drawMatch,
   path,
@@ -133,6 +134,22 @@ describe('a fight between two heroes', () => {
       ])
     },
   )
+
+  it('is decided by the strength of the units and not by their number', () => {
+    // 2 archers and 4 knights have strength 24 against 23 militia.
+    const start = withHero(withMilitia(field, { b1: 23 }), 'a1', {
+      army: createArmy({ archer: 2, knight: 4 }),
+    })
+    const { state, messages } = tick(move(start, 'a1', path([6, 6])))
+    expect(state.heroes.b1?.status).toBe('defeated')
+    // Each stack loses 0.8 * 23 / 24 of its units, rounded down.
+    expect(state.heroes.a1?.army).toEqual(createArmy({ archer: 1, knight: 1 }))
+    expect(messages[0]?.message).toMatchObject({
+      outcome: 'win',
+      ownLosses: createArmy({ archer: 1, knight: 3 }).stacks,
+      enemyLosses: lost(23),
+    })
+  })
 
   it.each([
     ['a1', 'b1', path([6, 6]), path([5, 5])],
@@ -281,6 +298,21 @@ describe('a fight against a guard', () => {
       // The opponent is far away and must not notice anything.
       expect(JSON.stringify(projectPlayer(state, 'b', rules))).toBe(
         JSON.stringify(projectPlayer(start, 'b', rules)),
+      )
+    },
+  )
+
+  it.each(['C', 'N'])(
+    'lets the winner explore from its tile (%s)',
+    (symbol) => {
+      const start = drawMatch({
+        map: mapWith({ '6,6': symbol }),
+        heroes: { a1: [5, 5], b1: [12, 12] },
+      })
+      const won = advance(move(start, 'a1', path([6, 6])))
+      expect(won.heroes.a1?.position).toEqual({ x: 6, y: 6 })
+      expect(won.players.a?.explored).toEqual(
+        cellsAround(size, 4, [5, 5], [6, 6]),
       )
     },
   )
