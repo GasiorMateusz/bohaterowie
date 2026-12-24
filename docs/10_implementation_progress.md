@@ -8,13 +8,15 @@
 | Milestone            | Packages | Status                                                                              |
 | -------------------- | -------- | ----------------------------------------------------------------------------------- |
 | M0 — Foundation      | P0–P2    | Done                                                                                |
-| M1 — Room, rules, UI | P3–P8    | Server done and reviewed. Client committed, review in progress                      |
-| M2 — Map, movement   | P9, P12  | Server done and reviewed. Client committed, review in progress                      |
-| M3 — Economy, town   | P10, P13 | Server done and reviewed. Client committed, review in progress                      |
-| M4 — Combat, result  | P11      | Committed, review in progress                                                       |
-| M5 — Integration     | P14–P16  | P14: full matches played with two headless phones (capture, turn limit, disconnect) |
+| M1 — Room, rules, UI | P3–P8    | Done and reviewed. Open client findings are in the todo list                        |
+| M2 — Map, movement   | P9, P12  | Done and reviewed. Open client findings are in the todo list                        |
+| M3 — Economy, town   | P10, P13 | Done and reviewed. Open client findings are in the todo list                        |
+| M4 — Combat, result  | P11      | Done and reviewed                                                                   |
+| M5 — Integration     | P14–P16  | P14 done with two headless phones. The final review (P15) and the phone test remain |
 
-**Next step:** fix what the client review and the M4 review confirm, make the client close its connection when the page is left, repeat the live matches, then the final review (P15).
+**Scope decision by the project owner:** only blockers are fixed now. All other findings stay in the todo list below.
+
+**Next step:** final review for blockers (P15), then the test on two phones.
 
 ## Conventions
 
@@ -73,8 +75,41 @@ None of these changes the rules, the protocol, or the scope.
 - `packages/shared` exports types only, enforced by ESLint, because Node runs the built server against its TypeScript source.
 - The UI reads prices and limits from the server's balance configuration at build time (`define` in `vite.config.ts`), because the protocol does not carry them.
 
+## Todo
+
+Confirmed findings that are not blockers; the reviews found no blocker. Paths are relative to `apps/client/src`.
+
+**Important**
+
+- [ ] **Leaving the page:** Chrome can keep the old connection alive, in one run for more than 64 s. The opponent still sees "playing", and the 60 s countdown starts late. Close the connection on `pagehide` and return on `pageshow`.
+- [ ] **One tap, two actions:** a tap on the map can also press a button of the panel that opens under the finger, such as "×" or "Exchange" (`app/map-input.ts`).
+- [ ] **Match result skipped:** dialogs accept presses while they are still invisible, so a stray tap can skip the match result, and a double tap the next battle report (`style.css`, `status-dialog.ts`, `combat-modal.ts`).
+- [ ] **Old hints:** messages such as "You have ended your turn" stay after their reason is gone (`features/map/map-interaction.ts`).
+- [ ] **False "opened elsewhere":** a connection attempt that timed out can still arrive and replace the newer one. The player must then press "Continue here" (`network/colyseus-gateway.ts`, `session/game-client.ts`).
+
+**Minor**
+
+- [ ] A double tap on Ready in the lobby cancels itself (`features/lobby`).
+- [ ] A step of another hero counts as confirmation of a waiting command, so a second press on "Hire" shows an error (`session/app-state.ts`).
+- [ ] A finished match in one tab deletes the stored session of a newer tab (`session/game-client.ts`).
+- [ ] After a server restart, the message claims that the player did not return in time (`match-status-view-model.ts`).
+- [ ] After the end of a match, the HUD says "Not connected" and "Opponent: unknown" (`hud-view-model.ts`).
+- [ ] The chosen number of recruits can grow by itself when Gold comes in (`town-view-model.ts`, `ui-controller.ts`).
+- [ ] Waking the phone can close a healthy connection, which causes a short reconnect (`network/colyseus-gateway.ts`).
+- [ ] The text about long routes sounds as if the hero went on in the next turn (`selection-view-model.ts`).
+- [ ] A command that cannot be sent disappears without a message (`ui-controller.ts`, `town-screen.ts`).
+
+**Missing client tests**
+
+- [ ] Gateway: forwarding of state and of the three message types; stopping the ping timer on close.
+- [ ] `game-client.ts`: status guards of the buttons and of `send`; the retry between two rooms; reconnecting when only the public phase shows a match.
+- [ ] Keeping a route preview while another command waits; reuse of elements in `keyed-list.ts`.
+- [ ] Reconnect banner, "Continue here", end texts, resetting the recruit count, closing the exchange form, clearing an old rejection.
+- [ ] In a browser: pointer capture, `pointercancel`, `touch-action`, the moving pinch centre, and the camera staying where the player left it.
+
 ## Known problems
 
-- **Being fixed:** after a player leaves the page, Chrome can keep the old connection alive for a while. The opponent then sees "playing", and the 60 s countdown starts late.
 - When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.
+- On the development computer, Chrome often waits several seconds for a WebSocket on the computer's own LAN address, with the built version as well as with Vite. `127.0.0.1` and other clients are not affected. The probable cause is the traffic filter of G DATA Internet Security; this is not proven.
+- The user variable `PORT=8080` on that computer moves the server from port 3000 to 8080. Vite follows it.
