@@ -2,6 +2,7 @@ import { displayBalance } from './app/display-balance.js'
 import { startMapGame } from './app/map-game.js'
 import { mountOverlay } from './app/overlay.js'
 import { reportUnexpectedErrors } from './app/report-errors.js'
+import { UiController } from './app/ui-controller.js'
 import {
   createColyseusGateway,
   createLocalSessionStore,
@@ -14,8 +15,9 @@ async function start(): Promise<void> {
   reportUnexpectedErrors(overlay)
 
   const client = (await createFixtureClient()) ?? createLiveClient()
-  mountOverlay(overlay, client.store, client)
-  startMapGame(requireElement('game-container'), client.store)
+  const ui = new UiController(client.store, client)
+  mountOverlay(overlay, client.store, client, ui)
+  startMapGame(requireElement('game-container'), client.store, ui)
 }
 
 function createLiveClient(): GameClient {

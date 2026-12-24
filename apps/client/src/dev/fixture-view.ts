@@ -2,6 +2,7 @@ import type {
   Coord,
   Hero,
   MapObject,
+  OwnPlayerView,
   PlayerView,
   TileView,
   VisibleEnemyView,
@@ -50,12 +51,14 @@ export function createFixtureView(
   options: {
     viewVersion?: number
     firstHeroAt?: Coord
+    ownPlayer?: Partial<OwnPlayerView>
+    turn?: number
     visibleEnemies?: VisibleEnemyView[]
     explored?: (coord: Coord) => boolean
   } = {},
 ): PlayerView {
   const firstHeroAt = options.firstHeroAt ?? { x: 5, y: 13 }
-  const heroes = [
+  const heroes = options.ownPlayer?.heroes ?? [
     createHero('hero-1', firstHeroAt, 5),
     createHero('hero-2', fixtureTownPosition, 8),
   ]
@@ -70,7 +73,7 @@ export function createFixtureView(
   return {
     matchId: 'match-1',
     phase: 'active',
-    turn: 3,
+    turn: options.turn ?? 3,
     week: 1,
     viewVersion: options.viewVersion ?? 12,
     tiles: Array.from({ length: mapSize * mapSize }, (_, index) =>
@@ -97,6 +100,7 @@ export function createFixtureView(
         weeklyGrowth: { militia: 8, archer: 5, knight: 2 },
         availableRecruits: { militia: 8, archer: 5, knight: 2 },
       },
+      ...options.ownPlayer,
     },
     visibleEnemies: options.visibleEnemies ?? [
       {
@@ -115,10 +119,11 @@ export function createEnemyHero(id: string, position: Coord) {
   }
 }
 
-function createHero(
+export function createHero(
   id: string,
   position: Coord,
   movementRemaining: number,
+  inventory: string[] = [],
 ): Hero {
   return {
     id,
@@ -132,7 +137,7 @@ function createHero(
         { unitTypeId: 'archer', count: 3 },
       ],
     },
-    inventory: [],
+    inventory,
     activePath: null,
   }
 }

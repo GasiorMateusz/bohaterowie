@@ -1,21 +1,131 @@
+import type { UnitTypeId } from '@heroes/shared'
+import { createCombatModal, describeCombat } from '../features/battle/index.js'
+import {
+  createExchangeModal,
+  createSelectionPanel,
+  describeExchange,
+  describeSelection,
+} from '../features/heroes/index.js'
+import {
+  createBottomHud,
+  createTopHud,
+  describeBottomHud,
+  describeTopHud,
+} from '../features/hud/index.js'
 import { createLobbyScreen } from '../features/lobby/index.js'
-import { createMatchStatusOverlay } from '../features/match-status/index.js'
-import type { AppState, GameControls, ReadableStore } from '../session/index.js'
+import {
+  createNotices,
+  createStatusDialog,
+} from '../features/match-status/index.js'
+import { createTownScreen, describeTown } from '../features/settlement/index.js'
+import {
+  describeActionBlock,
+  type AppState,
+  type GameControls,
+  type ReadableStore,
+} from '../session/index.js'
+import { createElement } from '../ui/index.js'
+import { displayBalance } from './display-balance.js'
+import type { UiController, UiState } from './ui-controller.js'
+
+const unitTypeIds: UnitTypeId[] = Object.keys(displayBalance.units)
 
 /** Builds the HTML layers above the map and keeps them up to date. */
 export function mountOverlay(
   parent: HTMLElement,
   store: ReadableStore<AppState>,
   controls: GameControls,
+  ui: UiController,
 ): void {
   const lobby = createLobbyScreen(controls)
-  const matchStatus = createMatchStatusOverlay(controls)
-  parent.append(matchStatus.banner, matchStatus.dialog, lobby.element)
+  const topHud = createTopHud()
+  const mapNotices = createNotices(controls)
+  const selection = createSelectionPanel({
+    run(action) {
+      if (action.kind === 'openTown') ui.openTown()
+      else ui.openExchange(action.heroId, action.target)
+    },
+    close: () => ui.clearSelection(),
+  })
+  const bottomHud = createBottomHud({
+    pressHeroSlot: (heroId) => ui.pressHeroSlot(heroId),
+    pressTownShortcut: () => ui.pressTownShortcut(),
+    pressReady: () => ui.pressReady(),
+  })
+  const townNotices = createNotices(controls)
+  const town = createTownScreen(
+    {
+      showTab: (tab) => ui.showTownTab(tab),
+      close: () => ui.closeTown(),
+      setRecruitCount: (id, count) => ui.setRecruitCount(id, count),
+      send: (command) => void controls.send(command),
+    },
+    [townNotices.element],
+  )
+  const exchange = createExchangeModal({
+    moveUnits: (id, amount) => ui.moveUnits(id, amount),
+    moveItem: (id) => ui.moveItem(id),
+    approve(command) {
+      if (controls.send(command) === 'sent') ui.closeExchange()
+    },
+    cancel: () => ui.closeExchange(),
+  })
+  const combat = createCombatModal(() => controls.dismissCombat())
+  const statusDialog = createStatusDialog(controls)
 
-  const update = (state: AppState) => {
-    lobby.update(state)
-    matchStatus.update(state)
+  // Later layers cover earlier ones.
+  parent.append(
+    createElement('div', { className: 'game-screen' }, [
+      createElement('div', { className: 'game-screen__top' }, [
+        topHud.element,
+        mapNotices.element,
+      ]),
+      createElement('div', { className: 'game-screen__bottom' }, [
+        selection.element,
+        bottomHud.element,
+      ]),
+    ]),
+    town.element,
+    exchange.element,
+    combat.element,
+    statusDialog.element,
+    lobby.element,
+  )
+
+  const update = (app: AppState, local: UiState) => {
+    const { view } = app
+    const block = describeActionBlock(app)
+    lobby.update(app)
+    topHud.update(describeTopHud(app, displayBalance))
+    mapNotices.update(app)
+    townNotices.update(app)
+    selection.update(describeSelection(app, local.interaction, displayBalance))
+    bottomHud.update(
+      describeBottomHud(
+        app,
+        local.interaction.selection,
+        local.readyConfirmation,
+        displayBalance,
+      ),
+    )
+    town.update(
+      local.town && describeTown(app, local.town.counts, displayBalance),
+      local.town?.tab ?? 'garrison',
+    )
+    exchange.update(
+      local.exchange &&
+        view &&
+        describeExchange(local.exchange, view, {
+          unitTypeIds,
+          inventoryLimit: displayBalance.inventoryLimit,
+        }),
+      block && { text: block.text, isShown: block.kind !== 'pending' },
+    )
+    combat.update(describeCombat(app))
+    statusDialog.update(app)
   }
-  store.subscribe(update)
-  update(store.getState())
+  const updateAll = () => update(store.getState(), ui.store.getState())
+  store.subscribe(updateAll)
+  ui.store.subscribe(updateAll)
+  updateAll()
 }

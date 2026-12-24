@@ -1,10 +1,31 @@
-import type { ClientSynchronizedState, PlayerView } from '@heroes/shared'
+import type {
+  ClientCommandEnvelope,
+  ClientSynchronizedState,
+  CombatResolvedMessage,
+  Coord,
+  PlayerView,
+} from '@heroes/shared'
 import { connectionReplacedCode } from '../network/index.js'
 import { GameClient } from '../session/index.js'
 import { FakeConnection, FakeGateway } from './fake-gateway.js'
-import { createEnemyHero, createFixtureView } from './fixture-view.js'
+import {
+  createEnemyHero,
+  createFixtureView,
+  createHero,
+  fixtureTownPosition,
+} from './fixture-view.js'
+
+declare global {
+  interface Window {
+    /** Commands that the fixture received, for automated checks. */
+    fixtureCommands?: ClientCommandEnvelope[]
+  }
+}
 
 type Fixture = (gateway: FakeGateway) => Promise<void> | void
+
+const inTown = fixtureTownPosition
+const beforeTown: Coord = { x: 3, y: 16 }
 
 const fixtures: Record<string, Fixture> = {
   connecting: () => {},
@@ -23,10 +44,10 @@ const fixtures: Record<string, Fixture> = {
     update()
   },
   match: async (gateway) => {
-    await showMatch(gateway, createFixtureView())
+    await playMatch(gateway, createFixtureView())
   },
   siege: async (gateway) => {
-    await showMatch(
+    await playMatch(
       gateway,
       createFixtureView({
         firstHeroAt: { x: 14, y: 3 },
@@ -42,35 +63,104 @@ const fixtures: Record<string, Fixture> = {
       }),
     )
   },
-  walking: async (gateway) => {
-    const connection = await showMatch(gateway, createFixtureView())
-    let step = 0
-    setInterval(() => {
-      step += 1
-      const offset = Math.abs(3 - (step % 6))
-      connection.receiveState(
-        matchState(
-          createFixtureView({
-            viewVersion: 12 + step,
-            firstHeroAt: { x: 5 + offset - 3, y: 12 },
-          }),
-        ),
-      )
-    }, 250)
+  /** Both heroes can exchange, and one of them also with the garrison. */
+  exchange: async (gateway) => {
+    await playMatch(
+      gateway,
+      createFixtureView({
+        ownPlayer: {
+          heroes: [
+            createHero('hero-1', beforeTown, 5, ['item-2', 'item-3']),
+            createHero('hero-2', inTown, 8, ['item-4', 'item-5']),
+          ],
+        },
+      }),
+    )
+  },
+  /** The second hero is defeated and the town tile is free. */
+  defeated: async (gateway) => {
+    await playMatch(
+      gateway,
+      createFixtureView({
+        ownPlayer: {
+          heroes: [
+            createHero('hero-1', beforeTown, 0),
+            {
+              ...createHero('hero-2', inTown, 0),
+              status: 'defeated',
+              position: null,
+              army: { stacks: [] },
+            },
+          ],
+        },
+      }),
+    )
+  },
+  /** Heroes stand still; the version alone changes four times a second. */
+  busy: async (gateway) => {
+    const match = await playMatch(gateway, createFixtureView())
+    setInterval(() => match.show(match.view), 250)
+  },
+  rejected: async (gateway) => {
+    const { connection } = await playMatch(gateway, createFixtureView())
+    connection.receiveMessage({
+      type: 'command.rejected',
+      requestId: 'request-1',
+      error: {
+        code: 'INSUFFICIENT_RESOURCES',
+        message: 'You do not have enough resources.',
+        requestId: 'request-1',
+      },
+    })
+  },
+  combat: async (gateway) => {
+    const { connection } = await playMatch(gateway, createFixtureView())
+    connection.receiveMessage(combat('win', 'player-1'))
+    connection.receiveMessage(combat('loss', null))
+  },
+  'last-combat': async (gateway) => {
+    const match = await playMatch(gateway, createFixtureView())
+    match.show({
+      ...match.view,
+      phase: 'ended',
+      result: { winnerId: 'player-2', reason: 'town' },
+    })
+    match.connection.receiveMessage(combat('loss', 'player-2'))
   },
   reconnecting: async (gateway) => {
-    const connection = await showMatch(gateway, createFixtureView())
+    const { connection } = await playMatch(gateway, createFixtureView())
     connection.close(1006)
   },
+  /** The connection breaks five seconds after the start. */
+  dropping: async (gateway) => {
+    const { connection } = await playMatch(gateway, createFixtureView())
+    setTimeout(() => connection.close(1006), 5_000)
+  },
+  lost: async (gateway) => {
+    const { connection } = await playMatch(gateway, createFixtureView())
+    connection.close(1006)
+    setTimeout(
+      () =>
+        gateway.attempts[1]?.settle({
+          kind: 'refused',
+          code: 'MATCH_NOT_FOUND',
+        }),
+      1_200,
+    )
+  },
   replaced: async (gateway) => {
-    const connection = await showMatch(gateway, createFixtureView())
+    const { connection } = await playMatch(gateway, createFixtureView())
     connection.close(connectionReplacedCode)
   },
   ended: async (gateway) => {
-    await showMatch(gateway, {
-      ...createFixtureView(),
+    await playMatch(gateway, {
+      ...createFixtureView({ turn: 15 }),
       phase: 'ended',
-      result: { winnerId: 'player-1', reason: 'town' },
+      result: {
+        winnerId: 'player-1',
+        reason: 'turn_limit',
+        scoreByPlayer: { 'player-1': 74, 'player-2': 58 },
+      },
     })
   },
 }
@@ -95,19 +185,121 @@ export function startFixture(name: string): GameClient {
 
 async function connect(gateway: FakeGateway): Promise<FakeConnection> {
   const connection = new FakeConnection('fixture')
+  window.fixtureCommands = connection.sent
   gateway.attempts[0]?.settle({ kind: 'connected', connection })
   // The client starts to listen once the settled attempt has reached it.
   await new Promise((resolve) => setTimeout(resolve))
   return connection
 }
 
-async function showMatch(
+interface FixtureMatch {
+  connection: FakeConnection
+  view: PlayerView
+  show(view: PlayerView): void
+}
+
+/**
+ * Answers `hero.move` by walking and `turn.ready` by waiting; other commands
+ * are rejected. This only feeds the UI and does not repeat the game rules.
+ */
+async function playMatch(
   gateway: FakeGateway,
-  view: PlayerView,
-): Promise<FakeConnection> {
+  start: PlayerView,
+): Promise<FixtureMatch> {
   const connection = await connect(gateway)
-  connection.receiveState(matchState(view))
-  return connection
+  const match: FixtureMatch = {
+    connection,
+    view: start,
+    show(view) {
+      match.view = { ...view, viewVersion: match.view.viewVersion + 1 }
+      connection.receiveState(matchState(match.view))
+    },
+  }
+  connection.onSend = ({ command, requestId }) => {
+    switch (command.type) {
+      case 'hero.move':
+        walk(match, command.heroId, command.path)
+        return
+      case 'turn.ready':
+        setTimeout(() => showOwn(match, { ready: true }), 50)
+        return
+      default:
+        setTimeout(() => {
+          connection.receiveMessage({
+            type: 'command.rejected',
+            requestId,
+            error: {
+              code: 'ILLEGAL_ACTION',
+              message: 'The fixture does not support this action.',
+              requestId,
+            },
+          })
+        }, 50)
+    }
+  }
+  match.show(start)
+  return match
+}
+
+function walk(match: FixtureMatch, heroId: string, path: Coord[]): void {
+  const update = (position: Coord | null, rest: Coord[], cost: number) => {
+    const heroes = match.view.ownPlayer.heroes.map((hero) =>
+      hero.id === heroId
+        ? {
+            ...hero,
+            position: position ?? hero.position,
+            movementRemaining: hero.movementRemaining - cost,
+            activePath: rest.length === 0 ? null : rest,
+          }
+        : hero,
+    )
+    const { ownPlayer } = match.view
+    match.show(
+      createFixtureView({
+        ownPlayer: { ...ownPlayer, heroes },
+        visibleEnemies: match.view.visibleEnemies,
+      }),
+    )
+  }
+  const movement =
+    match.view.ownPlayer.heroes.find(({ id }) => id === heroId)
+      ?.movementRemaining ?? 0
+  setTimeout(() => update(null, path, 0), 50)
+  path.slice(0, movement).forEach((step, index) => {
+    const isLast = index + 1 === movement
+    setTimeout(
+      () => update(step, isLast ? [] : path.slice(index + 1), 1),
+      300 + index * 250,
+    )
+  })
+}
+
+function showOwn(
+  match: FixtureMatch,
+  change: Partial<PlayerView['ownPlayer']>,
+): void {
+  const ownPlayer = { ...match.view.ownPlayer, ...change }
+  match.show({ ...match.view, ownPlayer })
+}
+
+function combat(
+  outcome: CombatResolvedMessage['outcome'],
+  winnerId: string | null,
+): CombatResolvedMessage {
+  return {
+    type: 'combat.resolved',
+    combatId: `combat-${outcome}`,
+    outcome,
+    winnerId,
+    ownLosses: [
+      { unitTypeId: 'militia', count: outcome === 'win' ? 4 : 10 },
+      { unitTypeId: 'archer', count: outcome === 'win' ? 1 : 3 },
+    ],
+    ...(outcome === 'win'
+      ? { enemyLosses: [{ unitTypeId: 'militia', count: 10 }] }
+      : {}),
+    continuation: 'stopped',
+  }
 }
 
 function matchState(playerView: PlayerView): ClientSynchronizedState {
@@ -116,7 +308,7 @@ function matchState(playerView: PlayerView): ClientSynchronizedState {
       phase: playerView.phase,
       playerCount: 2,
       seats: [
-        { seat: 0, connected: true, ready: false },
+        { seat: 0, connected: true, ready: playerView.ownPlayer.ready },
         { seat: 1, connected: true, ready: false },
       ],
     },

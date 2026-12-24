@@ -26,3 +26,12 @@ export function createButton(
 export function setText(element: HTMLElement, text: string): void {
   if (element.textContent !== text) element.textContent = text
 }
+
+/** Shows the text, or hides the element when there is none. */
+export function setOptionalText(
+  element: HTMLElement,
+  text: string | null,
+): void {
+  element.hidden = text === null
+  setText(element, text ?? '')
+}

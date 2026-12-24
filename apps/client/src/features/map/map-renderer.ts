@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { tileCenter, tileSize } from './camera-framing.js'
+import type { OverlayDrawing, RouteDrawing } from './overlay-drawing.js'
 import type {
   MapDrawing,
   MarkerDrawing,
@@ -20,6 +21,13 @@ const tileColors: Record<TileLook, { visible: number; dimmed: number }> = {
 const peakColors = { visible: 0x5c5e63, dimmed: 0x2f3033 }
 
 const outline = 0x14181c
+const selectionColor = 0xffe14d
+/** Above every marker. */
+const routesDepth = 1_000
+const routeColors: Record<RouteDrawing['kind'], number> = {
+  active: 0x7fd4ff,
+  preview: 0xffe14d,
+}
 const ownColor = 0x1f6fd6
 const enemyColor = 0xcf2f2f
 
@@ -32,11 +40,16 @@ interface Marker {
 export class MapRenderer {
   readonly #scene: Phaser.Scene
   readonly #ground: Phaser.GameObjects.Graphics
+  /** Below the markers, so that the range does not hide them. */
+  readonly #range: Phaser.GameObjects.Graphics
+  readonly #routes: Phaser.GameObjects.Graphics
   readonly #markers = new Map<string, Marker>()
 
   constructor(scene: Phaser.Scene) {
     this.#scene = scene
     this.#ground = scene.add.graphics()
+    this.#range = scene.add.graphics()
+    this.#routes = scene.add.graphics().setDepth(routesDepth)
   }
 
   render(drawing: MapDrawing): void {
@@ -52,8 +65,37 @@ export class MapRenderer {
     })
   }
 
+  renderOverlay({ selected, range, routes }: OverlayDrawing): void {
+    const inset = 3
+    const side = tileSize - tileGap - 2 * inset
+    this.#range.clear().lineStyle(3, 0xffffff, 0.45).fillStyle(0xffffff, 0.16)
+    for (const { x, y } of range) {
+      const left = x * tileSize + inset
+      const top = y * tileSize + inset
+      this.#range
+        .fillRect(left, top, side, side)
+        .strokeRect(left, top, side, side)
+    }
+
+    this.#routes.clear()
+    for (const route of routes) drawRoute(this.#routes, route)
+    if (selected !== null) {
+      this.#routes
+        .lineStyle(5, selectionColor)
+        .strokeRoundedRect(
+          selected.x * tileSize + 1,
+          selected.y * tileSize + 1,
+          tileSize - 3,
+          tileSize - 3,
+          8,
+        )
+    }
+  }
+
   clear(): void {
     this.#ground.clear()
+    this.#range.clear()
+    this.#routes.clear()
     for (const { container } of this.#markers.values()) container.destroy()
     this.#markers.clear()
   }
@@ -242,4 +284,42 @@ function drawHero(graphics: Phaser.GameObjects.Graphics, color: number): void {
     .fillCircle(0, 0, 25)
     .fillStyle(color)
     .fillCircle(0, 0, 20)
+}
+
+/** Solid dots for this turn, hollow ones for later, and a cross at the end. */
+function drawRoute(
+  graphics: Phaser.GameObjects.Graphics,
+  { kind, from, path, reachable }: RouteDrawing,
+): void {
+  const color = routeColors[kind]
+  const points = [from, ...path].map(tileCenter)
+  points.slice(1).forEach((point, index) => {
+    const start = points[index] ?? point
+    const isReachable = index < reachable
+    graphics
+      .lineStyle(12, outline, isReachable ? 0.7 : 0.35)
+      .lineBetween(start.x, start.y, point.x, point.y)
+      .lineStyle(6, color, isReachable ? 1 : 0.5)
+      .lineBetween(start.x, start.y, point.x, point.y)
+  })
+  points.slice(1, -1).forEach((point, index) => {
+    const isReachable = index < reachable
+    graphics
+      .fillStyle(outline)
+      .fillCircle(point.x, point.y, 11)
+      .fillStyle(isReachable ? color : 0x6b7683)
+      .fillCircle(point.x, point.y, 8)
+  })
+  const end = points.at(-1)
+  if (end === undefined) return
+  const endColor = reachable >= path.length ? color : 0xb3c0cc
+  for (const [width, shade] of [
+    [14, outline],
+    [7, endColor],
+  ] as const) {
+    graphics
+      .lineStyle(width, shade)
+      .lineBetween(end.x - 13, end.y - 13, end.x + 13, end.y + 13)
+      .lineBetween(end.x - 13, end.y + 13, end.x + 13, end.y - 13)
+  }
 }

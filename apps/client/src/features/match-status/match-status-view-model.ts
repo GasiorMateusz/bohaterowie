@@ -1,3 +1,4 @@
+import type { MatchResult, PlayerId } from '@heroes/shared'
 import type { AppState } from '../../session/index.js'
 
 /** Shown above the map without blocking it. */
@@ -7,9 +8,28 @@ export function describeConnectionBanner({ status }: AppState): string | null {
     : null
 }
 
+export interface RejectionNotice {
+  text: string
+  code: string
+}
+
+export function describeRejection({
+  rejection,
+}: AppState): RejectionNotice | null {
+  if (rejection === null) return null
+  return {
+    text:
+      rejection.code === 'STALE_STATE'
+        ? 'The situation has changed. Check it and try again.'
+        : rejection.message,
+    code: rejection.code,
+  }
+}
+
 export interface MatchStatusDialog {
   title: string
   text: string
+  scores: { name: string; score: string }[]
   button: { action: 'returnToLobby' | 'takeSeatBack'; label: string }
 }
 
@@ -17,15 +37,18 @@ export interface MatchStatusDialog {
 export function describeMatchStatusDialog({
   status,
   view,
+  combatResults,
 }: AppState): MatchStatusDialog | null {
   if (status.kind === 'replaced') {
     return {
       title: 'Opened elsewhere',
       text: 'Your game continues in another tab or on another device.',
+      scores: [],
       button: { action: 'takeSeatBack', label: 'Continue here' },
     }
   }
-  if (status.kind !== 'ended') return null
+  // The player sees the last battle before its consequence.
+  if (status.kind !== 'ended' || combatResults.length > 0) return null
 
   const button = {
     action: 'returnToLobby',
@@ -35,14 +58,16 @@ export function describeMatchStatusDialog({
   if (result === null) {
     return {
       title: 'Disconnected',
-      text: 'You could not return to the match in time.',
+      text: 'You could not return to the match in time. The result is unknown.',
+      scores: [],
       button,
     }
   }
+  const ownId = view?.ownPlayer.id
   const outcome =
     result.winnerId === null
       ? 'draw'
-      : result.winnerId === view?.ownPlayer.id
+      : result.winnerId === ownId
         ? 'victory'
         : 'defeat'
   return {
@@ -52,9 +77,23 @@ export function describeMatchStatusDialog({
         outcome === 'victory'
           ? 'You captured the enemy town.'
           : 'Your town was captured.',
-      turn_limit: 'The turn limit was reached.',
+      turn_limit:
+        'The turn limit was reached. Gold, Wood, and units were counted.',
       disconnect: 'A player was disconnected for too long.',
     }[result.reason],
+    scores: describeScores(result, ownId),
     button,
   }
+}
+
+function describeScores(
+  { scoreByPlayer = {} }: MatchResult,
+  ownId: PlayerId | undefined,
+): MatchStatusDialog['scores'] {
+  return Object.entries(scoreByPlayer)
+    .map(([playerId, score]) => ({
+      name: playerId === ownId ? 'You' : 'Opponent',
+      score: String(score),
+    }))
+    .sort((a, b) => b.name.localeCompare(a.name))
 }

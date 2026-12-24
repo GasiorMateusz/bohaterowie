@@ -1,0 +1,161 @@
+import type { ArmyEndpoint, Coord, HeroId, PlayerView } from '@heroes/shared'
+import { describeActionBlock, type AppState } from '../../session/index.js'
+import { describeArmy, describeResources, heroName } from '../../ui/labels.js'
+import type { MapInteraction } from '../map/index.js'
+import { findExchangePartners } from './exchange-form.js'
+
+export type SelectionAction =
+  | {
+      key: string
+      label: string
+      isEnabled: boolean
+      kind: 'exchange'
+      heroId: HeroId
+      target: ArmyEndpoint
+    }
+  | { key: string; label: string; isEnabled: boolean; kind: 'openTown' }
+
+export interface SelectionModel {
+  title: string
+  lines: string[]
+  hint: string | null
+  actions: SelectionAction[]
+}
+
+/** Describes the selected thing from the current view alone. */
+export function describeSelection(
+  app: AppState,
+  interaction: MapInteraction,
+  rules: { movementPerTurn: number },
+): SelectionModel | null {
+  const { view } = app
+  const { selection, hint } = interaction
+  if (view === null || selection === null) return null
+  switch (selection.kind) {
+    case 'hero':
+      return describeHero(app, view, selection.heroId, interaction, rules)
+    case 'town':
+      return {
+        title: 'Your town',
+        lines: [`Garrison: ${describeArmy(view.ownPlayer.town.garrison)}`],
+        hint,
+        actions: [
+          {
+            key: 'town',
+            kind: 'openTown',
+            label: 'Open town',
+            isEnabled: true,
+          },
+        ],
+      }
+    case 'tile': {
+      const thing = describeThing(view, selection.coord)
+      return thing === null ? null : { ...thing, hint, actions: [] }
+    }
+  }
+}
+
+function describeHero(
+  app: AppState,
+  view: PlayerView,
+  heroId: HeroId,
+  { preview, hint }: MapInteraction,
+  rules: { movementPerTurn: number },
+): SelectionModel | null {
+  const index = view.ownPlayer.heroes.findIndex(({ id }) => id === heroId)
+  const hero = view.ownPlayer.heroes[index]
+  if (hero === undefined) return null
+
+  const items = hero.inventory.length
+  const lines = [
+    `Movement: ${hero.movementRemaining} of ${rules.movementPerTurn}`,
+    `Army: ${describeArmy(hero.army)}`,
+    ...(items === 0 ? [] : [`Items: ${items}`]),
+  ]
+  if (hero.activePath !== null) {
+    lines.push(`On its way: ${count(hero.activePath.length, 'step')} left.`)
+  } else if (preview !== null) {
+    const { path, reachable } = preview
+    lines.push(
+      reachable < path.length
+        ? `Route: ${count(path.length, 'step')}, ${reachable} of them this turn. Tap the target again to go.`
+        : `Route: ${count(path.length, 'step')}. Tap the target again to go.`,
+    )
+  }
+  const isEnabled = describeActionBlock(app) === null
+  return {
+    title: heroName(index),
+    lines,
+    hint,
+    actions: findExchangePartners(view, heroId).map(({ target, name }) => ({
+      key: `exchange:${name}`,
+      kind: 'exchange',
+      label: `Exchange with ${name}`,
+      isEnabled,
+      heroId,
+      target,
+    })),
+  }
+}
+
+function describeThing(
+  view: PlayerView,
+  coord: Coord,
+): { title: string; lines: string[] } | null {
+  const isHere = ({ position }: { position: Coord }) =>
+    position.x === coord.x && position.y === coord.y
+  for (const { heroes, town } of view.visibleEnemies) {
+    const hero = heroes.find(isHere)
+    if (hero !== undefined) {
+      return {
+        title: 'Enemy hero',
+        lines: [`Army: ${describeArmy(hero.army)}`],
+      }
+    }
+    if (town !== undefined && isHere(town)) {
+      return {
+        title: 'Enemy town',
+        lines: [`Garrison: ${describeArmy(town.garrison)}`],
+      }
+    }
+  }
+
+  const object = view.tiles.find(
+    (tile) => tile.coord.x === coord.x && tile.coord.y === coord.y,
+  )?.visibleObject
+  switch (object?.kind) {
+    case undefined:
+      return null
+    case 'resource':
+      return {
+        title: object.resource === 'gold' ? 'Gold' : 'Wood',
+        lines: [
+          `Contains ${describeResources({ [object.resource]: object.amount })}.`,
+        ],
+      }
+    case 'camp':
+      return {
+        title: 'Camp',
+        lines: [
+          `Guard: ${describeArmy(object.guard)}`,
+          `Reward: ${describeArmy(object.reward)}`,
+        ],
+      }
+    case 'neutral':
+      return {
+        title: 'Neutral group',
+        lines: [
+          `Army: ${describeArmy(object.army)}`,
+          `Reward: ${describeResources(object.reward)}`,
+        ],
+      }
+    case 'item':
+      return { title: 'Item', lines: ['A hero can pick it up.'] }
+    case 'town':
+      return { title: 'Enemy town', lines: [] }
+  }
+}
+
+function count(amount: number, noun: string): string {
+  return `${amount} ${noun}${amount === 1 ? '' : 's'}`
+}

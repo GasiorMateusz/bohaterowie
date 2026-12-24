@@ -66,7 +66,8 @@ canvas {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  touch-action: manipulation;
+  /* Panels scroll, but the page never zooms. */
+  touch-action: pan-x pan-y;
 }
 
 #overlay > * {
@@ -92,11 +93,9 @@ canvas {
   color: var(--accent-text);
 }
 
-.button:disabled {
-  opacity: 0.5;
-}
-
-.button:focus-visible {
+.button:focus-visible,
+.slot:focus-visible,
+.tab:focus-visible {
   outline: 3px solid var(--text);
   outline-offset: 2px;
 }
@@ -189,41 +188,344 @@ canvas {
   font-weight: 600;
 }
 
-.connection-banner {
+h3 {
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+.muted {
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.hint {
+  color: var(--accent);
+  line-height: 1.4;
+}
+
+.button--icon {
+  flex: none;
+  width: 48px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+.button-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Game screen: the map shows through everywhere except the bars. */
+#overlay > .game-screen {
   position: absolute;
-  top: var(--safe-top);
-  left: 50%;
-  width: max-content;
-  max-width: calc(100% - 32px);
-  padding: 10px 18px;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.top-hud,
+.selection-panel,
+.bottom-hud {
+  pointer-events: auto;
+}
+
+.top-hud {
+  display: grid;
+  grid-template-columns: auto auto;
+  gap: 4px 12px;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) var(--safe-right) 8px
+    var(--safe-left);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 0.9375rem;
+}
+
+.top-hud > :nth-child(even) {
+  text-align: right;
+}
+
+.top-hud > :nth-child(n + 3) {
+  color: var(--text-muted);
+}
+
+.top-hud > .is-problem {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.notices {
+  display: grid;
+  gap: 8px;
+  justify-items: center;
+}
+
+.game-screen__top .notices {
+  padding: 8px var(--safe-right) 0 var(--safe-left);
+}
+
+.connection-banner {
+  padding: 8px 16px;
   border: 1px solid var(--accent);
   border-radius: 999px;
   background: var(--surface);
   text-align: center;
-  transform: translateX(-50%);
 }
 
-/* It informs only, so touches go to the map below. */
-#overlay > .connection-banner {
-  pointer-events: none;
+.rejection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 480px;
+  padding: 4px 4px 4px 14px;
+  border: 1px solid var(--danger);
+  border-radius: 10px;
+  background: #43201f;
+  line-height: 1.35;
+  pointer-events: auto;
 }
 
+.rejection code {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.game-screen__bottom {
+  min-height: 0;
+}
+
+.selection-panel {
+  display: grid;
+  gap: 6px;
+  max-width: 520px;
+  max-height: 38dvh;
+  margin: 0 auto 8px;
+  padding: 8px 8px 12px 16px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  line-height: 1.4;
+}
+
+.game-screen__bottom .selection-panel {
+  width: calc(100% - 16px);
+}
+
+.bottom-hud {
+  padding: 8px max(8px, env(safe-area-inset-right))
+    max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.bottom-hud__message {
+  padding: 0 8px 8px;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.bottom-hud__bar {
+  display: grid;
+  grid-template-columns: 2fr 0.8fr 1.1fr;
+  gap: 8px;
+  max-width: 520px;
+  margin-inline: auto;
+}
+
+.bottom-hud__heroes {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 8px;
+}
+
+.slot {
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  min-width: 0;
+  min-height: 56px;
+  padding: 4px;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.slot__detail {
+  color: var(--text-muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.slot.is-inactive {
+  border-style: dashed;
+  background: none;
+}
+
+.slot[aria-pressed='true'] {
+  border-color: var(--accent);
+}
+
+.slot--ready {
+  border-color: var(--good);
+}
+
+.slot--ready.is-asking {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-text);
+}
+
+/* A command is usually confirmed before a finger notices the delay. */
+.slot,
+.button {
+  transition: opacity 0.1s;
+}
+
+.slot:disabled,
+.button:disabled {
+  opacity: 0.5;
+  transition-delay: 0.15s;
+}
+
+/* Town screen */
+.town {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow: hidden;
+}
+
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab {
+  min-height: 48px;
+  padding: 0 4px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 600;
+}
+
+.tab[aria-selected='true'] {
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.town__content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.town-row {
+  display: flex;
+  justify-content: space-between;
+  padding: 14px 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.town__content .muted {
+  margin-top: 8px;
+}
+
+.town-card {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-raised);
+}
+
+.town-card .button {
+  background: var(--surface);
+}
+
+.town-card .button--primary {
+  background: var(--accent);
+}
+
+.town-card .muted {
+  margin: 0;
+  font-size: 0.9375rem;
+}
+
+.town-card .button-row .button {
+  padding-inline: 12px;
+}
+
+.town-card .button-row .button--icon {
+  width: 44px;
+  min-width: 44px;
+  padding: 0;
+}
+
+.town-card .button-row .button--primary {
+  margin-left: auto;
+}
+
+.recruit__count {
+  min-width: 28px;
+  text-align: center;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+/* Keeps its line, so that the card does not jump. */
+.recruit__total {
+  min-height: 1.4em;
+}
+
+/* Dialogs */
 .dialog-backdrop {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
-  overflow-y: auto;
   padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: rgb(0 0 0 / 60%);
 }
 
 .dialog {
-  display: grid;
+  display: flex;
+  flex-direction: column;
   gap: 16px;
   width: 100%;
   max-width: 360px;
-  padding: 24px;
+  max-height: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+  padding: 20px;
+  overflow-y: auto;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--surface);
@@ -232,7 +534,97 @@ canvas {
 
 .dialog p {
   line-height: 1.5;
+}
+
+.dialog--wide {
+  max-width: 440px;
+  padding: 16px;
+  overflow: hidden;
+}
+
+.dialog--wide > .button-row .button {
+  flex: 1;
+}
+
+.dialog__scroll {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+/*
+ * A battle that ends the match is announced just after the final state. The
+ * short delay keeps this dialog from flashing before the battle result.
+ */
+.dialog-backdrop--status {
+  animation: appear 0.2s 0.15s backwards;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+.exchange-row {
+  display: grid;
+  grid-template-columns: 1fr 60px 104px 60px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 0;
+}
+
+.exchange-row--head {
+  padding: 0;
   color: var(--text-muted);
+  font-size: 0.8125rem;
+}
+
+.exchange-row__name {
+  text-align: left;
+}
+
+.exchange-row__count {
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.exchange-row__buttons {
+  display: flex;
+  gap: 8px;
+}
+
+.losses {
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  gap: 16px;
+}
+
+.losses h3 {
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.losses ul {
+  padding: 8px 0 0;
+  line-height: 1.6;
+  list-style: none;
+}
+
+.scores {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.scores > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.scores dd {
+  margin: 0;
+  font-weight: 600;
 }
 
 .fatal-error {
@@ -249,7 +641,8 @@ canvas {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .lobby__message.is-busy {
+  .lobby__message.is-busy,
+  .dialog-backdrop--status {
     animation: none;
   }
 }
