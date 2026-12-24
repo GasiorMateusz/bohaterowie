@@ -1,0 +1,172 @@
+import type {
+  Coord,
+  Hero,
+  MapObject,
+  PlayerView,
+  TileView,
+  VisibleEnemyView,
+} from '@heroes/shared'
+
+const mapSize = 20
+const visionRadius = 4
+export const fixtureTownPosition: Coord = { x: 2, y: 17 }
+
+const objects: { coord: Coord; object: MapObject }[] = [
+  {
+    coord: { x: 3, y: 13 },
+    object: { kind: 'resource', resource: 'gold', amount: 7, collected: false },
+  },
+  {
+    coord: { x: 7, y: 15 },
+    object: { kind: 'resource', resource: 'wood', amount: 4, collected: false },
+  },
+  {
+    coord: { x: 7, y: 11 },
+    object: {
+      kind: 'camp',
+      guard: { stacks: [{ unitTypeId: 'militia', count: 8 }] },
+      reward: { stacks: [{ unitTypeId: 'archer', count: 3 }] },
+      cleared: false,
+    },
+  },
+  {
+    coord: { x: 3, y: 10 },
+    object: {
+      kind: 'neutral',
+      army: { stacks: [{ unitTypeId: 'knight', count: 3 }] },
+      reward: { gold: 8, wood: 4 },
+      defeated: false,
+    },
+  },
+  {
+    coord: { x: 6, y: 17 },
+    object: { kind: 'item', itemId: 'item-1' },
+  },
+  { coord: { x: 17, y: 2 }, object: { kind: 'town', townId: 'town-2' } },
+]
+
+/** A plausible view in the middle of a match, for tests and visual checks. */
+export function createFixtureView(
+  options: {
+    viewVersion?: number
+    firstHeroAt?: Coord
+    visibleEnemies?: VisibleEnemyView[]
+    explored?: (coord: Coord) => boolean
+  } = {},
+): PlayerView {
+  const firstHeroAt = options.firstHeroAt ?? { x: 5, y: 13 }
+  const heroes = [
+    createHero('hero-1', firstHeroAt, 5),
+    createHero('hero-2', fixtureTownPosition, 8),
+  ]
+  const isVisible = (coord: Coord) =>
+    heroes.some(
+      ({ position }) =>
+        position !== null && distance(coord, position) <= visionRadius,
+    )
+  const isExplored =
+    options.explored ?? (({ x, y }: Coord) => x <= 13 && y >= 5)
+
+  return {
+    matchId: 'match-1',
+    phase: 'active',
+    turn: 3,
+    week: 1,
+    viewVersion: options.viewVersion ?? 12,
+    tiles: Array.from({ length: mapSize * mapSize }, (_, index) =>
+      createTile(
+        { x: index % mapSize, y: Math.floor(index / mapSize) },
+        { isVisible, isExplored },
+      ),
+    ),
+    ownPlayer: {
+      id: 'player-1',
+      ready: false,
+      resources: { gold: 23, wood: 11 },
+      heroes,
+      town: {
+        id: 'town-1',
+        ownerId: 'player-1',
+        position: fixtureTownPosition,
+        garrison: {
+          stacks: [
+            { unitTypeId: 'militia', count: 5 },
+            { unitTypeId: 'archer', count: 2 },
+          ],
+        },
+        weeklyGrowth: { militia: 8, archer: 5, knight: 2 },
+        availableRecruits: { militia: 8, archer: 5, knight: 2 },
+      },
+    },
+    visibleEnemies: options.visibleEnemies ?? [
+      {
+        playerId: 'player-2',
+        heroes: [createEnemyHero('hero-3', { x: 8, y: 13 })],
+      },
+    ],
+  }
+}
+
+export function createEnemyHero(id: string, position: Coord) {
+  return {
+    id,
+    position,
+    army: { stacks: [{ unitTypeId: 'militia', count: 10 }] },
+  }
+}
+
+function createHero(
+  id: string,
+  position: Coord,
+  movementRemaining: number,
+): Hero {
+  return {
+    id,
+    ownerId: 'player-1',
+    status: 'active',
+    position,
+    movementRemaining,
+    army: {
+      stacks: [
+        { unitTypeId: 'militia', count: 10 },
+        { unitTypeId: 'archer', count: 3 },
+      ],
+    },
+    inventory: [],
+    activePath: null,
+  }
+}
+
+function createTile(
+  coord: Coord,
+  known: {
+    isVisible: (coord: Coord) => boolean
+    isExplored: (coord: Coord) => boolean
+  },
+): TileView {
+  const isVisible = known.isVisible(coord)
+  if (!isVisible && !known.isExplored(coord)) {
+    return { coord, visibility: 'unknown' }
+  }
+  const object = objects.find(({ coord: at }) => distance(at, coord) === 0)
+  const pattern = (coord.x * 7 + coord.y * 13 + coord.x * coord.y) % 11
+  const isBlocked =
+    pattern === 0 &&
+    object === undefined &&
+    distance(coord, fixtureTownPosition) > 1
+  const terrain = {
+    terrain: isBlocked ? 'mountain' : pattern < 4 ? 'forest' : 'grass',
+    blocked: isBlocked,
+  }
+  if (!isVisible) return { coord, visibility: 'explored', ...terrain }
+  return {
+    coord,
+    visibility: 'visible',
+    ...terrain,
+    ...(object === undefined ? {} : { visibleObject: object.object }),
+  }
+}
+
+function distance(a: Coord, b: Coord): number {
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+}
