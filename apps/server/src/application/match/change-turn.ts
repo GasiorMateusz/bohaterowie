@@ -1,4 +1,6 @@
+import { gain } from '../../modules/economy/index.js'
 import { renewMovement } from '../../modules/heroes/index.js'
+import { growRecruits } from '../../modules/settlement/index.js'
 import { changeTurn } from '../../modules/turns/index.js'
 import { endMatch } from './end-match.js'
 import type { GameState } from './game-state.js'
@@ -22,15 +24,30 @@ export function changeTurnWhenDone(
       return {
         ...state,
         turns: change.state,
-        heroes: Object.fromEntries(
-          Object.entries(state.heroes).map(([id, hero]) => [
-            id,
-            renewMovement(hero, balance.movementPerTurn),
-          ]),
+        players: mapValues(state.players, (player) => ({
+          ...player,
+          resources: gain(player.resources, balance.dailyIncome),
+        })),
+        heroes: mapValues(state.heroes, (hero) =>
+          renewMovement(hero, balance.movementPerTurn),
         ),
+        towns: change.weekStarted
+          ? mapValues(state.towns, (town) =>
+              growRecruits(town, balance.recruitPoolWeeks.maximum),
+            )
+          : state.towns,
       }
     case 'limitReached':
       // P11 decides by score; until then the match at least ends.
       return endMatch(state, { winnerId: null, reason: 'turn_limit' })
   }
+}
+
+function mapValues<T>(
+  record: Readonly<Record<string, T>>,
+  change: (value: T) => T,
+): Record<string, T> {
+  return Object.fromEntries(
+    Object.entries(record).map(([key, value]) => [key, change(value)]),
+  )
 }

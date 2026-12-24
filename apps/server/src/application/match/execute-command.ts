@@ -1,16 +1,12 @@
-import type { Coord, HeroId, PlayerId } from '@heroes/shared'
-import {
-  accept,
-  notImplemented,
-  reject,
-  type Result,
-} from '../../kernel/index.js'
+import type { PlayerId } from '@heroes/shared'
+import { accept, type Result } from '../../kernel/index.js'
 import { markReady } from '../../modules/turns/index.js'
-import { validateRoute } from '../../modules/world/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
+import { exchangeArmies } from './exchange-armies.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules, MatchUpdate } from './match-types.js'
-import { heroesOf, requirePlayer, updateHero } from './state-access.js'
+import { startRoute } from './start-route.js'
+import { hire, recruitUnits } from './town-commands.js'
 
 /** Decides on a command during an active match; a rejection changes nothing. */
 export function executeCommand(
@@ -31,45 +27,16 @@ function apply(
 ): Result<GameState> {
   switch (command.type) {
     case 'hero.move':
-      return startRoute(state, playerId, command.heroId, command.path)
+      return startRoute(state, playerId, command)
     case 'turn.ready':
       return finishTurn(state, playerId, rules)
     case 'army.exchange':
+      return exchangeArmies(state, playerId, command, rules)
     case 'town.recruit':
+      return recruitUnits(state, playerId, command, rules)
     case 'hero.buyBack':
-      return notImplemented(`match command ${command.type}`)
+      return hire(state, playerId, command, rules)
   }
-}
-
-/**
- * Depends only on what the player knows. A hidden obstacle, hero, or object on
- * the route must not influence the answer: it stops the hero later.
- */
-function startRoute(
-  state: GameState,
-  playerId: PlayerId,
-  heroId: HeroId,
-  path: Coord[],
-): Result<GameState> {
-  const player = requirePlayer(state, playerId)
-  const hero = heroesOf(state, player).find(({ id }) => id === heroId)
-  // One answer for unknown and enemy heroes, so that ids cannot be probed.
-  if (hero === undefined || hero.position === null) {
-    return reject('ILLEGAL_ACTION', 'This is not an active hero of yours')
-  }
-  if (state.turns.ready[playerId]) {
-    return reject('PLAYER_READY', 'You have already ended this turn')
-  }
-  if (hero.activePath !== null) {
-    return reject('ILLEGAL_ACTION', 'This hero is already on its way')
-  }
-  if (hero.movementRemaining <= 0) {
-    return reject('INSUFFICIENT_MOVEMENT', 'This hero cannot move any further')
-  }
-  const route = validateRoute(state.world, player.explored, hero.position, path)
-  return route.ok
-    ? accept(updateHero(state, { ...hero, activePath: path }))
-    : route
 }
 
 function finishTurn(

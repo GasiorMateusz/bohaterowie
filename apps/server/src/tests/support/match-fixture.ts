@@ -22,12 +22,14 @@ export const testRules: MatchRules = {
 export interface MatchDrawing {
   /**
    * A square map: '.' is open, '#' is blocked, 'A' and 'B' are the towns of the
-   * two players and must both appear. Other letters: Resource, Item, Camp,
-   * Neutral group.
+   * two players and must both appear. Other letters: Resource (5 Gold), Item
+   * (`item-x-y`), Camp, Neutral group.
    */
   map: readonly string[]
   /** An active hero for each entry; `a…` belongs to player A, `b…` to B. */
   heroes: Readonly<Record<string, readonly [number, number]>>
+  /** Heroes that wait to be hired, named like the active ones. */
+  reserves?: readonly string[]
   movement?: number
   playerIds?: readonly [PlayerId, PlayerId]
 }
@@ -36,19 +38,24 @@ export interface MatchDrawing {
 export function drawMatch({
   map,
   heroes: positions,
+  reserves = [],
   movement = defaultBalance.movementPerTurn,
   playerIds = ['a', 'b'],
 }: MatchDrawing): GameState {
   const world = drawWorld(map)
-  const heroes = Object.entries(positions).map(([id, [x, y]]): Hero => {
-    const ownerId = playerIds[id.startsWith('a') ? 0 : 1]
+  const ownerOf = (heroId: string) => playerIds[heroId.startsWith('a') ? 0 : 1]
+  const active = Object.entries(positions).map(([id, [x, y]]): Hero => {
     const army = createArmy(defaultBalance.startingHeroArmy)
     return activateHero(
-      { ...createHero(id, ownerId), army },
+      { ...createHero(id, ownerOf(id)), army },
       { x, y },
       movement,
     )
   })
+  const heroes = [
+    ...active,
+    ...reserves.map((id) => createHero(id, ownerOf(id))),
+  ]
   const players = playerIds.map((id, index): MatchPlayer => {
     const own = heroes.filter(({ ownerId }) => ownerId === id)
     return {
@@ -84,7 +91,13 @@ export function drawMatch({
     players: Object.fromEntries(players.map((player) => [player.id, player])),
     heroes: Object.fromEntries(heroes.map((hero) => [hero.id, hero])),
     towns: Object.fromEntries(towns.map((town) => [town.id, town])),
-    items: {},
+    items: Object.fromEntries(
+      Object.values(world.objects).flatMap((object) =>
+        object.kind === 'item'
+          ? [[object.itemId, { id: object.itemId, typeId: 'ring' }]]
+          : [],
+      ),
+    ),
     routeOrder: [],
     result: null,
   })
@@ -112,7 +125,7 @@ function drawWorld(rows: readonly string[]): World {
     [...row].map((symbol, x) => {
       const blocked = symbol === '#'
       const terrain = blocked ? 'mountain' : 'grass'
-      const object = objectOf(symbol)
+      const object = objectOf(symbol, `item-${x}-${y}`)
       if (object === null) return { coord: { x, y }, terrain, blocked }
       const objectId = `object-${x}-${y}`
       objects[objectId] = object
@@ -125,7 +138,7 @@ function drawWorld(rows: readonly string[]): World {
   return { size: rows.length, tiles, objects }
 }
 
-function objectOf(symbol: string): MapObject | null {
+function objectOf(symbol: string, itemId: string): MapObject | null {
   const army = createArmy({ militia: 6 })
   switch (symbol) {
     case '.':
@@ -138,7 +151,7 @@ function objectOf(symbol: string): MapObject | null {
     case 'R':
       return { kind: 'resource', resource: 'gold', amount: 5, collected: false }
     case 'I':
-      return { kind: 'item', itemId: 'item-1' }
+      return { kind: 'item', itemId }
     case 'C':
       return {
         kind: 'camp',

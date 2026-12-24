@@ -7,7 +7,7 @@ import {
 } from '../../modules/world/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
-import { heroesOf, requirePlayer } from './state-access.js'
+import { heroesOf, requirePlayer, townOf } from './state-access.js'
 
 /**
  * Everything that one player may know, and nothing else. Key and element order
@@ -61,10 +61,4 @@ function projectEnemy(
   const seesTown = visible.has(coordKey(town.position))
   if (heroes.length === 0 && !seesTown) return []
   return [{ playerId: enemy.id, heroes, ...(seesTown ? { town } : {}) }]
-}
-
-function townOf(state: GameState, { townId }: MatchPlayer) {
-  const town = state.towns[townId]
-  if (town === undefined) throw new Error(`The match has no town "${townId}"`)
-  return town
 }

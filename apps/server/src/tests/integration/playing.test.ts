@@ -100,6 +100,59 @@ it('shows a walk to its owner step by step and to nobody else', async () => {
   expect(enemiesOf(second)).toEqual([])
 })
 
+it('plays a turn from recruiting to the next income', async () => {
+  server = await startServerWith(realEngine)
+  const [first, second] = await startMatch(server.port)
+  await delay(60)
+  const frames = second.frames.length
+  const { id } = heroOf(first)
+  const { town } = first.ownPlayer
+
+  first.send({
+    type: 'town.recruit',
+    townId: town.id,
+    unitTypeId: 'knight',
+    count: 1,
+  })
+  await eventually(
+    'the knight is in the garrison',
+    () => first.ownPlayer.town.garrison.stacks.length === 3,
+  )
+  first.send({
+    type: 'army.exchange',
+    source: { kind: 'townGarrison', townId: town.id },
+    target: { kind: 'hero', heroId: id },
+    units: [{ unitTypeId: 'knight', count: 1, direction: 'sourceToTarget' }],
+    items: [],
+  })
+  await eventually(
+    'the knight joins the hero',
+    () => heroOf(first).army.stacks.length === 3,
+  )
+  expect(first.ownPlayer.town.garrison).toEqual(town.garrison)
+
+  const [target] = findRoute(first, 1)
+  if (target === undefined) throw new Error('The route is empty')
+  await order(first, [target])
+  await step(first, target)
+  await delay(60)
+  expect(second.frames.length).toBe(frames)
+
+  first.send({ type: 'turn.ready' })
+  second.send({ type: 'turn.ready' })
+  await eventually(
+    'both players see the next turn',
+    () => first.view?.turn === 2 && second.view?.turn === 2,
+  )
+  expect(first.ownPlayer.resources).toEqual({ gold: 15, wood: 10 })
+  expect(second.ownPlayer.resources).toEqual({ gold: 25, wood: 12 })
+  expect(heroOf(first)).toMatchObject({
+    position: target,
+    movementRemaining: 8,
+  })
+  expect(first.messages.concat(second.messages)).toEqual([])
+})
+
 it('shows a hero to the opponent as soon as it comes into sight', async () => {
   server = await startServerWith({
     ...realEngine,

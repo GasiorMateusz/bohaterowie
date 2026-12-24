@@ -6,12 +6,8 @@ import {
   path,
   testRules as rules,
 } from '../../tests/support/match-fixture.js'
-import {
-  advanceRoutes,
-  executeCommand,
-  type GameState,
-  type MatchCommand,
-} from './index.js'
+import { advance, move, ready } from '../../tests/support/play-match.js'
+import { executeCommand, type GameState, type MatchCommand } from './index.js'
 
 const openMap = [
   'A.......',
@@ -23,34 +19,6 @@ const openMap = [
   '........',
   '.......B',
 ]
-
-function execute(
-  state: GameState,
-  playerId: string,
-  command: MatchCommand,
-): GameState {
-  const result = executeCommand(state, playerId, command, rules)
-  if (!result.ok) throw new Error(result.violation.message)
-  return deepFreeze(result.value.state)
-}
-
-/** Orders a route for the owner of the hero. */
-function move(state: GameState, heroId: string, route: Coord[]): GameState {
-  const owner = heroId.startsWith('a') ? 'a' : 'b'
-  return execute(state, owner, { type: 'hero.move', heroId, path: route })
-}
-
-function ready(state: GameState, playerId: string): GameState {
-  return execute(state, playerId, { type: 'turn.ready' })
-}
-
-function advance(state: GameState, ticks = 1): GameState {
-  let current = state
-  for (let tick = 0; tick < ticks; tick += 1) {
-    current = deepFreeze(advanceRoutes(current, rules).state)
-  }
-  return current
-}
 
 function whereabouts(state: GameState, heroId: string) {
   const hero = state.heroes[heroId]

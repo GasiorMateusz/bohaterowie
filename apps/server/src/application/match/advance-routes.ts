@@ -1,18 +1,11 @@
 import type { Coord, Hero } from '@heroes/shared'
-import {
-  checkStep,
-  visibleCells,
-  type CellSet,
-} from '../../modules/world/index.js'
+import { checkStep } from '../../modules/world/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
+import { collectObject } from './collect-object.js'
+import { exploreAround } from './explore.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules, MatchUpdate, PrivateMessage } from './match-types.js'
-import {
-  heroPositions,
-  requireHero,
-  requirePlayer,
-  updateHero,
-} from './state-access.js'
+import { heroPositions, requireHero, updateHero } from './state-access.js'
 
 /**
  * One movement tick: at most one step for each active route, in the order in
@@ -62,10 +55,10 @@ function takeStep(
         value.kind === 'item' ||
         (value.kind === 'town' &&
           state.towns[value.townId]?.ownerId === hero.ownerId)
+      if (!isHarmless) return meet(state, hero)
       // Any object ends the route, even one that stays on the map.
-      return isHarmless
-        ? quietly(moveTo(state, hero, target, [], rules))
-        : meet(state, hero)
+      const entered = moveTo(state, hero, target, [], rules)
+      return quietly(collectObject(entered, hero.id, step.object, rules))
     }
   }
 }
@@ -93,7 +86,7 @@ function moveTo(
   hero: Hero,
   target: Coord,
   rest: Coord[],
-  { balance }: MatchRules,
+  rules: MatchRules,
 ): GameState {
   const movementRemaining = hero.movementRemaining - 1
   const moved = updateHero(state, {
@@ -102,17 +95,5 @@ function moveTo(
     movementRemaining,
     activePath: rest.length > 0 && movementRemaining > 0 ? rest : null,
   })
-  const player = requirePlayer(state, hero.ownerId)
-  const seen = visibleCells(state.world, [target], balance.visionRadius)
-  return {
-    ...moved,
-    players: {
-      ...state.players,
-      [player.id]: { ...player, explored: union(player.explored, seen) },
-    },
-  }
-}
-
-function union(first: CellSet, second: CellSet): CellSet {
-  return new Set([...first, ...second])
+  return exploreAround(moved, hero.ownerId, target, rules)
 }
