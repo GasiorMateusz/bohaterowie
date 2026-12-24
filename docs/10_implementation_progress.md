@@ -79,6 +79,8 @@ None of these changes the rules, the protocol, or the scope.
 
 Confirmed findings that are not blockers; the reviews found no blocker. Paths are relative to `apps/client/src`.
 
+Unfinished, untested work on the points "Leaving the page", "False opened elsewhere", "counts as confirmation", "newer tab", and "Waking the phone" is uncommitted in the worktree `.tmp/client-fixes`, on the local branch `fix/client-review-findings`.
+
 **Important**
 
 - [ ] **Leaving the page:** Chrome can keep the old connection alive, in one run for more than 64 s. The opponent still sees "playing", and the 60 s countdown starts late. Close the connection on `pagehide` and return on `pageshow`.
