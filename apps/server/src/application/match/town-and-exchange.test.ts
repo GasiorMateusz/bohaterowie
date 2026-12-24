@@ -1,7 +1,6 @@
 import type {
   ArmyEndpoint,
   GameErrorCode,
-  Hero,
   ItemTransfer,
   Town,
   UnitTransfer,
@@ -12,6 +11,7 @@ import {
   drawMatch,
   path,
   testRules as rules,
+  withHero,
 } from '../../tests/support/match-fixture.js'
 import {
   advance,
@@ -42,15 +42,6 @@ const withReserve = drawMatch({
   heroes: { a1: [2, 2], b1: [12, 12] },
   reserves: ['a2', 'b2'],
 })
-
-function withHero(
-  state: GameState,
-  heroId: string,
-  change: Partial<Hero>,
-): GameState {
-  const hero = { ...state.heroes[heroId]!, ...change }
-  return deepFreeze({ ...state, heroes: { ...state.heroes, [heroId]: hero } })
-}
 
 function withGold(state: GameState, gold: number, wood = 10): GameState {
   const player = { ...state.players.a!, resources: { gold, wood } }

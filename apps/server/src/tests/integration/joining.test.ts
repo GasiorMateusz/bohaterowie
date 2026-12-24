@@ -29,7 +29,21 @@ async function tryEverything(roomId: string): Promise<Record<string, string>> {
   for (const method of methods) {
     answers[method] = await refusalOf(joinGame(server.port, { method, roomId }))
   }
+  answers.reconnect = await askToReconnect(roomId)
   return answers
+}
+
+/** Colyseus' own reconnection, which would go around the resume token. */
+async function askToReconnect(roomId: string): Promise<string> {
+  const response = await fetch(
+    `http://127.0.0.1:${server.port}/matchmake/reconnect/${roomId}`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reconnectionToken: 'token' }),
+    },
+  )
+  return (await response.json()).error
 }
 
 const refusedEverywhere = {
@@ -37,6 +51,7 @@ const refusedEverywhere = {
   joinById: 'MATCH_FULL',
   joinOrCreate: 'invalid method "joinOrCreate"',
   create: 'invalid method "create"',
+  reconnect: 'invalid method "reconnect"',
 }
 
 describe('joining the game room', () => {
@@ -101,6 +116,13 @@ describe('joining the game room', () => {
       return open.length === 2
     })
     expect(open[1]?.room.state.playerCount).toBe(2)
+  })
+
+  it('keeps a place for a device only briefly', async () => {
+    // An unused place delays the shutdown; waiting for it here would be slow.
+    const [listing] = await matchMaker.query({})
+    const room = matchMaker.getLocalRoomById(listing?.roomId ?? '')
+    expect(room?.seatReservationTimeout).toBe(5)
   })
 
   it('releases the seat of a player who leaves the lobby', async () => {

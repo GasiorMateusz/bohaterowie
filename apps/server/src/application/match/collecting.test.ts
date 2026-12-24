@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import {
-  deepFreeze,
   drawMatch,
   path,
   testRules as rules,
+  withHero,
 } from '../../tests/support/match-fixture.js'
 import { advance, move } from '../../tests/support/play-match.js'
 import { projectPlayer, type GameState } from './index.js'
@@ -48,10 +48,7 @@ describe('collecting', () => {
 
   it('leaves an item that does not fit on the map', () => {
     const inventory = ['x', 'y', 'z']
-    const full = deepFreeze({
-      ...start,
-      heroes: { ...start.heroes, a1: { ...start.heroes.a1!, inventory } },
-    })
+    const full = withHero(start, 'a1', { inventory })
     const entered = advance(move(full, 'a1', path([2, 2], [2, 3])))
     expect(entered.heroes.a1).toMatchObject({
       position: { x: 2, y: 2 },

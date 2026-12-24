@@ -385,6 +385,17 @@ describe('after the end', () => {
     expect([game.viewOf(0), game.viewOf(1)]).toEqual(views)
   })
 
+  it('moves nothing any more', () => {
+    send('a', move)
+    send('a', win)
+    const views = [game.viewOf(0), game.viewOf(1)]
+    clock.advance(1_000)
+    expect(game.tick()).toEqual([])
+    expect(engine.steps).toBe(0)
+    expect(game.viewOf(0)).toBe(views[0])
+    expect(game.viewOf(1)).toBe(views[1])
+  })
+
   it('refuses every newcomer and every token', () => {
     send('a', win)
     game.drop('a')

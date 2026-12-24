@@ -1,4 +1,9 @@
-import type { Coord, TileView, VisibleEnemyView } from '@heroes/shared'
+import type {
+  CombatResolvedMessage,
+  Coord,
+  TileView,
+  VisibleEnemyView,
+} from '@heroes/shared'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, expect, it } from 'vitest'
@@ -7,9 +12,9 @@ import {
   type MatchEngine,
 } from '../../application/game/index.js'
 import { defaultBalance } from '../../config/balance.js'
-import { drawMatch, path } from '../support/match-fixture.js'
+import { drawMatch, path, withMilitia } from '../support/match-fixture.js'
 import { eventually } from './support/eventually.js'
-import { startMatch, type TestClient } from './support/test-client.js'
+import { joinGame, startMatch, type TestClient } from './support/test-client.js'
 import { startServerWith, type TestServer } from './support/test-server.js'
 
 let server: TestServer<MatchEngine>
@@ -31,6 +36,14 @@ function heroOf(client: TestClient) {
 
 function enemiesOf(client: TestClient): VisibleEnemyView[] {
   return JSON.parse(client.view?.visibleEnemies ?? '[]')
+}
+
+function combatOf(client: TestClient, index: number): CombatResolvedMessage {
+  const message = client.messages[index]
+  if (message?.type !== 'combat.resolved') {
+    throw new Error(`Message ${index} does not report a fight`)
+  }
+  return message
 }
 
 /** Lets one step become due and waits until the owner sees its effect. */
@@ -191,4 +204,84 @@ it('shows a hero to the opponent as soon as it comes into sight', async () => {
     'the hero is out of sight again',
     () => enemiesOf(second).length === 0,
   )
+})
+
+it('reports a hero fight and a capture to both players', async () => {
+  server = await startServerWith({
+    ...realEngine,
+    start: (playerIds) =>
+      withMilitia(
+        drawMatch({
+          map: ['A.....', '......', '......', '......', '......', '.....B'],
+          heroes: { a1: [2, 2], b1: [3, 3] },
+          playerIds,
+        }),
+        { a1: 40, b1: 10 },
+      ),
+  })
+  const [first, second] = await startMatch(server.port)
+  const { id: winnerId } = first.ownPlayer
+  const messagesArrive = (count: number) =>
+    eventually(`both players have ${count} messages`, () =>
+      [first, second].every(({ messages }) => messages.length === count),
+    )
+
+  await order(first, path([3, 3]))
+  await step(first, { x: 3, y: 3 })
+  await messagesArrive(1)
+  // 40 * 0.8 * 10 / 40 = 8 of the winner, and everything of the loser.
+  const own = [{ unitTypeId: 'militia', count: 8 }]
+  const enemy = [{ unitTypeId: 'militia', count: 10 }]
+  const { combatId } = combatOf(first, 0)
+  const fight = {
+    type: 'combat.resolved',
+    combatId,
+    winnerId,
+    continuation: 'stopped',
+  }
+  expect(first.messages).toEqual([
+    { ...fight, outcome: 'win', ownLosses: own, enemyLosses: enemy },
+  ])
+  expect(second.messages).toEqual([
+    { ...fight, outcome: 'loss', ownLosses: enemy, enemyLosses: own },
+  ])
+  await eventually(
+    'the loser sees its hero defeated',
+    () => second.ownPlayer.heroes[0]?.status === 'defeated',
+  )
+  expect(second.ownPlayer.heroes[0]?.position).toBeNull()
+  expect(enemiesOf(second)).toEqual([])
+  expect(enemiesOf(first)).toMatchObject([{ heroes: [] }])
+
+  await order(first, path([4, 4], [5, 5]))
+  await step(first, { x: 4, y: 4 })
+  await step(first, { x: 5, y: 5 })
+  await messagesArrive(3)
+  const garrison = [
+    { unitTypeId: 'militia', count: 5 },
+    { unitTypeId: 'archer', count: 2 },
+  ]
+  // The owner of the town has no hero left that could see the attacker.
+  expect(combatOf(second, 1)).toEqual({
+    type: 'combat.resolved',
+    combatId: combatOf(first, 1).combatId,
+    outcome: 'loss',
+    winnerId,
+    ownLosses: garrison,
+    continuation: 'stopped',
+  })
+  expect(combatOf(first, 1)).toMatchObject({
+    outcome: 'win',
+    winnerId,
+    enemyLosses: garrison,
+  })
+  const ended = { type: 'match.ended', result: { winnerId, reason: 'town' } }
+  for (const client of [first, second]) {
+    expect(client.messages[2]).toEqual(ended)
+    expect(JSON.parse(client.view?.result ?? '')).toEqual(ended.result)
+  }
+
+  const next = await joinGame(server.port)
+  expect(next.room.roomId).not.toBe(first.room.roomId)
+  expect(next.room.state.phase).toBe('lobby')
 })

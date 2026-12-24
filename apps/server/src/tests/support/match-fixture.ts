@@ -103,6 +103,32 @@ export function drawMatch({
   })
 }
 
+/** The same match with a changed hero. */
+export function withHero(
+  state: GameState,
+  heroId: string,
+  change: Partial<Hero>,
+): GameState {
+  const hero = state.heroes[heroId]
+  if (hero === undefined) throw new Error(`The match has no hero ${heroId}`)
+  return deepFreeze({
+    ...state,
+    heroes: { ...state.heroes, [heroId]: { ...hero, ...change } },
+  })
+}
+
+/** The same match with armies of militia, which have strength 1 each. */
+export function withMilitia(
+  state: GameState,
+  counts: Readonly<Record<string, number>>,
+): GameState {
+  return Object.entries(counts).reduce(
+    (current, [heroId, militia]) =>
+      withHero(current, heroId, { army: createArmy({ militia }) }),
+    state,
+  )
+}
+
 /** Freezes the whole value, so that any attempt to mutate it throws. */
 export function deepFreeze<T>(value: T): T {
   if (typeof value === 'object' && value !== null && !Object.isFrozen(value)) {

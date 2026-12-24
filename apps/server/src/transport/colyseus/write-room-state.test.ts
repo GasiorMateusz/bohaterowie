@@ -1,0 +1,34 @@
+import { expect, it } from 'vitest'
+import type { SerializedPlayerView } from '../../application/game/index.js'
+import { PlayerViewSchema } from './room-state.js'
+import { writePlayerView } from './write-room-state.js'
+
+it('writes every field of a private view, also over an earlier one', () => {
+  const earlier: SerializedPlayerView = {
+    matchId: 'match',
+    phase: 'active',
+    turn: 5,
+    week: 1,
+    viewVersion: 7,
+    tiles: ['tile 0', 'tile 1'],
+    ownPlayer: 'own',
+    visibleEnemies: 'enemies',
+    result: '',
+  }
+  const later: SerializedPlayerView = {
+    matchId: 'other match',
+    phase: 'ended',
+    turn: 6,
+    week: 2,
+    viewVersion: 8,
+    tiles: ['tile 0', 'changed tile 1'],
+    ownPlayer: 'changed own',
+    visibleEnemies: 'changed enemies',
+    result: 'result',
+  }
+  const target = new PlayerViewSchema()
+  for (const view of [earlier, later]) {
+    writePlayerView(target, view)
+    expect(target.toJSON()).toEqual(view)
+  }
+})

@@ -92,22 +92,6 @@ describe('a route', () => {
     expect(whereabouts(arrived, 'a1')).toEqual(standing(0, 0, 7))
   })
 
-  it.each(['C', 'N', 'B'])(
-    'stops safely in front of an enemy (%s)',
-    (enemy) => {
-      const map = openMap.map((row) =>
-        enemy === 'B' ? row.replace('B', '.') : row,
-      )
-      map[1] = `..${enemy}.....`
-      const start = drawMatch({ map, heroes: { a1: [1, 1] } })
-      const stopped = advance(move(start, 'a1', path([2, 1], [3, 1])))
-      expect(whereabouts(stopped, 'a1')).toMatchObject({
-        at: [1, 1],
-        onTheWay: false,
-      })
-    },
-  )
-
   it('explores what the hero sees on the way', () => {
     const start = drawMatch({ map: openMap, heroes: { a1: [1, 1] } })
     const moved = advance(move(start, 'a1', path([2, 2])))

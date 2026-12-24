@@ -4,6 +4,7 @@ import {
   executeCommand,
   type GameState,
   type MatchCommand,
+  type MatchUpdate,
 } from '../../application/match/index.js'
 import { deepFreeze, testRules } from './match-fixture.js'
 
@@ -37,10 +38,15 @@ export function nextTurn(state: GameState): GameState {
   return ready(ready(state, 'a'), 'b')
 }
 
+/** One movement step, with the messages that it causes. */
+export function tick(state: GameState, rules = testRules): MatchUpdate {
+  return deepFreeze(advanceRoutes(state, rules))
+}
+
 export function advance(state: GameState, ticks = 1): GameState {
   let current = state
-  for (let tick = 0; tick < ticks; tick += 1) {
-    current = deepFreeze(advanceRoutes(current, testRules).state)
+  for (let done = 0; done < ticks; done += 1) {
+    current = tick(current).state
   }
   return current
 }

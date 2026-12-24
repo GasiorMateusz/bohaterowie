@@ -6,6 +6,8 @@ import {
   it,
   onTestFinished,
 } from 'vitest'
+import type { GameState } from '../../application/match/index.js'
+import { defaultBalance } from '../../config/balance.js'
 import { startingGold } from '../support/fake-engine.js'
 import { eventually } from './support/eventually.js'
 import { startFreezingProxy } from './support/freezing-proxy.js'
@@ -84,6 +86,57 @@ describe('resuming a match', () => {
     server.clock.advance(60_000)
     await spend(first, 1)
     expect(first.room.state.phase).toBe('active')
+  })
+
+  it('shows the exact map when it changes right after the return', async () => {
+    const { engine, clock } = server
+    const { id } = first.ownPlayer
+    const { advance } = engine
+    let latest: GameState | undefined
+    // Every step moves a marker over the map and makes the next step due, so
+    // the first patch after the return certainly contains changed tiles.
+    const keepMoving: typeof advance = (state) => {
+      clock.advance(defaultBalance.stepIntervalMs)
+      const update = advance({ ...state, routeOrder: [id] })
+      latest = update.state
+      return update
+    }
+
+    let current = first
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      // Closing a replaced connection would cause a patch without changes.
+      await current.leave(false)
+      await eventually(
+        'the seat is empty',
+        () => second.room.state.seats[0]?.connected === false,
+      )
+      engine.advance = keepMoving
+      clock.advance(defaultBalance.stepIntervalMs)
+      current = await resume(current.resumeToken)
+      const { wood } = current.ownPlayer.resources
+      await eventually(
+        'the map changes',
+        () => current.ownPlayer.resources.wood > wood,
+      )
+      engine.advance = (state) => ({ state, messages: [] })
+      if (latest === undefined) throw new Error('Nothing has moved')
+      const projection = engine.project(latest, id)
+      await eventually(
+        'the last step arrives',
+        () =>
+          current.ownPlayer.resources.wood ===
+          projection.ownPlayer.resources.wood,
+      )
+      const { tiles, ownPlayer, visibleEnemies, ...rest } = projection
+      expect(Array.from(current.view?.tiles ?? [])).toEqual(
+        tiles.map((tile) => JSON.stringify(tile)),
+      )
+      expect(current.ownPlayer).toEqual(ownPlayer)
+      expect(current.view).toMatchObject({
+        ...rest,
+        visibleEnemies: JSON.stringify(visibleEnemies),
+      })
+    }
   })
 
   it('refuses a return after 60 seconds and ends in a draw', async () => {

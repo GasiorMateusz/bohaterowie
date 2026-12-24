@@ -1,4 +1,4 @@
-import type { Hero, HeroId, PlayerId, Town } from '@heroes/shared'
+import type { Hero, HeroId, PlayerId, Town, TownId } from '@heroes/shared'
 import { coordKey } from '../../modules/world/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 
@@ -21,6 +21,10 @@ export function requirePlayer(
 }
 
 export function townOf(state: GameState, { townId }: MatchPlayer): Town {
+  return requireTown(state, townId)
+}
+
+export function requireTown(state: GameState, townId: TownId): Town {
   const town = state.towns[townId]
   if (town === undefined) throw new Error(`The match has no town "${townId}"`)
   return town

@@ -1,5 +1,12 @@
 import { matchMaker } from 'colyseus'
+import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { defaultBalance } from '../../config/balance.js'
+import {
+  SessionRoom,
+  type SessionRoomContext,
+} from '../../transport/colyseus/session-room.js'
 import { eventually } from './support/eventually.js'
 import {
   joinGame,
@@ -90,6 +97,47 @@ it('lets a player join the next lobby as soon as the result arrives', async () =
   })
   await win(first, second)
   expect(await joined).not.toBe(first.room.roomId)
+})
+
+it('holds the result back until the next lobby is open', async () => {
+  let finishOpening = () => {}
+  const opening = new Promise<void>((resolve) => {
+    finishOpening = resolve
+  })
+  const { clock, engine, log } = server
+  class SlowRoom extends SessionRoom {
+    protected override readonly context: SessionRoomContext = {
+      session: {
+        balance: defaultBalance,
+        clock,
+        engine,
+        log,
+        createPlayerId: randomUUID,
+        createResumeToken: randomUUID,
+      },
+      pollIntervalMs: 5,
+      openLobby: () => opening,
+    }
+  }
+  matchMaker.defineRoomType('slow', SlowRoom)
+  const { roomId } = await matchMaker.createRoom('slow', {})
+  const [first, second] = await startMatch(server.port, {
+    method: 'joinById',
+    roomId,
+  })
+
+  const over = win(first, second)
+  await eventually('the match is won', () =>
+    log.commands.some(({ command }) => command === 'army.exchange'),
+  )
+  await delay(60)
+  for (const { messages, room, view } of [first, second]) {
+    expect(messages).toEqual([])
+    expect(room.state.phase).toBe('active')
+    expect(view?.result).toBe('')
+  }
+  finishOpening()
+  await over
 })
 
 it('disposes the old room when its last reader leaves', async () => {

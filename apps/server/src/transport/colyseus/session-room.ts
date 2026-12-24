@@ -4,7 +4,13 @@ import type {
   ConnectionReplacedCloseCode,
   GameRoomName,
 } from '@heroes/shared'
-import { ErrorCode, Room, ServerError, type Client } from 'colyseus'
+import {
+  ClientState,
+  ErrorCode,
+  Room,
+  ServerError,
+  type Client,
+} from 'colyseus'
 import {
   GameSession,
   type Delivery,
@@ -35,6 +41,11 @@ export abstract class SessionRoom extends Room<{ state: RoomStateSchema }> {
   override autoDispose = false
   /** Patches are sent by `synchronize`, so that a message follows its state change. */
   override patchRate = null
+  /**
+   * Seconds in which a device must connect after it was given a place. An
+   * unused place delays a shutdown for as long.
+   */
+  override seatReservationTimeout = 5
   /** Far above what a person can do; a faster client is disconnected. */
   override maxMessagesPerSecond = 30
 
@@ -137,6 +148,11 @@ export abstract class SessionRoom extends Room<{ state: RoomStateSchema }> {
       if (seat !== undefined && client.view === undefined) {
         client.view = new StateView()
         client.view.add(slots[seat])
+        // The full state that answers the acknowledgement of a join contains
+        // this view already. Colyseus would still send the queued additions
+        // with the next patch, and an addition at a used index of `tiles`
+        // inserts an element there when its value has changed since.
+        if (client.state !== ClientState.JOINED) client.view.changes.clear()
       }
     }
   }

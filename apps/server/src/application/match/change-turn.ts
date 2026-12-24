@@ -5,6 +5,7 @@ import { changeTurn } from '../../modules/turns/index.js'
 import { endMatch } from './end-match.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules } from './match-types.js'
+import { turnLimitResult } from './turn-limit-result.js'
 
 /**
  * Starts the next turn once both players are ready and no hero is on its way;
@@ -38,8 +39,7 @@ export function changeTurnWhenDone(
           : state.towns,
       }
     case 'limitReached':
-      // P11 decides by score; until then the match at least ends.
-      return endMatch(state, { winnerId: null, reason: 'turn_limit' })
+      return endMatch(state, turnLimitResult(state))
   }
 }
 

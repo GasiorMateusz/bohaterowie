@@ -1,7 +1,6 @@
 import type { PlayerId } from '@heroes/shared'
 import { accept, type Result } from '../../kernel/index.js'
 import { hireHero, recruit } from '../../modules/settlement/index.js'
-import { exploreAround } from './explore.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules } from './match-types.js'
 import { checkTurnIsOpen, ownHero, ownTown } from './ownership.js'
@@ -12,6 +11,7 @@ import {
   updatePlayer,
   updateTown,
 } from './state-access.js'
+import { exploreAround } from './vision.js'
 
 export function recruitUnits(
   state: GameState,

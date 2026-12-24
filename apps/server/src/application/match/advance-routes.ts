@@ -1,8 +1,8 @@
 import type { Coord, Hero } from '@heroes/shared'
 import { checkStep } from '../../modules/world/index.js'
+import { attack, isHostile } from './attack.js'
 import { changeTurnWhenDone } from './change-turn.js'
-import { collectObject } from './collect-object.js'
-import { exploreAround } from './explore.js'
+import { enterTile } from './enter-tile.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules, MatchUpdate, PrivateMessage } from './match-types.js'
 import { heroPositions, requireHero, updateHero } from './state-access.js'
@@ -44,32 +44,12 @@ function takeStep(
     case 'occupied':
       return requireHero(state, step.heroId).ownerId === hero.ownerId
         ? quietly(stopRoute(state, hero))
-        : meet(state, hero)
-    case 'free': {
-      if (step.object === null) {
-        return quietly(moveTo(state, hero, target, rest, rules))
-      }
-      const { value } = step.object
-      const isHarmless =
-        value.kind === 'resource' ||
-        value.kind === 'item' ||
-        (value.kind === 'town' &&
-          state.towns[value.townId]?.ownerId === hero.ownerId)
-      if (!isHarmless) return meet(state, hero)
-      // Any object ends the route, even one that stays on the map.
-      const entered = moveTo(state, hero, target, [], rules)
-      return quietly(collectObject(entered, hero.id, step.object, rules))
-    }
+        : attack(state, hero, target, rules)
+    case 'free':
+      return step.object !== null && isHostile(state, hero, step.object.value)
+        ? attack(state, hero, target, rules)
+        : quietly(enterTile(state, payStep(hero, rest), target, rules))
   }
-}
-
-/**
- * The hero is about to fight for the next tile: against a hero, a camp, a
- * neutral group, or a town. P11 resolves the combat here; until then the hero
- * stops in front of the tile.
- */
-function meet(state: GameState, hero: Hero): MatchUpdate {
-  return quietly(stopRoute(state, hero))
 }
 
 function quietly(state: GameState): MatchUpdate {
@@ -81,19 +61,8 @@ function stopRoute(state: GameState, hero: Hero): GameState {
 }
 
 /** Costs one point; the route goes on while steps and points remain. */
-function moveTo(
-  state: GameState,
-  hero: Hero,
-  target: Coord,
-  rest: Coord[],
-  rules: MatchRules,
-): GameState {
+function payStep(hero: Hero, rest: Coord[]): Hero {
   const movementRemaining = hero.movementRemaining - 1
-  const moved = updateHero(state, {
-    ...hero,
-    position: target,
-    movementRemaining,
-    activePath: rest.length > 0 && movementRemaining > 0 ? rest : null,
-  })
-  return exploreAround(moved, hero.ownerId, target, rules)
+  const goesOn = rest.length > 0 && movementRemaining > 0
+  return { ...hero, movementRemaining, activePath: goesOn ? rest : null }
 }

@@ -133,9 +133,10 @@ export async function joinGame(
 /** Joins two clients and gets both ready; resolves when the match is visible. */
 export async function startMatch(
   port: number,
+  request?: JoinRequest,
 ): Promise<[TestClient, TestClient]> {
-  const first = await joinGame(port)
-  const second = await joinGame(port)
+  const first = await joinGame(port, request)
+  const second = await joinGame(port, request)
   first.send({ type: 'lobby.ready', ready: true })
   second.send({ type: 'lobby.ready', ready: true })
   await eventually(

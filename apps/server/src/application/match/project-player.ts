@@ -2,12 +2,12 @@ import type { PlayerId, VisibleEnemyView } from '@heroes/shared'
 import {
   coordKey,
   projectTiles,
-  visibleCells,
   type CellSet,
 } from '../../modules/world/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
+import { visibleTo } from './vision.js'
 
 /**
  * Everything that one player may know, and nothing else. Key and element order
@@ -17,15 +17,11 @@ import { heroesOf, requirePlayer, townOf } from './state-access.js'
 export function projectPlayer(
   state: GameState,
   playerId: PlayerId,
-  { balance }: MatchRules,
+  rules: MatchRules,
 ): PlayerProjection {
   const player = requirePlayer(state, playerId)
   const heroes = heroesOf(state, player)
-  const visible = visibleCells(
-    state.world,
-    heroes.flatMap(({ position }) => (position === null ? [] : [position])),
-    balance.visionRadius,
-  )
+  const visible = visibleTo(state, playerId, rules)
   return {
     matchId: state.matchId,
     phase: state.phase,

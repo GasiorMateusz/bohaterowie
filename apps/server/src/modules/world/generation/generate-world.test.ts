@@ -113,19 +113,26 @@ function range(minimum: number, maximum: number): number[] {
 }
 
 describe('generateWorld with the approved rules', () => {
-  it('lays out a square of tiles and exactly 15% obstacles', () => {
-    for (const { world } of maps) {
-      expect(world.size).toBe(20)
-      expect(world.tiles.map((row) => row.map(({ coord }) => coord))).toEqual(
-        range(0, 19).map((y) => range(0, 19).map((x) => ({ x, y }))),
-      )
-      const tiles = world.tiles.flat()
-      expect(tiles.filter(({ blocked }) => blocked)).toHaveLength(60)
-      for (const { terrain, blocked } of tiles) {
-        expect(blocked ? ['mountain'] : ['grass', 'forest']).toContain(terrain)
+  // Checks every tile of every map, which takes seconds on a busy computer.
+  it(
+    'lays out a square of tiles and exactly 15% obstacles',
+    { timeout: 30_000 },
+    () => {
+      for (const { world } of maps) {
+        expect(world.size).toBe(20)
+        expect(world.tiles.map((row) => row.map(({ coord }) => coord))).toEqual(
+          range(0, 19).map((y) => range(0, 19).map((x) => ({ x, y }))),
+        )
+        const tiles = world.tiles.flat()
+        expect(tiles.filter(({ blocked }) => blocked)).toHaveLength(60)
+        for (const { terrain, blocked } of tiles) {
+          expect(blocked ? ['mountain'] : ['grass', 'forest']).toContain(
+            terrain,
+          )
+        }
       }
-    }
-  })
+    },
+  )
 
   it('places every object once, on a passable tile', () => {
     for (const map of maps) {
