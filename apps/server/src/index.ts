@@ -2,33 +2,38 @@ import { existsSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import express from 'express'
-import { Server } from 'colyseus'
 import { config as loadDotEnv } from 'dotenv'
+import { defaultBalance } from './config/balance.js'
 import { loadEnvironment } from './config/environment.js'
-import { getLanAddresses } from './transport/network-addresses.js'
+import { validateBalance } from './config/validate-balance.js'
+import { startGameServer } from './transport/colyseus/game-server.js'
 import { registerHealthRoute } from './transport/http/health-route.js'
-import { SessionRoom } from './transport/colyseus/session-room.js'
+import { getLanAddresses } from './transport/network-addresses.js'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
-loadDotEnv({ path: resolve(projectRoot, '.env') })
+loadDotEnv({ path: resolve(projectRoot, '.env'), quiet: true })
 
 const { host, port } = loadEnvironment()
+validateBalance(defaultBalance)
 const clientDist = resolve(process.cwd(), '../client/dist')
+const hasClientBuild = existsSync(clientDist)
 
-const gameServer = new Server({
-  express: (app) => {
+await startGameServer({
+  host,
+  port,
+  handleSignals: true,
+  configureHttp: (app) => {
     registerHealthRoute(app)
-
-    if (existsSync(clientDist)) {
+    if (hasClientBuild) {
       app.use(express.static(clientDist))
     }
   },
 })
-gameServer.define('game', SessionRoom)
-
-await gameServer.listen(port, host)
 
 console.log(`Game server listening on http://${host}:${port}`)
 for (const address of getLanAddresses()) {
-  console.log(`LAN client: http://${address}:5173`)
+  console.log(`LAN client (npm run dev:lan): http://${address}:5173`)
+  if (hasClientBuild) {
+    console.log(`LAN client (built): http://${address}:${port}`)
+  }
 }

@@ -59,7 +59,8 @@ These are initial boundaries, not a requirement to create seven elaborate framew
 │   │   ├── tsconfig.json
 │   │   └── src/
 │   │       ├── index.ts                 # composition root / process start
-│   │       ├── config/                  # env, port, host; validate at startup
+│   │       ├── config/                  # env, port, host, balance; validate at startup
+│   │       ├── kernel/                  # result type, injected clock and random generator
 │   │       ├── transport/
 │   │       │   ├── http/                # Express: health and static files
 │   │       │   └── colyseus/            # Room, Schema, filtering and state mapping
@@ -105,7 +106,8 @@ These are initial boundaries, not a requirement to create seven elaborate framew
 │   ├── 05_implementation_plan.md
 │   ├── 06_codebase_tooling_and_ai_instructions.md
 │   ├── 08_execution_plan.md
-│   └── 09_implementation_agent_prompt.md
+│   ├── 09_implementation_agent_prompt.md
+│   └── 10_implementation_progress.md
 └── tools/
     └── scripts/                         # helper scripts, e.g. LAN diagnostics
 ```

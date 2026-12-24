@@ -1,0 +1,48 @@
+import type {
+  Hero,
+  HeroId,
+  ItemId,
+  MatchId,
+  MatchResult,
+  PlayerId,
+  SeatIndex,
+  Town,
+  TownId,
+} from '@heroes/shared'
+import type { Resources } from '../../modules/economy/index.js'
+import type { TurnState } from '../../modules/turns/index.js'
+import type { CellSet, World } from '../../modules/world/index.js'
+
+export interface MatchPlayer {
+  id: PlayerId
+  seat: SeatIndex
+  resources: Resources
+  heroIds: readonly HeroId[]
+  townId: TownId
+  explored: CellSet
+}
+
+/**
+ * The complete authoritative state. It must never reach a client: only
+ * `PlayerView` projections do.
+ *
+ * It is never mutated. A command produces a new state or a violation, so a
+ * rejected command cannot leave a partial change behind.
+ */
+export interface GameState {
+  matchId: MatchId
+  phase: 'active' | 'ended'
+  mapSeed: number
+  rngState: string
+  world: World
+  turns: TurnState
+  players: Readonly<Record<PlayerId, MatchPlayer>>
+  heroes: Readonly<Record<HeroId, Hero>>
+  towns: Readonly<Record<TownId, Town>>
+  /** An item is on the map or in an inventory; otherwise it was destroyed. */
+  items: Readonly<Record<ItemId, { id: ItemId; typeId: string }>>
+  /** Heroes with an active route, in the order the routes were accepted. */
+  routeOrder: readonly HeroId[]
+  /** Set exactly once, together with phase `ended`. */
+  result: MatchResult | null
+}

@@ -1,0 +1,45 @@
+import type { Coord } from '../common/entities.js'
+import type { HeroId, ItemId, TownId, UnitTypeId } from '../common/ids.js'
+
+export interface ClientCommandEnvelope {
+  requestId: string
+  /** The viewVersion on which the client acted; 0 before a match starts. */
+  expectedViewVersion: number
+  command: ClientCommand
+}
+
+export type ClientCommand =
+  | { type: 'lobby.ready'; ready: boolean }
+  | { type: 'turn.ready' }
+  /** The path starts with the first step, not with the current position. */
+  | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
+  | {
+      type: 'army.exchange'
+      source: ArmyEndpoint
+      target: ArmyEndpoint
+      units: UnitTransfer[]
+      items: ItemTransfer[]
+    }
+  | {
+      type: 'town.recruit'
+      townId: TownId
+      unitTypeId: UnitTypeId
+      count: number
+    }
+  | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
+
+export type ArmyEndpoint =
+  { kind: 'hero'; heroId: HeroId } | { kind: 'townGarrison'; townId: TownId }
+
+export type TransferDirection = 'sourceToTarget' | 'targetToSource'
+
+export interface UnitTransfer {
+  unitTypeId: UnitTypeId
+  count: number
+  direction: TransferDirection
+}
+
+export interface ItemTransfer {
+  itemId: ItemId
+  direction: TransferDirection
+}

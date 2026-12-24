@@ -1,6 +1,7 @@
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { defineConfig, loadEnv } from 'vite'
+import { defaultBalance } from '../server/src/config/balance.js'
 
 const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
 
@@ -12,6 +13,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     envDir: projectRoot,
+    // Prices and limits shown in the UI come from the server configuration, so
+    // that the two cannot differ. The server still decides every action.
+    define: { __BALANCE__: JSON.stringify(defaultBalance) },
     server: {
       host: '0.0.0.0',
       proxy: {
@@ -19,6 +23,10 @@ export default defineConfig(({ mode }) => {
           target: serverTarget,
         },
         '/matchmake': {
+          target: serverTarget,
+        },
+        // Room connections use /{processId}/{roomId}?sessionId=...
+        '^/[\\w-]+/[\\w-]+\\?(.*&)?sessionId=': {
           target: serverTarget,
           ws: true,
         },

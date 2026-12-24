@@ -1,0 +1,101 @@
+import type { ResourceType, UnitTypeId } from '@heroes/shared'
+
+export type ResourceAmounts = Record<ResourceType, number>
+export type UnitAmounts = Record<UnitTypeId, number>
+
+export interface IntegerRange {
+  minimum: number
+  maximum: number
+}
+
+export interface UnitBalance {
+  strength: number
+  cost: ResourceAmounts
+  weeklyGrowth: number
+}
+
+export interface MapBalance {
+  size: number
+  obstaclePercent: number
+  /** Side of the square in each of two opposite corners that holds a town. */
+  townCornerSize: number
+  maxSeeds: number
+  goldPiles: { count: number; amount: IntegerRange }
+  woodPiles: { count: number; amount: IntegerRange }
+  camps: {
+    count: number
+    guardStrength: IntegerRange
+    /** Each camp offers one of these. */
+    rewards: UnitAmounts[]
+  }
+  neutralGroups: {
+    count: number
+    strength: IntegerRange
+    reward: ResourceAmounts
+  }
+  items: { count: number }
+}
+
+export interface BalanceConfig {
+  turnLimit: number
+  turnsPerWeek: number
+  movementPerTurn: number
+  stepIntervalMs: number
+  visionRadius: number
+  reconnectWindowMs: number
+  startingResources: ResourceAmounts
+  dailyIncome: ResourceAmounts
+  units: Record<UnitTypeId, UnitBalance>
+  startingHeroArmy: UnitAmounts
+  startingGarrison: UnitAmounts
+  /** Weeks of growth in the recruit pool: at the start, and at most. */
+  recruitPoolWeeks: { starting: number; maximum: number }
+  heroPrice: ResourceAmounts
+  activeHeroLimit: number
+  inventoryLimit: number
+  combat: { winnerLossPercent: number; drawLossPercent: number }
+  map: MapBalance
+}
+
+/** Approved values: section 1.2 of docs/08_execution_plan.md. */
+export const defaultBalance: BalanceConfig = {
+  turnLimit: 15,
+  turnsPerWeek: 5,
+  movementPerTurn: 8,
+  stepIntervalMs: 250,
+  visionRadius: 4,
+  reconnectWindowMs: 60_000,
+  startingResources: { gold: 20, wood: 10 },
+  dailyIncome: { gold: 5, wood: 2 },
+  units: {
+    militia: { strength: 1, cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
+    archer: { strength: 2, cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
+    knight: { strength: 5, cost: { gold: 10, wood: 2 }, weeklyGrowth: 2 },
+  },
+  startingHeroArmy: { militia: 10, archer: 3 },
+  startingGarrison: { militia: 5, archer: 2 },
+  recruitPoolWeeks: { starting: 1, maximum: 2 },
+  heroPrice: { gold: 15, wood: 0 },
+  activeHeroLimit: 2,
+  inventoryLimit: 3,
+  combat: { winnerLossPercent: 80, drawLossPercent: 50 },
+  map: {
+    size: 20,
+    obstaclePercent: 15,
+    townCornerSize: 5,
+    maxSeeds: 50,
+    goldPiles: { count: 6, amount: { minimum: 5, maximum: 10 } },
+    woodPiles: { count: 4, amount: { minimum: 3, maximum: 6 } },
+    camps: {
+      count: 4,
+      guardStrength: { minimum: 6, maximum: 10 },
+      rewards: [{ militia: 5 }, { archer: 3 }],
+    },
+    neutralGroups: {
+      count: 6,
+      strength: { minimum: 8, maximum: 20 },
+      reward: { gold: 8, wood: 4 },
+    },
+    items: { count: 4 },
+  },
+}
