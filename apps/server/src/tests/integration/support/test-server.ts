@@ -1,3 +1,4 @@
+import type { MatchEngine } from '../../../application/game/index.js'
 import { ManualClock } from '../../../kernel/index.js'
 import {
   startGameServer,
@@ -10,17 +11,24 @@ import {
 } from '../../support/recording-log.js'
 import { quietRefusals } from './quiet-refusals.js'
 
-export interface TestServer extends GameServer {
+export interface TestServer<
+  Engine extends MatchEngine = FakeEngine,
+> extends GameServer {
   clock: ManualClock
-  engine: FakeEngine
+  engine: Engine
   log: RecordingLog
 }
 
 /** A real server on a free port, with a fake match and a manual clock. */
-export async function startTestServer(): Promise<TestServer> {
+export function startTestServer(): Promise<TestServer> {
+  return startServerWith(createFakeEngine())
+}
+
+export async function startServerWith<Engine extends MatchEngine>(
+  engine: Engine,
+): Promise<TestServer<Engine>> {
   quietRefusals()
   const clock = new ManualClock()
-  const engine = createFakeEngine()
   const log = createRecordingLog()
   const server = await startGameServer({
     host: '127.0.0.1',
