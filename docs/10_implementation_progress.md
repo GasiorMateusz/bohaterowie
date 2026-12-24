@@ -14,7 +14,10 @@
 | M4 — Combat, result  | P11      | Done and reviewed                                                                   |
 | M5 — Integration     | P14–P16  | P14 done with two headless phones. The final review (P15) and the phone test remain |
 
-**Scope decision by the project owner:** only blockers are fixed now. All other findings stay in the todo list below.
+**Scope decisions by the project owner:**
+
+- Only blockers are fixed now. All other findings stay in the todo list below.
+- Security is not part of the POC: no work on hostile clients, abuse, or hardening. Fog of War and server authority are game rules and still apply.
 
 **Next step:** final review for blockers (P15), then the test on two phones.
 
