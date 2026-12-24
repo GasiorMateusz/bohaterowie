@@ -5,21 +5,21 @@
 
 ## Status
 
-| Milestone            | Packages | Status                                                                              |
-| -------------------- | -------- | ----------------------------------------------------------------------------------- |
-| M0 — Foundation      | P0–P2    | Done                                                                                |
-| M1 — Room, rules, UI | P3–P8    | Done and reviewed. Open client findings are in the todo list                        |
-| M2 — Map, movement   | P9, P12  | Done and reviewed. Open client findings are in the todo list                        |
-| M3 — Economy, town   | P10, P13 | Done and reviewed. Open client findings are in the todo list                        |
-| M4 — Combat, result  | P11      | Done and reviewed                                                                   |
-| M5 — Integration     | P14–P16  | P14 done with two headless phones. The final review (P15) and the phone test remain |
+| Milestone            | Packages | Status                                                                                 |
+| -------------------- | -------- | -------------------------------------------------------------------------------------- |
+| M0 — Foundation      | P0–P2    | Done                                                                                   |
+| M1 — Room, rules, UI | P3–P8    | Done and reviewed. Open client findings are in the todo list                           |
+| M2 — Map, movement   | P9, P12  | Done and reviewed. Open client findings are in the todo list                           |
+| M3 — Economy, town   | P10, P13 | Done and reviewed. Open client findings are in the todo list                           |
+| M4 — Combat, result  | P11      | Done and reviewed                                                                      |
+| M5 — Integration     | P14–P16  | Done, except for the test on two phones. The final review found one blocker, now fixed |
 
 **Scope decisions by the project owner:**
 
 - Only blockers are fixed now. All other findings stay in the todo list below.
 - Security is not part of the POC: no work on hostile clients, abuse, or hardening. Fog of War and server authority are game rules and still apply.
 
-**Next step:** final review for blockers (P15), then the test on two phones.
+**Next step:** the test on two phones, with the checklist in `11_final_report.md`. After that, the todo list below.
 
 ## Conventions
 
@@ -80,9 +80,9 @@ None of these changes the rules, the protocol, or the scope.
 
 ## Todo
 
-Confirmed findings that are not blockers; the reviews found no blocker. Paths are relative to `apps/client/src`.
+Confirmed findings that are not blockers. The only blocker is fixed: a player who lost the network in the lobby could be locked out of the match that started right after. Paths are relative to `apps/client/src`.
 
-Unfinished, untested work on the points "Leaving the page", "False opened elsewhere", "counts as confirmation", "newer tab", and "Waking the phone" is uncommitted in the worktree `.tmp/client-fixes`, on the local branch `fix/client-review-findings`.
+Unfinished, untested work on the points "Leaving the page", "False opened elsewhere", "counts as confirmation", "newer tab", and "Waking the phone" is uncommitted in the worktree `.tmp/client-fixes`, on the local branch `fix/client-review-findings`. It started before the blocker was fixed, and both change `session/game-client.ts`.
 
 **Important**
 
