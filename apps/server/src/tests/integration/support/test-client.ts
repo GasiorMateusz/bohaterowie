@@ -1,54 +1,156 @@
-import type { WireRoomState } from '@heroes/shared'
+import type {
+  ClientCommand,
+  CommandRejectedMessage,
+  GameErrorCode,
+  OwnPlayerView,
+  ServerMessage,
+  WirePlayerView,
+  WireRoomState,
+} from '@heroes/shared'
 import { Client, type Room } from '@colyseus/sdk'
+import { eventually } from './eventually.js'
 
 /** Colyseus frame codes that carry room state. */
 const stateFrameCodes = new Set([14, 15])
 
-export interface TestClient {
-  room: Room<unknown, WireRoomState>
-  /** Every binary frame received after joining, exactly as sent. */
-  frames: Uint8Array[]
-  /** Frames that carry state; a pong or a message is not one of them. */
-  stateFrames(): Uint8Array[]
-  leave(): Promise<void>
+const messageTypes: ServerMessage['type'][] = [
+  'command.rejected',
+  'combat.resolved',
+  'match.ended',
+]
+
+export type JoinMethod = 'join' | 'joinOrCreate' | 'create' | 'joinById'
+
+export interface JoinRequest {
+  method?: JoinMethod
+  /** Required by `joinById`. */
+  roomId?: string
+  /** Deliberately untyped: tests also send malformed options. */
+  options?: Record<string, unknown>
 }
 
+export class TestClient {
+  /** Every binary frame received after joining, exactly as sent. */
+  readonly frames: Buffer[] = []
+  readonly messages: ServerMessage[] = []
+  stateChanges = 0
+  /** Set once the connection has closed. */
+  closeCode: number | undefined
+  /** Kept here because the SDK room may change it. */
+  readonly resumeToken: string
+  private requests = 0
+
+  constructor(
+    readonly room: Room<unknown, WireRoomState>,
+    socket: MessageSocket,
+  ) {
+    room.reconnection.enabled = false
+    this.resumeToken = room.reconnectionToken.slice(room.roomId.length + 1)
+    socket.addEventListener('message', ({ data }) => {
+      this.frames.push(toBuffer(data))
+    })
+    room.onStateChange(() => {
+      this.stateChanges += 1
+    })
+    room.onLeave((code) => {
+      this.closeCode = code
+    })
+    for (const type of messageTypes) {
+      room.onMessage(type, (message: ServerMessage) => {
+        this.messages.push(message)
+      })
+    }
+  }
+
+  /** Frames that carry state; a pong or a message is not one of them. */
+  stateFrames(): Buffer[] {
+    return this.frames.filter((frame) => stateFrameCodes.has(frame[0] ?? -1))
+  }
+
+  /** True when any received byte sequence spells the text. */
+  hasReceived(text: string): boolean {
+    return this.frames.some((frame) => frame.includes(text))
+  }
+
+  /** The filled private slot; undefined before a match starts. */
+  get view(): WirePlayerView | undefined {
+    const { playerView0, playerView1 } = this.room.state
+    const filled = [playerView0, playerView1].filter(
+      (slot) => slot?.matchId !== undefined,
+    )
+    if (filled.length > 1) throw new Error('Received the views of both players')
+    return filled[0]
+  }
+
+  get ownPlayer(): OwnPlayerView {
+    return JSON.parse(this.view?.ownPlayer ?? 'null')
+  }
+
+  /** Returns the request id. */
+  send(
+    command: ClientCommand,
+    requestId = `${this.room.sessionId}-${++this.requests}`,
+  ): string {
+    this.room.send('command', {
+      requestId,
+      expectedViewVersion: this.view?.viewVersion ?? 0,
+      command,
+    })
+    return requestId
+  }
+
+  rejections(requestId: string): GameErrorCode[] {
+    return this.messages
+      .filter(
+        (message): message is CommandRejectedMessage =>
+          message.type === 'command.rejected' &&
+          message.requestId === requestId,
+      )
+      .map(({ error }) => error.code)
+  }
+
+  /** `consented: false` closes the socket as a lost page would. */
+  async leave(consented = true): Promise<void> {
+    await this.room.leave(consented)
+  }
+}
+
+/** Resolves when the first state has arrived. */
 export async function joinGame(
   port: number,
-  options: { resumeToken?: string; roomId?: string } = {},
+  { method = 'join', roomId = 'game', options = {} }: JoinRequest = {},
 ): Promise<TestClient> {
   const sdk = new Client(`http://127.0.0.1:${port}`)
-  const joinOptions =
-    options.resumeToken === undefined
-      ? {}
-      : { resumeToken: options.resumeToken }
-  const room =
-    options.roomId === undefined
-      ? await sdk.join<WireRoomState>('game', joinOptions)
-      : await sdk.joinById<WireRoomState>(options.roomId, joinOptions)
-  room.reconnection.enabled = false
+  const room = await sdk[method]<WireRoomState>(
+    method === 'joinById' ? roomId : 'game',
+    options,
+  )
+  const client = new TestClient(room, readSocket(room))
+  await eventually('the first state arrives', () => client.stateChanges > 0)
+  return client
+}
 
-  const frames: Uint8Array[] = []
-  const socket = readSocket(room)
-  socket.addEventListener('message', (event) => {
-    if (event.data instanceof ArrayBuffer) {
-      frames.push(new Uint8Array(event.data))
-    } else if (event.data instanceof Uint8Array) {
-      frames.push(Uint8Array.from(event.data))
-    } else {
-      throw new TypeError('Unexpected WebSocket frame type')
-    }
-  })
+/** Joins two clients and gets both ready; resolves when the match is visible. */
+export async function startMatch(
+  port: number,
+): Promise<[TestClient, TestClient]> {
+  const first = await joinGame(port)
+  const second = await joinGame(port)
+  first.send({ type: 'lobby.ready', ready: true })
+  second.send({ type: 'lobby.ready', ready: true })
+  await eventually(
+    'both clients see the match',
+    () => first.view !== undefined && second.view !== undefined,
+  )
+  return [first, second]
+}
 
-  return {
-    room,
-    frames,
-    stateFrames: () =>
-      frames.filter((frame) => stateFrameCodes.has(frame[0] ?? -1)),
-    leave: async () => {
-      await room.leave()
-    },
-  }
+/** The message of a refused join; `JOINED` when it was not refused. */
+export function refusalOf(attempt: Promise<TestClient>): Promise<string> {
+  return attempt.then(
+    () => 'JOINED',
+    (error: unknown) => (error instanceof Error ? error.message : 'UNKNOWN'),
+  )
 }
 
 interface MessageSocket {
@@ -71,4 +173,10 @@ function readSocket(room: Room<unknown, WireRoomState>): MessageSocket {
     throw new TypeError('The SDK connection exposes no WebSocket')
   }
   return socket as MessageSocket
+}
+
+function toBuffer(data: unknown): Buffer {
+  if (data instanceof ArrayBuffer) return Buffer.from(data.slice(0))
+  if (data instanceof Uint8Array) return Buffer.from(data)
+  throw new TypeError('Unexpected WebSocket frame type')
 }

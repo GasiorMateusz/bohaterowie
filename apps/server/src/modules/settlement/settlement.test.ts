@@ -1,0 +1,222 @@
+import type { Coord, Hero } from '@heroes/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  activateHero,
+  createArmy,
+  createHero,
+  defeatHero,
+} from '../heroes/index.js'
+import {
+  createTown,
+  growRecruits,
+  hireHero,
+  recruit,
+  type HireRules,
+  type UnitCatalog,
+} from './index.js'
+
+function deepFreeze<T>(value: T): T {
+  if (typeof value === 'object' && value !== null) {
+    Object.values(value).forEach(deepFreeze)
+    Object.freeze(value)
+  }
+  return value
+}
+
+const units: UnitCatalog = deepFreeze({
+  militia: { cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
+  archer: { cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
+})
+
+function townWithPool(startingPoolWeeks: number) {
+  return deepFreeze(
+    createTown({
+      id: 'town-1',
+      ownerId: 'player-1',
+      position: { x: 2, y: 3 },
+      garrison: createArmy({ militia: 5 }),
+      units,
+      startingPoolWeeks,
+    }),
+  )
+}
+
+const town = townWithPool(1)
+
+describe('createTown', () => {
+  it('starts with the given weeks of growth in the pool', () => {
+    expect(townWithPool(2)).toEqual({
+      id: 'town-1',
+      ownerId: 'player-1',
+      position: { x: 2, y: 3 },
+      garrison: createArmy({ militia: 5 }),
+      weeklyGrowth: { militia: 8, archer: 5 },
+      availableRecruits: { militia: 16, archer: 10 },
+    })
+    expect(townWithPool(0).availableRecruits).toEqual({ militia: 0, archer: 0 })
+  })
+})
+
+describe('growRecruits', () => {
+  it('adds one week and stops each unit at the maximum', () => {
+    const partlyUsed = deepFreeze({
+      ...town,
+      availableRecruits: { militia: 3, archer: 7 },
+    })
+    const grown = deepFreeze(growRecruits(partlyUsed, 2))
+    expect(grown).toEqual({
+      ...town,
+      availableRecruits: { militia: 11, archer: 10 },
+    })
+    expect(growRecruits(grown, 2).availableRecruits).toEqual({
+      militia: 16,
+      archer: 10,
+    })
+  })
+})
+
+describe('recruit', () => {
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  it('buys the whole pool and adds a new garrison stack', () => {
+    const order = { unitTypeId: 'archer', count: 5 }
+    expect(recruit(town, { gold: 20, wood: 5 }, order, units)).toEqual({
+      ok: true,
+      value: {
+        town: {
+          ...town,
+          garrison: createArmy({ militia: 5, archer: 5 }),
+          availableRecruits: { militia: 8, archer: 0 },
+        },
+        resources: { gold: 0, wood: 0 },
+      },
+    })
+  })
+
+  it('merges units into an existing garrison stack', () => {
+    const order = { unitTypeId: 'militia', count: 3 }
+    expect(recruit(town, rich, order, units)).toEqual({
+      ok: true,
+      value: {
+        town: {
+          ...town,
+          garrison: createArmy({ militia: 8 }),
+          availableRecruits: { militia: 5, archer: 5 },
+        },
+        resources: { gold: 94, wood: 100 },
+      },
+    })
+  })
+
+  it.each([
+    ['more than the pool', 'militia', 9],
+    ['an unknown unit', 'dragon', 1],
+    ['an inherited property', 'constructor', 1],
+    ['the prototype', '__proto__', 1],
+    ['a zero count', 'militia', 0],
+    ['a negative count', 'militia', -1],
+    ['a fractional count', 'militia', 1.5],
+    ['a count that is not a number', 'militia', Number.NaN],
+    ['an unsafe count', 'militia', 2 ** 53],
+  ])('rejects %s', (_case, unitTypeId, count) => {
+    expect(recruit(town, rich, { unitTypeId, count }, units)).toMatchObject({
+      ok: false,
+      violation: { code: 'ILLEGAL_ACTION' },
+    })
+  })
+
+  it.each([
+    { gold: 19, wood: 5 },
+    { gold: 20, wood: 4 },
+  ])('rejects an order that $gold Gold and $wood Wood cannot pay', (poor) => {
+    const order = { unitTypeId: 'archer', count: 5 }
+    expect(recruit(town, deepFreeze(poor), order, units)).toMatchObject({
+      ok: false,
+      violation: { code: 'INSUFFICIENT_RESOURCES' },
+    })
+  })
+})
+
+describe('hireHero', () => {
+  const rules: HireRules = deepFreeze({
+    price: { gold: 15, wood: 1 },
+    activeHeroLimit: 2,
+    movementPerTurn: 8,
+  })
+  const enough = deepFreeze({ gold: 15, wood: 1 })
+  const tooLittle = deepFreeze({ gold: 14, wood: 1 })
+
+  function activeHero(id: string, position: Coord): Hero {
+    return activateHero(
+      { ...createHero(id, 'player-1'), army: createArmy({ militia: 1 }) },
+      position,
+      8,
+    )
+  }
+
+  const away = activeHero('hero-1', { x: 2, y: 4 })
+  const inTown = activeHero('hero-1', { x: 2, y: 3 })
+  const available = createHero('hero-2', 'player-1')
+  const { hero: defeated } = defeatHero(activeHero('hero-2', { x: 9, y: 9 }))
+
+  it.each([
+    ['an available', available],
+    ['a defeated', defeated],
+  ])('puts %s hero on the town tile for the same price', (_status, hero) => {
+    const ownHeroes = deepFreeze([away, hero])
+    expect(hireHero(town, ownHeroes, 'hero-2', enough, rules)).toEqual({
+      ok: true,
+      value: {
+        hero: {
+          id: 'hero-2',
+          ownerId: 'player-1',
+          status: 'active',
+          position: { x: 2, y: 3 },
+          movementRemaining: 8,
+          army: { stacks: [] },
+          inventory: [],
+          activePath: null,
+        },
+        resources: { gold: 0, wood: 0 },
+      },
+    })
+  })
+
+  // Each case also breaks every later rule that it can, to fix the check order.
+  it.each([
+    {
+      name: 'a hero of someone else before the hero limit',
+      heroes: [inTown, activeHero('hero-2', { x: 5, y: 5 })],
+      heroId: 'enemy-hero',
+      code: 'ILLEGAL_ACTION',
+    },
+    {
+      name: 'the hero limit before an active hero',
+      heroes: [inTown, activeHero('hero-2', { x: 5, y: 5 })],
+      heroId: 'hero-2',
+      code: 'HERO_LIMIT',
+    },
+    {
+      name: 'an active hero before an occupied town',
+      heroes: [inTown, available],
+      heroId: 'hero-1',
+      code: 'ILLEGAL_ACTION',
+    },
+    {
+      name: 'an occupied town before the price',
+      heroes: [inTown, available],
+      heroId: 'hero-2',
+      code: 'TOWN_OCCUPIED',
+    },
+    {
+      name: 'a price that the player cannot pay',
+      heroes: [away, available],
+      heroId: 'hero-2',
+      code: 'INSUFFICIENT_RESOURCES',
+    },
+  ])('rejects $name', ({ heroes, heroId, code }) => {
+    expect(
+      hireHero(town, deepFreeze(heroes), heroId, tooLittle, rules),
+    ).toMatchObject({ ok: false, violation: { code } })
+  })
+})

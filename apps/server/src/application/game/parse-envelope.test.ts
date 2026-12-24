@@ -1,0 +1,142 @@
+import type { ClientCommand } from '@heroes/shared'
+import { describe, expect, it } from 'vitest'
+import { parseEnvelope } from './parse-envelope.js'
+
+const limits = { maxPathLength: 400 }
+const hero = { kind: 'hero', heroId: 'h1' } as const
+const garrison = { kind: 'townGarrison', townId: 't1' } as const
+
+function envelope(command: unknown) {
+  return { requestId: 'r1', expectedViewVersion: 3, command }
+}
+
+const validCommands: ClientCommand[] = [
+  { type: 'lobby.ready', ready: false },
+  { type: 'turn.ready' },
+  { type: 'hero.move', heroId: 'h1', path: [] },
+  {
+    type: 'hero.move',
+    heroId: 'h1',
+    path: Array.from({ length: 400 }, () => ({ x: 19, y: 0 })),
+  },
+  {
+    type: 'army.exchange',
+    source: hero,
+    target: garrison,
+    units: [{ unitTypeId: 'militia', count: 2, direction: 'sourceToTarget' }],
+    items: [{ itemId: 'i1', direction: 'targetToSource' }],
+  },
+  { type: 'town.recruit', townId: 't1', unitTypeId: 'archer', count: 1 },
+  { type: 'hero.buyBack', townId: 't1', heroId: 'h2' },
+]
+
+const move = { type: 'hero.move', heroId: 'h1', path: [{ x: 1, y: 1 }] }
+const exchange = {
+  type: 'army.exchange',
+  source: hero,
+  target: garrison,
+  units: [],
+  items: [],
+}
+const recruit = {
+  type: 'town.recruit',
+  townId: 't1',
+  unitTypeId: 'archer',
+  count: 1,
+}
+const unit = { unitTypeId: 'archer', count: 1, direction: 'sourceToTarget' }
+
+const malformedCommands: [string, unknown][] = [
+  ['no command', undefined],
+  ['null', null],
+  ['an array', [move]],
+  ['an unknown type', { type: 'match.win' }],
+  ['a type from the prototype', { type: 'constructor' }],
+  ['inherited properties only', Object.create({ type: 'turn.ready' })],
+  ['a readiness that is no boolean', { type: 'lobby.ready', ready: 1 }],
+  ['no path', { ...move, path: undefined }],
+  ['a path that is no array', { ...move, path: { length: 1 } }],
+  [
+    'a path that is too long',
+    { ...move, path: Array(401).fill({ x: 1, y: 1 }) },
+  ],
+  ['a fractional coordinate', { ...move, path: [{ x: 0.5, y: 1 }] }],
+  ['a negative coordinate', { ...move, path: [{ x: 1, y: -1 }] }],
+  ['a NaN coordinate', { ...move, path: [{ x: NaN, y: 1 }] }],
+  ['a text coordinate', { ...move, path: [{ x: '1', y: 1 }] }],
+  ['a null step', { ...move, path: [null] }],
+  ['an empty id', { ...move, heroId: '' }],
+  ['a huge id', { ...move, heroId: 'h'.repeat(65) }],
+  ['a numeric id', { ...move, heroId: 1 }],
+  ['an unknown endpoint', { ...exchange, source: { kind: 'camp' } }],
+  ['an endpoint without id', { ...exchange, target: { kind: 'hero' } }],
+  ['too many units', { ...exchange, units: Array(33).fill(unit) }],
+  [
+    'an unknown direction',
+    { ...exchange, units: [{ ...unit, direction: 'up' }] },
+  ],
+  ['a negative unit count', { ...exchange, units: [{ ...unit, count: -1 }] }],
+  [
+    'an item without id',
+    { ...exchange, items: [{ direction: 'sourceToTarget' }] },
+  ],
+  ['no items', { ...exchange, items: undefined }],
+  ['an infinite count', { ...recruit, count: Infinity }],
+  ['an unsafe count', { ...recruit, count: 2 ** 53 }],
+  ['a bigint count', { ...recruit, count: 1n }],
+  ['no hero', { type: 'hero.buyBack', townId: 't1' }],
+]
+
+describe('parseEnvelope', () => {
+  it.each(validCommands)('accepts $type', (command) => {
+    expect(parseEnvelope(envelope(command), limits)).toEqual({
+      ok: true,
+      envelope: envelope(command),
+    })
+  })
+
+  it.each(malformedCommands)('rejects %s', (_name, command) => {
+    expect(parseEnvelope(envelope(command), limits)).toEqual({
+      ok: false,
+      requestId: 'r1',
+    })
+  })
+
+  it.each([undefined, null, 'text', 7, [], {}, { requestId: 5 }])(
+    'returns an empty request id for %j',
+    (payload) => {
+      expect(parseEnvelope(payload, limits)).toEqual({
+        ok: false,
+        requestId: '',
+      })
+    },
+  )
+
+  it.each(['', 'r'.repeat(65)])('rejects a request id of bad length', (id) => {
+    const request = { ...envelope({ type: 'turn.ready' }), requestId: id }
+    expect(parseEnvelope(request, limits)).toEqual({ ok: false, requestId: '' })
+  })
+
+  it.each([-1, 0.5, '3', undefined])('rejects the view version %s', (value) => {
+    const request = {
+      ...envelope({ type: 'turn.ready' }),
+      expectedViewVersion: value,
+    }
+    expect(parseEnvelope(request, limits).ok).toBe(false)
+  })
+
+  it('serializes equal commands equally, whatever the key order', () => {
+    const reordered = {
+      count: 1,
+      extra: 'x',
+      unitTypeId: 'archer',
+      townId: 't1',
+    }
+    const first = parseEnvelope(envelope(recruit), limits)
+    const second = parseEnvelope(
+      envelope({ ...reordered, type: 'town.recruit' }),
+      limits,
+    )
+    expect(JSON.stringify(second)).toBe(JSON.stringify(first))
+  })
+})

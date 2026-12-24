@@ -1,0 +1,43 @@
+import type { Coord, TileView } from '@heroes/shared'
+import { coordKey, tilesWithin, type CellSet, type World } from './model.js'
+import { objectAt } from './objects.js'
+
+/** Cells within `radius` of any centre, clipped to the map. */
+export function visibleCells(
+  world: World,
+  centres: readonly Coord[],
+  radius: number,
+): CellSet {
+  return new Set(
+    centres.flatMap((centre) =>
+      tilesWithin(world, centre, radius).map((tile) => coordKey(tile.coord)),
+    ),
+  )
+}
+
+/**
+ * One entry per tile, row by row. Unknown tiles carry only their coordinates;
+ * explored tiles add terrain; only visible tiles include an object.
+ */
+export function projectTiles(
+  world: World,
+  explored: CellSet,
+  visible: CellSet,
+): TileView[] {
+  return world.tiles.flat().map(({ coord, terrain, blocked }) => {
+    const key = coordKey(coord)
+    if (visible.has(key)) {
+      const object = objectAt(world, coord)
+      return {
+        coord,
+        visibility: 'visible',
+        terrain,
+        blocked,
+        ...(object === null ? {} : { visibleObject: object.value }),
+      }
+    }
+    return explored.has(key)
+      ? { coord, visibility: 'explored', terrain, blocked }
+      : { coord, visibility: 'unknown' }
+  })
+}

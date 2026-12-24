@@ -1,4 +1,7 @@
-import { schema, t, type SchemaType } from '@colyseus/schema'
+import { Encoder, schema, t, type SchemaType } from '@colyseus/schema'
+
+/** Holds the views of both players; a smaller buffer grows with a warning. */
+Encoder.BUFFER_SIZE = 256 * 1024
 
 /*
  * The runtime counterpart of WireRoomState in @heroes/shared, which explains

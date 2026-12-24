@@ -14,7 +14,7 @@ const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../..')
 loadDotEnv({ path: resolve(projectRoot, '.env'), quiet: true })
 
 const { host, port } = loadEnvironment()
-validateBalance(defaultBalance)
+const balance = validateBalance(defaultBalance)
 const clientDist = resolve(process.cwd(), '../client/dist')
 const hasClientBuild = existsSync(clientDist)
 
@@ -22,6 +22,7 @@ await startGameServer({
   host,
   port,
   handleSignals: true,
+  balance,
   configureHttp: (app) => {
     registerHealthRoute(app)
     if (hasClientBuild) {

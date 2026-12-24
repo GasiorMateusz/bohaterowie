@@ -1,0 +1,180 @@
+import type {
+  ArmyEndpoint,
+  ClientCommand,
+  ClientCommandEnvelope,
+  Coord,
+  ItemTransfer,
+  TransferDirection,
+  UnitTransfer,
+} from '@heroes/shared'
+import { readFields } from './read-fields.js'
+
+export interface EnvelopeLimits {
+  maxPathLength: number
+}
+
+export type ParsedEnvelope =
+  | { ok: true; envelope: ClientCommandEnvelope }
+  /** The request id is an empty string when the client sent no usable one. */
+  | { ok: false; requestId: string }
+
+const maxIdLength = 64
+/** Far above the few unit types and items that two armies can hold. */
+const maxTransfers = 32
+
+/**
+ * Checks only the shape of a message; whether the command is legal is up to the
+ * rules. The result is built from scratch with a fixed key order, so unknown
+ * keys are dropped and equal commands serialize to equal JSON.
+ */
+export function parseEnvelope(
+  payload: unknown,
+  limits: EnvelopeLimits,
+): ParsedEnvelope {
+  const fields = readFields(payload)
+  const requestId = readId(fields?.requestId)
+  const expectedViewVersion = readCount(fields?.expectedViewVersion)
+  const command = readCommand(fields?.command, limits)
+  if (
+    requestId === undefined ||
+    expectedViewVersion === undefined ||
+    command === undefined
+  ) {
+    return { ok: false, requestId: requestId ?? '' }
+  }
+  return { ok: true, envelope: { requestId, expectedViewVersion, command } }
+}
+
+function readCommand(
+  value: unknown,
+  { maxPathLength }: EnvelopeLimits,
+): ClientCommand | undefined {
+  const fields = readFields(value)
+  switch (fields?.type) {
+    case 'lobby.ready': {
+      const { ready } = fields
+      return typeof ready === 'boolean'
+        ? { type: 'lobby.ready', ready }
+        : undefined
+    }
+    case 'turn.ready':
+      return { type: 'turn.ready' }
+    case 'hero.move': {
+      const heroId = readId(fields.heroId)
+      const path = readList(fields.path, maxPathLength, readCoord)
+      return heroId !== undefined && path !== undefined
+        ? { type: 'hero.move', heroId, path }
+        : undefined
+    }
+    case 'army.exchange': {
+      const source = readEndpoint(fields.source)
+      const target = readEndpoint(fields.target)
+      const units = readList(fields.units, maxTransfers, readUnitTransfer)
+      const items = readList(fields.items, maxTransfers, readItemTransfer)
+      return source !== undefined &&
+        target !== undefined &&
+        units !== undefined &&
+        items !== undefined
+        ? { type: 'army.exchange', source, target, units, items }
+        : undefined
+    }
+    case 'town.recruit': {
+      const townId = readId(fields.townId)
+      const unitTypeId = readId(fields.unitTypeId)
+      const count = readCount(fields.count)
+      return townId !== undefined &&
+        unitTypeId !== undefined &&
+        count !== undefined
+        ? { type: 'town.recruit', townId, unitTypeId, count }
+        : undefined
+    }
+    case 'hero.buyBack': {
+      const townId = readId(fields.townId)
+      const heroId = readId(fields.heroId)
+      return townId !== undefined && heroId !== undefined
+        ? { type: 'hero.buyBack', townId, heroId }
+        : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+function readEndpoint(value: unknown): ArmyEndpoint | undefined {
+  const fields = readFields(value)
+  switch (fields?.kind) {
+    case 'hero': {
+      const heroId = readId(fields.heroId)
+      return heroId === undefined ? undefined : { kind: 'hero', heroId }
+    }
+    case 'townGarrison': {
+      const townId = readId(fields.townId)
+      return townId === undefined ? undefined : { kind: 'townGarrison', townId }
+    }
+    default:
+      return undefined
+  }
+}
+
+function readCoord(value: unknown): Coord | undefined {
+  const fields = readFields(value)
+  const x = readCount(fields?.x)
+  const y = readCount(fields?.y)
+  return x === undefined || y === undefined ? undefined : { x, y }
+}
+
+function readUnitTransfer(value: unknown): UnitTransfer | undefined {
+  const fields = readFields(value)
+  const unitTypeId = readId(fields?.unitTypeId)
+  const count = readCount(fields?.count)
+  const direction = readDirection(fields?.direction)
+  return unitTypeId === undefined ||
+    count === undefined ||
+    direction === undefined
+    ? undefined
+    : { unitTypeId, count, direction }
+}
+
+function readItemTransfer(value: unknown): ItemTransfer | undefined {
+  const fields = readFields(value)
+  const itemId = readId(fields?.itemId)
+  const direction = readDirection(fields?.direction)
+  return itemId === undefined || direction === undefined
+    ? undefined
+    : { itemId, direction }
+}
+
+function readDirection(value: unknown): TransferDirection | undefined {
+  return value === 'sourceToTarget' || value === 'targetToSource'
+    ? value
+    : undefined
+}
+
+function readId(value: unknown): string | undefined {
+  return typeof value === 'string' &&
+    value.length > 0 &&
+    value.length <= maxIdLength
+    ? value
+    : undefined
+}
+
+function readCount(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    ? value
+    : undefined
+}
+
+function readList<T>(
+  value: unknown,
+  maxLength: number,
+  readItem: (item: unknown) => T | undefined,
+): T[] | undefined {
+  if (!Array.isArray(value) || value.length > maxLength) return undefined
+  const items: T[] = []
+  for (const element of value) {
+    const item = readItem(element)
+    if (item === undefined) return undefined
+    items.push(item)
+  }
+  return items
+}
