@@ -38,6 +38,7 @@ export interface UiState {
   town: { tab: TownTab; counts: RecruitCounts } | null
   exchange: ExchangeForm | null
   readyConfirmation: ReadyConfirmation | null
+  surrenderConfirmation: number | null
 }
 
 export const initialUiState: UiState = {
@@ -45,6 +46,7 @@ export const initialUiState: UiState = {
   town: null,
   exchange: null,
   readyConfirmation: null,
+  surrenderConfirmation: null,
 }
 
 /** Drops or adapts every local choice that a newer confirmed state affects. */
@@ -65,11 +67,14 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
       view.ownPlayer.ready || status.kind !== 'match'
         ? null
         : ui.readyConfirmation,
+    surrenderConfirmation:
+      status.kind === 'match' ? ui.surrenderConfirmation : null,
   }
   const isUnchanged =
     next.interaction === ui.interaction &&
     next.exchange === ui.exchange &&
-    next.readyConfirmation === ui.readyConfirmation
+    next.readyConfirmation === ui.readyConfirmation &&
+    next.surrenderConfirmation === ui.surrenderConfirmation
   return isUnchanged ? ui : next
 }
 
@@ -83,6 +88,7 @@ export class UiController {
   )
   #matchId: string | null = null
   #readyTimer: ReturnType<typeof setTimeout> | undefined
+  #surrenderTimer: ReturnType<typeof setTimeout> | undefined
 
   constructor(app: ReadableStore<AppState>, controls: GameControls) {
     this.#app = app
@@ -192,6 +198,24 @@ export class UiController {
       () => this.#change({ readyConfirmation: null }),
       readyConfirmationMs,
     )
+  }
+
+  pressSurrender(): void {
+    const now = Date.now()
+    const since = this.#store.getState().surrenderConfirmation
+    if (since === null || now - since >= 4_000) {
+      this.#change({ surrenderConfirmation: now })
+      clearTimeout(this.#surrenderTimer)
+      this.#surrenderTimer = setTimeout(
+        () => this.#change({ surrenderConfirmation: null }),
+        4_000,
+      )
+      return
+    }
+    if (now - since < 400) return
+    this.#change({ surrenderConfirmation: null })
+    clearTimeout(this.#surrenderTimer)
+    this.#controls.send({ type: 'match.surrender' })
   }
 
   #follow(app: AppState): void {

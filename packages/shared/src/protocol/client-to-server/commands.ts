@@ -11,6 +11,7 @@ export interface ClientCommandEnvelope {
 export type ClientCommand =
   | { type: 'lobby.ready'; ready: boolean }
   | { type: 'turn.ready' }
+  | { type: 'match.surrender' }
   /** The path starts with the first step, not with the current position. */
   | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
   | {

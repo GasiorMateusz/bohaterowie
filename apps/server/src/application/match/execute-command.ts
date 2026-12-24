@@ -2,6 +2,7 @@ import type { PlayerId } from '@heroes/shared'
 import { accept, type Result } from '../../kernel/index.js'
 import { markReady } from '../../modules/turns/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
+import { endBySurrender } from './end-match.js'
 import { exchangeArmies } from './exchange-armies.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules, MatchUpdate } from './match-types.js'
@@ -26,6 +27,8 @@ function apply(
   rules: MatchRules,
 ): Result<GameState> {
   switch (command.type) {
+    case 'match.surrender':
+      return accept(endBySurrender(state, playerId))
     case 'hero.move':
       return startRoute(state, playerId, command)
     case 'turn.ready':

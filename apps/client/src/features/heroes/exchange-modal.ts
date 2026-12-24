@@ -102,14 +102,14 @@ export function createExchangeModal(actions: {
   }
 }
 
-/** "−" takes from the right side, "+" gives to it. */
+/** The arrows take from or give to the right side. */
 function createRow(move: (key: string, amount: number) => void) {
   let key = ''
   const name = createElement('span', { className: 'exchange-row__name' })
   const source = createElement('span', { className: 'exchange-row__count' })
   const target = createElement('span', { className: 'exchange-row__count' })
-  const take = createButton('−', () => move(key, -1), 'button button--icon')
-  const give = createButton('+', () => move(key, 1), 'button button--icon')
+  const take = createButton('<', () => move(key, -1), 'button button--icon')
+  const give = createButton('>', () => move(key, 1), 'button button--icon')
   const element = createElement('div', { className: 'exchange-row' }, [
     name,
     source,

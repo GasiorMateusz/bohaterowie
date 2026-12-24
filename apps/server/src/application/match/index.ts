@@ -1,6 +1,6 @@
 export { advanceRoutes } from './advance-routes.js'
 export { createMatch } from './create-match.js'
-export { endByDisconnect } from './end-match.js'
+export { endByDisconnect, endBySurrender } from './end-match.js'
 export { executeCommand } from './execute-command.js'
 export type { GameState, MatchPlayer } from './game-state.js'
 export type {

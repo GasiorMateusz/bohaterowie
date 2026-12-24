@@ -80,6 +80,10 @@ export function describeMatchStatusDialog({
       turn_limit:
         'The turn limit was reached. Gold, Wood, and units were counted.',
       disconnect: 'A player was disconnected for too long.',
+      surrender:
+        outcome === 'victory'
+          ? 'Your opponent surrendered.'
+          : 'You surrendered.',
     }[result.reason],
     scores: describeScores(result, ownId),
     button,

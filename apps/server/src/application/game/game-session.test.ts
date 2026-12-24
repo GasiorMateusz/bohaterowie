@@ -66,6 +66,29 @@ function startMatch(): void {
   expect(game.phase).toBe('active')
 }
 
+describe('surrender', () => {
+  beforeEach(startMatch)
+
+  it('ends for both players with the opponent as winner', () => {
+    expect(send('a', { type: 'match.surrender' })).toEqual([
+      {
+        connectionId: 'a',
+        message: {
+          type: 'match.ended',
+          result: { winnerId: 'player-2', reason: 'surrender' },
+        },
+      },
+      {
+        connectionId: 'b',
+        message: {
+          type: 'match.ended',
+          result: { winnerId: 'player-2', reason: 'surrender' },
+        },
+      },
+    ])
+  })
+})
+
 function rejection(connectionId: string, code: string) {
   return [
     {

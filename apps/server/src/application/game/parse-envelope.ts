@@ -59,6 +59,8 @@ function readCommand(
     }
     case 'turn.ready':
       return { type: 'turn.ready' }
+    case 'match.surrender':
+      return { type: 'match.surrender' }
     case 'hero.move': {
       const heroId = readId(fields.heroId)
       const path = readList(fields.path, maxPathLength, readCoord)

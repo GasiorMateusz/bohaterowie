@@ -82,6 +82,7 @@ export interface BottomHudModel {
   heroes: HeroSlotModel[]
   isTownSelected: boolean
   ready: { label: string; isEnabled: boolean; isAsking: boolean }
+  surrender: { label: string; isEnabled: boolean; isAsking: boolean }
   message: string | null
 }
 
@@ -89,6 +90,7 @@ export function describeBottomHud(
   app: AppState,
   selection: Selection | null,
   confirmation: ReadyConfirmation | null,
+  surrenderConfirmation: number | null,
   rules: { movementPerTurn: number },
 ): BottomHudModel | null {
   const { view } = app
@@ -115,6 +117,14 @@ export function describeBottomHud(
       label: ready ? 'Turn ended' : isAsking ? 'End turn?' : 'Ready',
       isEnabled: describeActionBlock(app) === null,
       isAsking,
+    },
+    surrender: {
+      label:
+        surrenderConfirmation === null
+          ? 'Exit / Surrender'
+          : 'Confirm surrender?',
+      isEnabled: describeActionBlock(app) === null,
+      isAsking: surrenderConfirmation !== null,
     },
     message: describeReadyMessage(app, isAsking),
   }

@@ -83,6 +83,14 @@ describe('UiController', () => {
     expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'turn.ready' })
   })
 
+  it('sends surrender only after a deliberate second press', () => {
+    ui.pressSurrender()
+    vi.advanceTimersByTime(1_000)
+    expect(send).not.toHaveBeenCalled()
+    ui.pressSurrender()
+    expect(send).toHaveBeenCalledExactlyOnceWith({ type: 'match.surrender' })
+  })
+
   it('withdraws the Ready question when the connection is lost', () => {
     ui.pressReady()
     app.dispatch(inMatch(start, { status: { kind: 'reconnecting' } }))

@@ -140,13 +140,13 @@ function createRecruitRow(actions: {
   const name = createElement('strong')
   const details = createElement('p', { className: 'muted' })
   const less = createButton(
-    '−',
+    '<',
     change(({ count }) => count - 1),
     'button button--icon',
   )
   const count = createElement('output', { className: 'recruit__count' })
   const more = createButton(
-    '+',
+    '>',
     change((current) => current.count + 1),
     'button button--icon',
   )

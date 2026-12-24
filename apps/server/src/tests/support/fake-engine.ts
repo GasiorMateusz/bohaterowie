@@ -45,6 +45,18 @@ export function createFakeEngine(): FakeEngine {
 
     execute(state, playerId, command) {
       switch (command.type) {
+        case 'match.surrender': {
+          const winnerId = Object.keys(state.players).find(
+            (id) => id !== playerId,
+          )
+          return accept({
+            state:
+              winnerId === undefined
+                ? state
+                : end(state, { winnerId, reason: 'surrender' }),
+            messages: [],
+          })
+        }
         case 'turn.ready': {
           const turns = markReady(state.turns, playerId)
           return turns.ok

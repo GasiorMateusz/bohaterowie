@@ -87,6 +87,7 @@ describe('describeBottomHud', () => {
       app,
       { kind: 'hero', heroId: 'hero-2' },
       isAsking ? { since: 0 } : null,
+      null,
       { movementPerTurn: 8 },
     )
     if (model === null) throw new Error('There is no HUD')

@@ -71,6 +71,6 @@ export type MapObject =
 export interface MatchResult {
   winnerId: PlayerId | null
   /** The cause of the ending; a null winnerId means a draw. */
-  reason: 'town' | 'turn_limit' | 'disconnect'
+  reason: 'town' | 'turn_limit' | 'disconnect' | 'surrender'
   scoreByPlayer?: Record<PlayerId, number>
 }

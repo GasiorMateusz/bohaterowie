@@ -51,6 +51,7 @@ export function mountOverlay(
     pressHeroSlot: (heroId) => ui.pressHeroSlot(heroId),
     pressTownShortcut: () => ui.pressTownShortcut(),
     pressReady: () => ui.pressReady(),
+    pressSurrender: () => ui.pressSurrender(),
   })
   const townNotices = createNotices(controls)
   const town = createTownScreen(
@@ -105,6 +106,7 @@ export function mountOverlay(
         app,
         local.interaction.selection,
         local.readyConfirmation,
+        local.surrenderConfirmation,
         displayBalance,
       ),
     )

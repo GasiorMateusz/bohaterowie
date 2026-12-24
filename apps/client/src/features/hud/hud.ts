@@ -52,6 +52,7 @@ export function createBottomHud(actions: {
   pressHeroSlot(heroId: HeroId): void
   pressTownShortcut(): void
   pressReady(): void
+  pressSurrender(): void
 }): BottomHud {
   const message = createElement('p', { className: 'bottom-hud__message' })
   message.setAttribute('role', 'status')
@@ -61,12 +62,18 @@ export function createBottomHud(actions: {
   )
   const town = createButton('Town', actions.pressTownShortcut, 'slot')
   const ready = createButton('', actions.pressReady, 'slot slot--ready')
+  const surrender = createButton(
+    'Exit / Surrender',
+    actions.pressSurrender,
+    'slot slot--surrender',
+  )
   const element = createElement('footer', { className: 'bottom-hud' }, [
     message,
     createElement('div', { className: 'bottom-hud__bar' }, [
       heroes,
       town,
       ready,
+      surrender,
     ]),
   ])
   return {
@@ -80,6 +87,9 @@ export function createBottomHud(actions: {
       setText(ready, model.ready.label)
       ready.disabled = !model.ready.isEnabled
       ready.classList.toggle('is-asking', model.ready.isAsking)
+      setText(surrender, model.surrender.label)
+      surrender.disabled = !model.surrender.isEnabled
+      surrender.classList.toggle('is-asking', model.surrender.isAsking)
     },
   }
 }
