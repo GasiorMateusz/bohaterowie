@@ -7,6 +7,7 @@ import {
   keepOnMap,
   MapRenderer,
   panFrame,
+  preloadMapAssets,
   tileAtScreen,
   zoomFrame,
   type CameraFrame,
@@ -29,6 +30,10 @@ export class MapScene extends Phaser.Scene {
     super('map')
     this.#store = store
     this.#ui = ui
+  }
+
+  preload(): void {
+    preloadMapAssets(this)
   }
 
   create(): void {

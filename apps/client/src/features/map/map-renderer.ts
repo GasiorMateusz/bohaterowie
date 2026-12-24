@@ -1,5 +1,6 @@
 import type Phaser from 'phaser'
 import { tileCenter, tileSize } from './camera-framing.js'
+import { markerTextureKeys, tileTextureKeys } from './map-assets.js'
 import type { OverlayDrawing, RouteDrawing } from './overlay-drawing.js'
 import type {
   MapDrawing,
@@ -19,6 +20,7 @@ const tileColors: Record<TileLook, { visible: number; dimmed: number }> = {
   obstacle: { visible: 0x8d8f94, dimmed: 0x45474b },
 }
 const peakColors = { visible: 0x5c5e63, dimmed: 0x2f3033 }
+const dimmedTileTint = 0x666666
 
 const outline = 0x14181c
 const selectionColor = 0xffe14d
@@ -40,6 +42,7 @@ interface Marker {
 export class MapRenderer {
   readonly #scene: Phaser.Scene
   readonly #ground: Phaser.GameObjects.Graphics
+  readonly #tileImages: Phaser.GameObjects.Image[] = []
   /** Below the markers, so that the range does not hide them. */
   readonly #range: Phaser.GameObjects.Graphics
   readonly #routes: Phaser.GameObjects.Graphics
@@ -93,20 +96,37 @@ export class MapRenderer {
   }
 
   clear(): void {
-    this.#ground.clear()
+    this.#clearTiles()
     this.#range.clear()
     this.#routes.clear()
     for (const { container } of this.#markers.values()) container.destroy()
     this.#markers.clear()
   }
 
+  #clearTiles(): void {
+    this.#ground.clear()
+    for (const image of this.#tileImages) image.destroy()
+    this.#tileImages.length = 0
+  }
+
   #drawTiles(tiles: TileDrawing[]): void {
-    const graphics = this.#ground.clear()
+    this.#clearTiles()
+    const graphics = this.#ground
     for (const { coord, look, isDimmed } of tiles) {
       const shade = isDimmed ? 'dimmed' : 'visible'
       const left = coord.x * tileSize
       const top = coord.y * tileSize
       const side = tileSize - tileGap
+      const textureKey = tileTextureKeys[look]
+      if (this.#hasTexture(textureKey)) {
+        const image = this.#scene.add
+          .image(left, top, textureKey)
+          .setOrigin(0)
+          .setDisplaySize(side, side)
+        if (isDimmed) image.setTint(dimmedTileTint)
+        this.#tileImages.push(image)
+        continue
+      }
       graphics
         .fillStyle(tileColors[look][shade])
         .fillRect(left, top, side, side)
@@ -123,6 +143,11 @@ export class MapRenderer {
           )
       }
     }
+  }
+
+  #hasTexture(key: string): boolean {
+    const { textures } = this.#scene
+    return textures.exists(key) && textures.get(key).key !== '__MISSING'
   }
 
   #placeMarker(drawing: MarkerDrawing): Phaser.GameObjects.Container {
@@ -164,9 +189,18 @@ export class MapRenderer {
   }
 
   #createMarker(drawing: MarkerDrawing): Phaser.GameObjects.Container {
-    const graphics = this.#scene.add.graphics()
-    markerShapes[drawing.look](graphics)
-    const container = this.#scene.add.container(0, 0, [graphics])
+    const textureKey = markerTextureKeys[drawing.look]
+    let visual: Phaser.GameObjects.GameObject
+    if (this.#hasTexture(textureKey)) {
+      visual = this.#scene.add
+        .image(0, 0, textureKey)
+        .setDisplaySize(tileSize, tileSize)
+    } else {
+      const graphics = this.#scene.add.graphics()
+      markerShapes[drawing.look](graphics)
+      visual = graphics
+    }
+    const container = this.#scene.add.container(0, 0, [visual])
     if (drawing.label !== '') {
       const label = this.#scene.add
         .text(0, labelOffsets[drawing.look], drawing.label, {

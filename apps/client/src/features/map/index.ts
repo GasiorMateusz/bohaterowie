@@ -9,6 +9,7 @@ export {
   type Point,
 } from './camera-framing.js'
 export { GestureTracker, type Gesture } from './gestures.js'
+export { preloadMapAssets } from './map-assets.js'
 export { drawMap } from './map-drawing.js'
 export {
   noInteraction,
