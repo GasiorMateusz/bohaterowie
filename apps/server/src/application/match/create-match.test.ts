@@ -1,3 +1,4 @@
+import type { Army } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { defaultBalance } from '../../config/balance.js'
 import { createMatch, projectPlayer, type MatchRules } from './index.js'
@@ -67,6 +68,32 @@ describe('createMatch', () => {
         Math.abs(coord.y - position.y),
       )
       expect(visibility).toBe(steps <= 4 ? 'visible' : 'unknown')
+    }
+  })
+
+  it('guards the map with armies of the approved strength', () => {
+    const { units, map } = defaultBalance
+    const strengthOf = ({ stacks }: Army) =>
+      stacks.reduce(
+        (sum, { unitTypeId, count }) =>
+          sum + count * (units[unitTypeId]?.strength ?? Number.NaN),
+        0,
+      )
+    const camps: number[] = []
+    const neutrals: number[] = []
+    for (let seed = 1; seed <= 5; seed += 1) {
+      for (const object of Object.values(create(seed).state.world.objects)) {
+        if (object.kind === 'camp') camps.push(strengthOf(object.guard))
+        if (object.kind === 'neutral') neutrals.push(strengthOf(object.army))
+      }
+    }
+    expect([camps.length, neutrals.length]).toEqual([20, 30])
+    for (const [strengths, range] of [
+      [camps, map.camps.guardStrength],
+      [neutrals, map.neutralGroups.strength],
+    ] as const) {
+      expect(Math.min(...strengths)).toBeGreaterThanOrEqual(range.minimum)
+      expect(Math.max(...strengths)).toBeLessThanOrEqual(range.maximum)
     }
   })
 

@@ -22,8 +22,8 @@ export const testRules: MatchRules = {
 export interface MatchDrawing {
   /**
    * A square map: '.' is open, '#' is blocked, 'A' and 'B' are the towns of the
-   * two players and must both appear. Other letters: Resource (5 Gold), Item
-   * (`item-x-y`), Camp, Neutral group.
+   * two players and must both appear. Other letters: Resource (5 Gold),
+   * Wood (3), Item (`item-x-y`), Camp, Neutral group.
    */
   map: readonly string[]
   /** An active hero for each entry; `a…` belongs to player A, `b…` to B. */
@@ -138,6 +138,24 @@ export function deepFreeze<T>(value: T): T {
   return value
 }
 
+/** The keys of all cells within the radius of a centre, without the map's help. */
+export function cellsAround(
+  size: number,
+  radius: number,
+  ...centres: [number, number][]
+): Set<string> {
+  const cells = new Set<string>()
+  for (let y = 0; y < size; y += 1) {
+    for (let x = 0; x < size; x += 1) {
+      const isNear = centres.some(
+        ([cx, cy]) => Math.abs(cx - x) <= radius && Math.abs(cy - y) <= radius,
+      )
+      if (isNear) cells.add(`${x},${y}`)
+    }
+  }
+  return cells
+}
+
 /** Coordinates written as pairs, for example `path([0, 1], [1, 2])`. */
 export function path(...pairs: [number, number][]): Coord[] {
   return pairs.map(([x, y]) => ({ x, y }))
@@ -176,6 +194,8 @@ function objectOf(symbol: string, itemId: string): MapObject | null {
       return { kind: 'town', townId: townIds[1] }
     case 'R':
       return { kind: 'resource', resource: 'gold', amount: 5, collected: false }
+    case 'W':
+      return { kind: 'resource', resource: 'wood', amount: 3, collected: false }
     case 'I':
       return { kind: 'item', itemId }
     case 'C':

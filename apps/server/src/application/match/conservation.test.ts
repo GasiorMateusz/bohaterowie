@@ -1,20 +1,14 @@
-import type {
-  Army,
-  ArmyEndpoint,
-  Coord,
-  ItemTransfer,
-  ResourceType,
-  Town,
-} from '@heroes/shared'
+import type { Army, ResourceType, Town } from '@heroes/shared'
 import { expect, it } from 'vitest'
 import { defaultBalance } from '../../config/balance.js'
-import { createRandom, type RandomSource } from '../../kernel/index.js'
+import { createRandom } from '../../kernel/index.js'
 import {
   deepFreeze,
   drawMatch,
   testRules,
 } from '../../tests/support/match-fixture.js'
 import { tick } from '../../tests/support/play-match.js'
+import { randomCommand } from '../../tests/support/random-command.js'
 import {
   executeCommand,
   projectPlayer,
@@ -28,14 +22,14 @@ const rules = { ...testRules, createId: () => `fight-${++fights}` }
 
 const start = drawMatch({
   map: [
-    'A.I.R..I',
+    'A.I.W..I',
     '..#.I.C.',
     'I...R.#.',
-    '.RN.I..R',
-    'R..I.NR.',
+    '.RN.I..W',
+    'W..I.NR.',
     '.#.R...I',
     '.C.I.#..',
-    'I..R.I.B',
+    'I..W.I.B',
   ],
   heroes: { a1: [0, 0], b1: [7, 7] },
   reserves: ['a2', 'b2'],
@@ -110,95 +104,6 @@ function itemsOf(state: GameState): string[] {
     ({ inventory }) => inventory,
   )
   return [...onMap, ...carried].sort()
-}
-
-function openNeighbours({ world }: GameState, { x, y }: Coord): Coord[] {
-  return world.tiles.flat().flatMap(({ coord, blocked }) => {
-    const distance = Math.max(Math.abs(coord.x - x), Math.abs(coord.y - y))
-    return !blocked && distance === 1 ? [coord] : []
-  })
-}
-
-function randomCommand(
-  random: RandomSource,
-  state: GameState,
-  playerId: string,
-): MatchCommand {
-  const pick = <T>(values: readonly T[]): T =>
-    values[random.integer(0, values.length - 1)]!
-  const heroIds = [`${playerId}1`, `${playerId}2`]
-  const townId = `town-${playerId}`
-  const direction = () => pick(['sourceToTarget', 'targetToSource'] as const)
-  const garrison: ArmyEndpoint = { kind: 'townGarrison', townId }
-  const [first, second] = [1, 2].map((index): ArmyEndpoint => ({
-    kind: 'hero',
-    heroId: `${playerId}${index}`,
-  }))
-  const pairs: [ArmyEndpoint, ArmyEndpoint][] = [
-    [first!, second!],
-    [garrison, first!],
-    [second!, garrison],
-  ]
-
-  const choice = random.integer(0, 99)
-  if (choice < 10) return { type: 'turn.ready' }
-  if (choice < 17) {
-    const unitTypeId = pick(unitTypes)
-    const count = random.integer(0, 4)
-    return { type: 'town.recruit', townId, unitTypeId, count }
-  }
-  if (choice < 25) {
-    return { type: 'hero.buyBack', townId, heroId: pick(heroIds) }
-  }
-  if (choice < 50) {
-    const [source, target] = pick(pairs)
-    const carriedBy = (side: ArmyEndpoint) =>
-      side.kind === 'hero' ? (state.heroes[side.heroId]?.inventory ?? []) : []
-    const possible: ItemTransfer[] = [
-      ...carriedBy(source).map((itemId) => ({
-        itemId,
-        direction: 'sourceToTarget' as const,
-      })),
-      ...carriedBy(target).map((itemId) => ({
-        itemId,
-        direction: 'targetToSource' as const,
-      })),
-    ]
-    const items = possible.filter(() => random.integer(0, 2) === 0)
-    return {
-      type: 'army.exchange',
-      source,
-      target,
-      units: Array.from(
-        { length: items.length === 0 ? 1 : random.integer(0, 1) },
-        () => ({
-          unitTypeId: pick(unitTypes),
-          count: random.integer(1, 3),
-          direction: direction(),
-        }),
-      ),
-      items,
-    }
-  }
-  const heroId = pick(heroIds)
-  const home = playerId === 'a' ? { x: 0, y: 0 } : { x: 7, y: 7 }
-  const enemyTown = { x: 7 - home.x, y: 7 - home.y }
-  // Aimless heroes would rarely meet, reach their garrison, or attack.
-  const goal = pick([home, enemyTown, null])
-  const path: Coord[] = []
-  let at = state.heroes[heroId]?.position ?? home
-  for (let step = random.integer(1, 4); step > 0; step -= 1) {
-    at =
-      goal === null
-        ? pick(openNeighbours(state, at))
-        : {
-            x: at.x + Math.sign(goal.x - at.x),
-            y: at.y + Math.sign(goal.y - at.y),
-          }
-    path.push(at)
-    if (at.x === goal?.x && at.y === goal.y) break
-  }
-  return { type: 'hero.move', heroId, path }
 }
 
 function costOf(command: MatchCommand, resource: ResourceType): number {

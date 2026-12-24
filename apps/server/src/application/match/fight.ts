@@ -11,6 +11,7 @@ import {
 import { coordKey } from '../../modules/world/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules, PrivateMessage } from './match-types.js'
+import { orderStacks } from './unit-order.js'
 import { visibleTo } from './vision.js'
 
 export interface Contender {
@@ -61,9 +62,9 @@ export function fight(
       combatId,
       outcome: winner === null ? 'draw' : winner === own ? 'win' : 'loss',
       winnerId: winner?.playerId ?? null,
-      ownLosses: ownResult.losses,
+      ownLosses: orderStacks(ownResult.losses, rules),
       ...(visible.has(coordKey(enemy.position))
-        ? { enemyLosses: enemyResult.losses }
+        ? { enemyLosses: orderStacks(enemyResult.losses, rules) }
         : {}),
       continuation: 'stopped',
     }

@@ -1,6 +1,7 @@
 import type { Coord, GameErrorCode } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import {
+  cellsAround,
   deepFreeze,
   drawMatch,
   path,
@@ -55,6 +56,16 @@ describe('a route', () => {
     expect(whereabouts(advance(first, 2), 'a1')).toEqual(standing(3, 3, 5))
   })
 
+  it('is accepted with one point left, for exactly one step', () => {
+    const start = drawMatch({
+      map: openMap,
+      heroes: { a1: [1, 1] },
+      movement: 1,
+    })
+    const tired = advance(move(start, 'a1', path([2, 1], [3, 1])), 2)
+    expect(whereabouts(tired, 'a1')).toEqual(standing(2, 1, 0))
+  })
+
   it('ends when the movement runs out', () => {
     const start = drawMatch({
       map: openMap,
@@ -95,8 +106,8 @@ describe('a route', () => {
   it('explores what the hero sees on the way', () => {
     const start = drawMatch({ map: openMap, heroes: { a1: [1, 1] } })
     const moved = advance(move(start, 'a1', path([2, 2])))
-    expect(start.players.a?.explored.has('6,6')).toBe(false)
-    expect(moved.players.a?.explored.has('6,6')).toBe(true)
+    expect(start.players.a?.explored).toEqual(cellsAround(8, 4, [1, 1]))
+    expect(moved.players.a?.explored).toEqual(cellsAround(8, 4, [2, 2]))
     expect(moved.players.b).toBe(start.players.b)
   })
 })

@@ -7,6 +7,7 @@ import type {
 } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import {
+  cellsAround,
   deepFreeze,
   drawMatch,
   path,
@@ -154,10 +155,11 @@ describe('hiring', () => {
       heroes: { a1: [9, 4], b1: [12, 12] },
       reserves: ['a2'],
     })
-    expect(far.players.a?.explored.has('0,4')).toBe(false)
+    expect(far.players.a?.explored).toEqual(cellsAround(14, 4, [9, 4]))
     const after = execute(far, 'a', hire('a2'))
-    expect(after.players.a?.explored.has('0,4')).toBe(true)
-    expect(after.players.a?.explored.has('9,4')).toBe(true)
+    expect(after.players.a?.explored).toEqual(
+      cellsAround(14, 4, [9, 4], [0, 0]),
+    )
   })
 
   it('buys back a defeated hero while another one is walking', () => {

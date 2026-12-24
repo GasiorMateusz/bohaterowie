@@ -11,7 +11,7 @@ import { projectPlayer, type GameState } from './index.js'
 const map = [
   'A.............',
   '..R...........',
-  '..I...........',
+  'W.I...........',
   ...Array<string>(10).fill('..............'),
   '.............B',
 ]
@@ -37,6 +37,16 @@ describe('collecting', () => {
     })
     const again = advance(move(collected, 'a1', path([1, 1], [2, 1])), 2)
     expect(again.players.a?.resources).toEqual({ gold: 25, wood: 10 })
+  })
+
+  it('gains Wood as Wood and ends the route', () => {
+    const collected = advance(move(start, 'a1', path([0, 2], [0, 3])), 2)
+    expect(collected.players.a?.resources).toEqual({ gold: 20, wood: 13 })
+    expect(objectOn(collected, 0, 2)).toBeUndefined()
+    expect(collected.heroes.a1).toMatchObject({
+      position: { x: 0, y: 2 },
+      movementRemaining: 7,
+    })
   })
 
   it('picks up an item', () => {

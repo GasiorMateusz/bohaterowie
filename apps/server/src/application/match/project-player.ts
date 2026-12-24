@@ -1,4 +1,4 @@
-import type { PlayerId, VisibleEnemyView } from '@heroes/shared'
+import type { PlayerId, Town, VisibleEnemyView } from '@heroes/shared'
 import {
   coordKey,
   projectTiles,
@@ -7,6 +7,7 @@ import {
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
+import { orderRecruits, orderStacks } from './unit-order.js'
 import { visibleTo } from './vision.js'
 
 /**
@@ -37,7 +38,7 @@ export function projectPlayer(
     },
     visibleEnemies: Object.values(state.players)
       .filter(({ id }) => id !== playerId)
-      .flatMap((enemy) => projectEnemy(state, enemy, visible)),
+      .flatMap((enemy) => projectEnemy(state, enemy, visible, rules)),
     ...(state.result === null ? {} : { result: state.result }),
   }
 }
@@ -47,14 +48,30 @@ function projectEnemy(
   state: GameState,
   enemy: MatchPlayer,
   visible: CellSet,
+  rules: MatchRules,
 ): VisibleEnemyView[] {
   const heroes = heroesOf(state, enemy).flatMap(({ id, position, army }) =>
     position !== null && visible.has(coordKey(position))
-      ? [{ id, position, army }]
+      ? [{ id, position, army: { stacks: orderStacks(army.stacks, rules) } }]
       : [],
   )
   const town = townOf(state, enemy)
   const seesTown = visible.has(coordKey(town.position))
   if (heroes.length === 0 && !seesTown) return []
-  return [{ playerId: enemy.id, heroes, ...(seesTown ? { town } : {}) }]
+  return [
+    {
+      playerId: enemy.id,
+      heroes,
+      ...(seesTown ? { town: projectTown(town, rules) } : {}),
+    },
+  ]
+}
+
+/** All of an enemy town is visible, but not how it came to be so. */
+function projectTown(town: Town, rules: MatchRules): Town {
+  return {
+    ...town,
+    garrison: { stacks: orderStacks(town.garrison.stacks, rules) },
+    availableRecruits: orderRecruits(town.availableRecruits, rules),
+  }
 }
