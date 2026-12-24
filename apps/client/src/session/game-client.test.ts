@@ -26,6 +26,7 @@ const tokenRefused: ConnectResult = {
   kind: 'refused',
   code: 'PLAYER_NOT_FOUND',
 }
+const roomGone: ConnectResult = { kind: 'refused', code: 'MATCH_NOT_FOUND' }
 const full: ConnectResult = { kind: 'refused', code: 'MATCH_FULL' }
 
 function lobby(...ready: boolean[]): ClientSynchronizedState {
@@ -122,10 +123,10 @@ describe('GameClient', () => {
       expect(saved).toEqual(connection.session)
     })
 
-    it('forgets a refused session and joins afresh exactly once', async () => {
+    it('forgets the session of a room that is gone and joins afresh exactly once', async () => {
       saved = stored
       client.start()
-      await answer(tokenRefused)
+      await answer(roomGone)
 
       expect(saved).toBeNull()
       expect(requests()).toEqual([
@@ -200,18 +201,54 @@ describe('GameClient', () => {
 
     it('waits for its own former seat before it calls the game full', async () => {
       const connection = await enterLobby()
+      const closedAt = Date.now()
       connection.close(1006)
       await vi.advanceTimersByTimeAsync(retryDelayMs)
+      while (Date.now() < closedAt + seatReleaseMs) {
+        expect(requests().at(-1)?.kind).toBe('resume')
+        await answer(tokenRefused)
+        expect(requests().at(-1)).toEqual({ kind: 'join' })
+        await answer(full)
+        expect(state().status.kind).toBe('connecting')
+        expect(saved).toEqual(connection.session)
+        await vi.advanceTimersByTimeAsync(retryDelayMs)
+      }
+
       await answer(tokenRefused)
       await answer(full)
-      expect(state().status.kind).toBe('connecting')
-
-      await vi.advanceTimersByTimeAsync(retryDelayMs)
-      expect(requests().at(-1)).toEqual({ kind: 'join' })
-      vi.setSystemTime(Date.now() + seatReleaseMs)
-      await answer(full)
-      expect(state().status.kind).toBe('refused')
+      expect(state().status).toEqual({ kind: 'refused', code: 'MATCH_FULL' })
+      expect(saved).toBeNull()
+      const { length } = gateway.attempts
+      await vi.advanceTimersByTimeAsync(120_000)
+      expect(gateway.attempts).toHaveLength(length)
     })
+
+    // The server may still count us as present and ready, so the match can start
+    // after it has refused our token in the lobby.
+    it.each(['the connection broke', 'the page was loaded again'])(
+      'returns to a match that starts with its former seat after %s',
+      async (cause) => {
+        let session = stored
+        if (cause === 'the connection broke') {
+          const connection = await enterLobby()
+          session = connection.session
+          connection.close(1006)
+          await vi.advanceTimersByTimeAsync(retryDelayMs)
+        } else {
+          saved = stored
+          client.start()
+        }
+        await answer(tokenRefused)
+        await answer(full)
+        await vi.advanceTimersByTimeAsync(retryDelayMs)
+        expect(requests().at(-1)).toEqual({ kind: 'resume', session })
+
+        const next = await connect('b')
+        next.receiveState(match(createFixtureView()))
+        expect(state().status).toEqual({ kind: 'match' })
+        expect(saved).toEqual(next.session)
+      },
+    )
   })
 
   describe('losing the connection in a match', () => {

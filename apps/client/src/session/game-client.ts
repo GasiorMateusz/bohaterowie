@@ -54,8 +54,11 @@ export interface GameClientOptions {
 }
 
 type Goal =
-  /** Until `seatFreeAt`, a full lobby may still contain our own former seat. */
-  | { kind: 'join'; seatFreeAt: number }
+  /**
+   * Until `seatFreeAt`, a full lobby may still contain our own former seat. If
+   * the match starts with it, only the `former` session leads back.
+   */
+  | { kind: 'join'; seatFreeAt: number; former: LocalSession | null }
   /** Without `giveUpAt` there is no match on screen, so there is no hurry. */
   | {
       kind: 'resume'
@@ -151,9 +154,9 @@ export class GameClient implements GameControls {
     this.#store.dispatch({ type: 'combatDismissed' })
   }
 
-  #joinAfresh(seatFreeAt = 0): void {
+  #joinAfresh(): void {
     this.#store.dispatch({ type: 'connecting', resuming: false })
-    void this.#pursue({ kind: 'join', seatFreeAt })
+    void this.#pursue({ kind: 'join', seatFreeAt: 0, former: null })
   }
 
   #resumeWithoutMatch(session: LocalSession): void {
@@ -162,7 +165,7 @@ export class GameClient implements GameControls {
       kind: 'resume',
       session,
       giveUpAt: null,
-      seatFreeAt: 0,
+      seatFreeAt: Date.now() + seatReleaseMs,
     })
   }
 
@@ -257,14 +260,35 @@ export class GameClient implements GameControls {
 
   #handleRefusal(goal: Goal, code: JoinRefusalCode): void {
     if (goal.kind === 'resume') {
+      const { session, giveUpAt, seatFreeAt } = goal
+      if (
+        giveUpAt === null &&
+        code === 'PLAYER_NOT_FOUND' &&
+        Date.now() < seatFreeAt
+      ) {
+        // The room still exists. In its lobby, the token is not valid yet.
+        this.#store.dispatch({ type: 'connecting', resuming: false })
+        void this.#pursue({ kind: 'join', seatFreeAt, former: session })
+        return
+      }
       this.#options.sessions.clear()
-      if (goal.giveUpAt === null) this.#joinAfresh(goal.seatFreeAt)
+      if (giveUpAt === null) this.#joinAfresh()
       else this.#store.dispatch({ type: 'matchEnded', result: null })
       return
     }
     // The other codes mean that the server is between two rooms.
-    if (code !== 'MATCH_FULL' || Date.now() < goal.seatFreeAt) {
+    if (code !== 'MATCH_FULL') {
       this.#schedule(goal)
+      return
+    }
+    const { former, seatFreeAt } = goal
+    if (former !== null) {
+      this.#schedule({
+        kind: 'resume',
+        session: former,
+        giveUpAt: null,
+        seatFreeAt,
+      })
       return
     }
     this.#store.dispatch({ type: 'refused', code })
