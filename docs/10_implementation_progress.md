@@ -5,16 +5,16 @@
 
 ## Status
 
-| Milestone            | Packages | Status      |
-| -------------------- | -------- | ----------- |
-| M0 — Foundation      | P0–P2    | Done        |
-| M1 — Room, rules, UI | P3–P8    | In progress |
-| M2 — Map, movement   | P9, P12  | Not started |
-| M3 — Economy, town   | P10, P13 | Not started |
-| M4 — Combat, result  | P11      | Not started |
-| M5 — Integration     | P14–P16  | Not started |
+| Milestone            | Packages | Status                                                             |
+| -------------------- | -------- | ------------------------------------------------------------------ |
+| M0 — Foundation      | P0–P2    | Done                                                               |
+| M1 — Room, rules, UI | P3–P8    | Committed. Server reviewed; fixes in progress (see known problems) |
+| M2 — Map, movement   | P9, P12  | P9 committed, not reviewed. P12 in progress                        |
+| M3 — Economy, town   | P10, P13 | P10 committed, not reviewed. P13 in progress                       |
+| M4 — Combat, result  | P11      | In progress                                                        |
+| M5 — Integration     | P14–P16  | Not started                                                        |
 
-**Next step:** run Wave 1 in parallel (P3, P5–P8; P4 after P3), then review M1.
+**Next step:** fix the M1 review findings, finish P11 (`apps/server/src/application`) and P12/P13 (`apps/client`), then review M2–M4, each with a new reviewer.
 
 ## Conventions
 
@@ -47,6 +47,15 @@ None of these changes the rules, the protocol, or the scope.
 - Attacking an empty town with an empty army is a draw without effect and costs the movement point.
 - An exchange that would change nothing is rejected, because an accepted command must change the sender's view.
 
+**Session and protocol**
+
+- Every command based on an older view that fails validation is answered with `STALE_STATE`, also after the match has ended.
+- An unknown object and one that belongs to the opponent give the same `ILLEGAL_ACTION`, checked before `PLAYER_READY`.
+- `playerCount` is the number of occupied seats, also during a match.
+- The next lobby room is created before the result of the old match is shown. The old room becomes private and closes by itself.
+- A client may send 30 messages per second. The server remembers the last 2,000 requests of a match for repeated deliveries.
+- The client sends one command at a time, pings every 3 s, and stops reconnecting after the 60 s window plus 15 s.
+
 **Tooling**
 
 - `@colyseus/sdk` is a development dependency of the server, for integration tests with real clients. It was already installed for the client. npm 11.6.2 crashed on `npm install`, so the entry was added by hand; `npm ci --dry-run` accepts it.
@@ -55,4 +64,7 @@ None of these changes the rules, the protocol, or the scope.
 
 ## Known problems
 
-None yet.
+- **Being fixed:** a resumed player can receive stale duplicates of map tiles when a tile changes directly after the resume (`writePrivateViews` in `session-room.ts`).
+- **Being fixed:** stopping the server can take about 15 s when a client reserved a seat and never joined.
+- When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
+- Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.

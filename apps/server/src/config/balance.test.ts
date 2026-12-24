@@ -1,0 +1,67 @@
+import { describe, expect, it } from 'vitest'
+import { defaultBalance } from './balance.js'
+
+/*
+ * The values that the project owner approved in section 1.2 of
+ * docs/08_execution_plan.md, written out again on purpose: a changed value has
+ * to be changed here as well, and so cannot slip in unnoticed.
+ */
+describe('defaultBalance', () => {
+  it('has the approved turn, movement, and session values', () => {
+    expect(defaultBalance).toMatchObject({
+      turnLimit: 15,
+      turnsPerWeek: 5,
+      movementPerTurn: 8,
+      stepIntervalMs: 250,
+      visionRadius: 4,
+      reconnectWindowMs: 60_000,
+    })
+  })
+
+  it('has the approved economy, units, and heroes', () => {
+    expect(defaultBalance).toMatchObject({
+      startingResources: { gold: 20, wood: 10 },
+      dailyIncome: { gold: 5, wood: 2 },
+      recruitPoolWeeks: { starting: 1, maximum: 2 },
+      heroPrice: { gold: 15, wood: 0 },
+      activeHeroLimit: 2,
+      inventoryLimit: 3,
+    })
+    expect(defaultBalance.startingHeroArmy).toEqual({ militia: 10, archer: 3 })
+    expect(defaultBalance.startingGarrison).toEqual({ militia: 5, archer: 2 })
+    expect(defaultBalance.units).toEqual({
+      militia: { strength: 1, cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
+      archer: { strength: 2, cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
+      knight: { strength: 5, cost: { gold: 10, wood: 2 }, weeklyGrowth: 2 },
+    })
+  })
+
+  it('has the approved combat losses', () => {
+    expect(defaultBalance.combat).toEqual({
+      winnerLossPercent: 80,
+      drawLossPercent: 50,
+    })
+  })
+
+  it('has the approved map', () => {
+    expect(defaultBalance.map).toEqual({
+      size: 20,
+      obstaclePercent: 15,
+      townCornerSize: 5,
+      maxSeeds: 50,
+      goldPiles: { count: 6, amount: { minimum: 5, maximum: 10 } },
+      woodPiles: { count: 4, amount: { minimum: 3, maximum: 6 } },
+      camps: {
+        count: 4,
+        guardStrength: { minimum: 6, maximum: 10 },
+        rewards: [{ militia: 5 }, { archer: 3 }],
+      },
+      neutralGroups: {
+        count: 6,
+        strength: { minimum: 8, maximum: 20 },
+        reward: { gold: 8, wood: 4 },
+      },
+      items: { count: 4 },
+    })
+  })
+})
