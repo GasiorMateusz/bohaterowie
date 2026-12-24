@@ -47,6 +47,8 @@ These are initial boundaries, not a requirement to create seven elaborate framew
 ├── package-lock.json
 ├── tsconfig.base.json
 ├── eslint.config.mjs
+├── .gitattributes
+├── .editorconfig
 ├── .prettierrc.json
 ├── .prettierignore
 ├── .gitignore
@@ -174,7 +176,7 @@ Example script contract in the root `package.json`:
 | `npm run format:check` | Checks formatting without modifying files.                                                         |
 | `npm run typecheck`    | Runs `tsc --noEmit` for the applications and shared package.                                       |
 | `npm test`             | Runs Vitest tests across all workspaces that have a `test` script.                                 |
-| `npm run check`        | Runs lint, typecheck, and tests; build remains a separate command.                                 |
+| `npm run check`        | Runs format check, lint, typecheck, and tests; build remains a separate command.                   |
 
 Maintain analogous local `dev`, `build`, `typecheck`, and `test` scripts in the workspaces so that the root coordinates existing tasks rather than duplicating their implementation.
 
@@ -194,7 +196,7 @@ Example root scripts (workspace names are illustrative):
     "format:check": "prettier --check .",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "check": "npm run lint && npm run typecheck && npm test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm test"
   }
 }
 ```
@@ -256,17 +258,19 @@ Initially, use a separate `tsconfig.json` for each workspace and a shared base f
 
 - ESLint with flat config (`eslint.config.mjs`), TypeScript rules, and no duplicate Prettier formatting rules.
 - `eslint-config-prettier` disables conflicts; Prettier is the only formatter.
-- Conventions: identifiers/code in English, single quotes, no semicolons; other Prettier settings use defaults.
+- Conventions: identifiers/code in English, single quotes, no semicolons, and LF line endings.
+- `.gitattributes`, `.editorconfig`, and Prettier all enforce LF so line endings stay consistent across operating systems.
 - Domain/feature and file names should clearly describe responsibility; the module's public entry point is named `index.ts`.
 - Add ESLint rules that block private-path imports between domains (`no-restricted-imports` matched to the actual tree). An exception requires justification and must not become a shortcut for bypassing the public API.
-- Husky + lint-staged run ESLint and Prettier on changed files before commit. Tests and the full `check` remain explicitly run through npm; the hook does not replace CI.
+- Husky + lint-staged run ESLint and Prettier only on staged files before commit. `npm run check` also verifies formatting without changing files; the hook does not replace CI.
 
 Example `.prettierrc.json`:
 
 ```json
 {
   "singleQuote": true,
-  "semi": false
+  "semi": false,
+  "endOfLine": "lf"
 }
 ```
 
