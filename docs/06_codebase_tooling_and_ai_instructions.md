@@ -2,7 +2,7 @@
 
 **Goal:** prepare an extensible POC scaffold that remains simple to run locally while allowing mechanics to evolve without creating monolithic files or mixing responsibilities.  
 **Scope:** Node.js + TypeScript, Express, Colyseus, Vite, Phaser 3, shared contracts, tests, and AI instructions.  
-**Important boundary:** this document describes code architecture and does not change gameplay rules. In case of discrepancies regarding the stack or POC scope, the Stage 5 plan takes precedence: Colyseus/WebSocket, one starting town per player, and the details agreed therein.
+**Important boundary:** this document describes code architecture and does not change gameplay rules. If documents differ, section 1 of `08_execution_plan.md` takes precedence, then `05_implementation_plan.md`, then this document.
 
 ## 1. Architectural Decisions
 
@@ -16,7 +16,7 @@ This setup limits the POC's operational cost while allowing domains to be develo
 
 - **The server domain** is the sole source of truth for game rules. Its pure functions do not import Express, Colyseus, Phaser, or client code.
 - **Domain modules** group gameplay responsibilities. Each module exposes a small public API; consumers do not import its private files.
-- **Application/use cases** coordinate a single action, such as approving a route or recruiting. Rules and invariants belong to the domain, while transport is an adapter.
+- **Application/use cases** coordinate a single action, such as approving a route or recruiting. `apps/server/src/application/match/` holds the complete match state and coordinates actions that span modules; it adds no rules of its own. Rules and invariants belong to the domain, while transport is an adapter.
 - **Express and Colyseus** are input/output adapters. The adapter maps requests to use cases and domain results to an HTTP response or network state.
 - **Colyseus state/schema** is a synchronization format, not the internal domain model. A separate mapper creates a filtered player view; the full state and hidden information do not reach the client.
 - **The client** is divided by gameplay functions. Phaser performs rendering and input handling; the network adapter delivers the confirmed view. The client may locally preview a route but does not approve game rules or state.
@@ -28,7 +28,7 @@ This setup limits the POC's operational cost while allowing domains to be develo
 
 | Module       | Responsibility                                                                       |
 | ------------ | ------------------------------------------------------------------------------------ |
-| `session`    | lobby, player places, match lifecycle, and session resume                            |
+| `session`    | lobby, player places, disconnect deadline, and session resume                        |
 | `turns`      | readiness, day/turn/week transitions and resulting domain calls                      |
 | `world`      | map generation, paths, step-by-step movement, map objects, and visibility/Fog of War |
 | `heroes`     | heroes, their armies, and inventory                                                  |
@@ -61,8 +61,10 @@ These are initial boundaries, not a requirement to create seven elaborate framew
 │   │       ├── index.ts                 # composition root / process start
 │   │       ├── config/                  # env, port, host; validate at startup
 │   │       ├── transport/
-│   │       │   ├── http/                # Express, REST, host status, static files
+│   │       │   ├── http/                # Express: health and static files
 │   │       │   └── colyseus/            # Room, Schema, filtering and state mapping
+│   │       ├── application/
+│   │       │   └── match/               # full match state, cross-module use cases
 │   │       ├── modules/
 │   │       │   ├── session/
 │   │       │   ├── turns/
@@ -100,10 +102,10 @@ These are initial boundaries, not a requirement to create seven elaborate framew
 │               ├── client-to-server/
 │               └── server-to-client/
 ├── docs/
-│   ├── 02_functional_requirements.md
-│   ├── 03_system_architecture.md
 │   ├── 05_implementation_plan.md
-│   └── 06_codebase_tooling_and_ai_instructions.md
+│   ├── 06_codebase_tooling_and_ai_instructions.md
+│   ├── 08_execution_plan.md
+│   └── 09_implementation_agent_prompt.md
 └── tools/
     └── scripts/                         # helper scripts, e.g. LAN diagnostics
 ```
@@ -207,7 +209,7 @@ In `apps/client/package.json`, the `dev` script runs `vite --host 0.0.0.0`; the 
 
 - Default server port: `3000`; Vite: `5173`. Ports and host are configurable through the environment.
 - A single HTTP server process exposes Express and the Colyseus endpoint; the client connects through the same host.
-- The Vite dev server is accessible over LAN and proxies REST and WebSocket traffic to Express/Colyseus (`ws: true` for the WebSocket path).
+- The Vite dev server is accessible over LAN and proxies health, matchmaking, and room WebSocket traffic to Express/Colyseus.
 - The server/host page displays detected IPv4 addresses for the laptop instead of silently selecting an uncertain address when multiple interfaces are available. The backend address can be explicitly overridden through an environment variable.
 - Do not hard-code the laptop's private address in the client configuration. In development, the client may use `window.location.hostname` and the proxy path; pass local settings through env.
 - `.env.example` contains only non-secret examples; local `.env` is ignored by Git. A missing or invalid value required at startup must produce a clear error, not a silent fallback.
@@ -284,65 +286,9 @@ The ESLint flat config should compose recommended JavaScript and TypeScript rule
 - Add a test for a new rule or fixed bug. A contract change requires checking both sides of the communication.
 - Add WebSocket integration tests once the core use cases and room contract are ready. The UI test does not need a separate runner in the first iteration; manual E2E on two phones remains the POC criterion.
 
-## 6. AI Agent Instructions — Ready-to-use `AGENTS.md`
+## 6. AI Agent Instructions
 
-The following block can be pasted as the `AGENTS.md` file in the repository root.
-
-```md
-# Agent Instructions
-
-## Goal and Context
-
-This is a mobile multiplayer game POC. The repository is an npm monorepo with a Node.js/TypeScript application (Express + Colyseus), a TypeScript/Vite/Phaser client, and the `packages/shared` workspace. The server is authoritative; match state is in RAM. Before changing gameplay rules, review the current requirements documents and implementation plan.
-
-## Architecture
-
-- Preserve the modular monolith. Server modules correspond to domains; do not create microservices or separate domain workspaces without a requirement.
-- Each module has one coherent responsibility and a public entry point named `index.ts`. Do not import private files from another module.
-- Invoke other domains through their public APIs/use cases. Use domain events only when reactions are genuinely independent; do not add a global event bus without need.
-- Game rules and the domain model belong to the server. Do not move authoritative logic into the client or `packages/shared`.
-- `packages/shared` contains only stable contracts, DTOs, and protocol types. A contract change requires coordinated updates to the client, server, and tests.
-- Do not make the domain depend on Express, Colyseus, Phaser, DOM, or I/O. Colyseus Schema is a transport format; map it through an adapter to the filtered player view.
-- Organize the client by features. Phaser scenes are a thin shell; separate rendering/input, view state, and the network adapter.
-- Do not expose hidden opponent data to the client, including through errors, logs sent to the client, cache, or synchronized state.
-
-## Single Responsibility Principle
-
-- One file, module, or function should have one coherent responsibility and one primary reason to change.
-- Do not impose arbitrary line limits. Split code when it combines separate rules, roles, or independent reasons to change; do not split solely for the number of files.
-- Create layers (`domain`, `application`, adapters/infrastructure) only when they solve a real problem. Do not add empty directories or generic frameworks.
-- Avoid unjustified abstractions, global `utils`, duplicated rules, and cyclic dependencies.
-
-## Changes and Decisions
-
-- First read the responsible module, its public API, tests, and related documents. Search for existing helpers and patterns before adding new ones.
-- Implement the smallest change that satisfies the requirement. Do not change POC scope, UX, protocol, resume rules, or balance without confirmation.
-- If a decision has limited impact and clearly follows from existing rules, use a simple variant. Ask before ambiguously changing domains, the protocol, player behavior, or scope.
-- Do not fix unrelated issues or overwrite another person's changes.
-- Update directly related documentation if the public API, structure, or workflow changes.
-
-## TypeScript and Style
-
-- Strict TypeScript; preserve types and use guards. Do not bypass types with `any` or unjustified casts.
-- Code, identifiers, and comments in English. Add a comment only when it explains a non-obvious decision.
-- Single quotes, no semicolons; run the formatter instead of manually fighting formatting.
-- Surface errors explicitly: do not hide them through broad `catch`, silent fallbacks, or success-like outcomes.
-
-## Testing and Validation
-
-- Add or change a test when introducing or fixing behavior; test the result and an important edge case.
-- Test domain rules deterministically without starting Express/Colyseus. Keep unit tests next to code and integration tests separately.
-- After a change, run the smallest adequate set, then `npm run check` for cross-cutting changes. Run `npm run build` when the change affects bundling or configuration.
-- Do not claim validation that was not actually performed. Explicitly report failures and environment limitations.
-
-## Do Not Do Without Agreement
-
-- Do not change server authority, communication schema, Fog of War rules, or session storage.
-- Do not add a database, accounts, external services, TLS, microservices, or heavy monorepo tooling to the POC.
-- Do not add dependencies or change tool configuration without concrete justification.
-- Do not move game-domain rules into the client or `shared`.
-- Do not create a new module unless it has its own responsibility and rules.
-```
+The binding instructions are in `AGENTS.md` in the repository root. They are not repeated here, so that the two cannot diverge.
 
 ## 7. Research and rationale
 

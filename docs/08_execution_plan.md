@@ -1,0 +1,175 @@
+# Stage 8 — Execution Plan for the POC Implementation
+
+**Purpose:** turn `05_implementation_plan.md` into ordered work packages that an orchestrating agent can delegate and verify.  
+**Used by:** `09_implementation_agent_prompt.md`.  
+**Status:** the project owner approved all decisions in section 1 on 2026-12-24.  
+**Precedence:** the decisions in section 1 come first, then document 05, then document 06. Document 05 already includes the decisions; the balance values are only here.
+
+## 1. Decisions
+
+These decisions are approved. The rows marked **protocol** affect the contracts, which document 05 already reflects.
+
+### 1.1 Rules
+
+| ID  | Question                                                         | Decision                                                                                                                                                                                                                                                                                      |
+| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Does weekly growth give free units?                              | No. Growth fills a pool in the town, `Town.availableRecruits` (**protocol**). `town.recruit` pays for units and moves them from the pool to the garrison. The pool holds at most two weeks of growth.                                                                                         |
+| D2  | How does a player get a second hero?                             | Each player has two heroes from the start: one `active`, one `available`. `hero.buyBack` hires the second one for the same price as buying back a defeated hero. Both arrive with no army or items.                                                                                           |
+| D3  | When is a command stale?                                         | An older `expectedViewVersion` is not rejected on its own (**protocol**). The server validates against current state. If validation fails and the version was old, the error is `STALE_STATE`; otherwise it is the specific error. A version newer than the current one is `INVALID_REQUEST`. |
+| D4  | Can a route cross undiscovered tiles?                            | Yes. Acceptance checks only what the player knows, so rejection cannot reveal hidden obstacles. An undiscovered obstacle stops the hero when the step is attempted and costs no movement.                                                                                                     |
+| D5  | What if a route is longer than the remaining movement?           | The hero walks as far as the points allow. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects a second one with `ILLEGAL_ACTION`.                                                                                                                       |
+| D6  | Who may exchange, and at what cost?                              | Two of the player's heroes on adjacent tiles (including diagonals), or a hero standing on its own town. It costs no movement. Neither side may have an active route.                                                                                                                          |
+| D7  | `UnitTransfer` has no direction                                  | Add `direction: 'sourceToTarget' \| 'targetToSource'`, as in `ItemTransfer` (**protocol**).                                                                                                                                                                                                   |
+| D8  | Where does the attacker stand after combat?                      | The attacking step always costs its movement point. An attacker that wins enters the tile and stops. On a draw it stays where it was. A defeated hero leaves the board.                                                                                                                       |
+| D9  | Where do dropped items go?                                       | One per tile, starting with the tile where the hero stood, then the nearest tiles that are passable and have no object or other hero. Ties break by row, then column. Items without a tile are destroyed. Items drop before a winning attacker enters, so it can pick one up.                 |
+| D10 | What if a hero defends the town tile?                            | The attacker fights the hero first, then the garrison with its survivors. Both happen in one step. Capture requires winning both and having at least one unit left. A draw at either stage ends the attack.                                                                                   |
+| D11 | Can a hero without units fight?                                  | Its strength is zero. It loses to anything stronger, and draws with another empty army without effect. It cannot capture an empty town; the step is stopped.                                                                                                                                  |
+| D12 | Does the match pause during a disconnect?                        | No. The connected player can keep acting and accepted routes finish. The turn cannot end unless the missing player was already ready. After 60 seconds, the match is a draw.                                                                                                                  |
+| D13 | When exactly does the turn change?                               | When both players are ready and no route is active. Ready cannot be withdrawn during a match. The first turn grants no income. The turn-limit result is calculated when the last turn ends.                                                                                                   |
+| D14 | Which end condition wins if several occur together?              | The first one processed. `ended` is final, and later conditions are ignored.                                                                                                                                                                                                                  |
+| D15 | Shared `phase: 'combat'` reveals the opponent's hidden battles   | Combat resolves within one server step, and `combat` never appears in synchronized state (**protocol**). Participants learn about it from `combat.resolved`.                                                                                                                                  |
+| D16 | The lobby and HUD need the opponent's readiness and connection   | Add `seats: { seat, connected, ready }[]` to `PublicRoomState` (**protocol**). `playerView` is absent until a match starts.                                                                                                                                                                   |
+| D17 | What happens to a seat when a player leaves the lobby?           | It is released at once. Resume tokens matter only during a match.                                                                                                                                                                                                                             |
+| D18 | `MatchResult.reason` has both `draw` and causes that end in draw | Remove `'draw'` from `reason` (**protocol**). `winnerId: null` means a draw, and `reason` states the cause.                                                                                                                                                                                   |
+
+### 1.2 Balance
+
+All values live in one validated server configuration. They are a starting point for playtesting, not a tuned balance.
+
+| Parameter               | Value                                                                                   |
+| ----------------------- | --------------------------------------------------------------------------------------- |
+| Match length            | 15 turns; a week is 5 turns, so growth occurs at the start of turns 6 and 11            |
+| Movement                | 8 points per hero per turn; one step every 250 ms                                       |
+| Vision                  | Radius 4 around the player's own active heroes                                          |
+| Starting resources      | 20 Gold, 10 Wood                                                                        |
+| Daily income            | 5 Gold, 2 Wood                                                                          |
+| Militia                 | Strength 1; costs 2 Gold; weekly growth 8                                               |
+| Archer                  | Strength 2; costs 4 Gold and 1 Wood; weekly growth 5                                    |
+| Knight                  | Strength 5; costs 10 Gold and 2 Wood; weekly growth 2                                   |
+| Starting hero army      | 10 militia, 3 archers                                                                   |
+| Starting garrison       | 5 militia, 2 archers                                                                    |
+| Starting recruit pool   | One week of growth                                                                      |
+| Hiring or buying a hero | 15 Gold                                                                                 |
+| Map objects             | 6 Gold piles (5–10), 4 Wood piles (3–6), 4 camps, 6 neutral groups, 4 items             |
+| Camps                   | Guard strength 6–10; reward 5 militia or 3 archers                                      |
+| Neutral groups          | Strength 8–20; reward 8 Gold and 4 Wood                                                 |
+| Obstacles               | About 15% of tiles; every object and both towns must be reachable                       |
+| Town placement          | Random within opposite 5 × 5 corners; objects divided evenly between the two map halves |
+| Map generation          | Up to 50 seeds, then an explicit error                                                  |
+
+**Combat formula.** Army strength is the sum of `count × unit strength`.
+
+- The stronger side wins and the weaker side loses everything.
+- The winner loses `floor(count × 0.8 × weaker / stronger)` from each stack. It therefore always keeps at least one unit.
+- On equal strength, each side loses `ceil(count × 0.5)` from each stack. No hero is defeated, no reward is granted, and no town is captured.
+- The same formula applies to heroes, garrisons, camp guards, and neutral groups. Units lost by a surviving defender stay lost.
+
+**Known consequence.** Document 05 scores the turn limit as Gold + Wood + number of units. Because every unit costs at least 2 Gold, recruiting lowers a player's score, so hoarding pays off in a match that reaches the limit. This plan keeps the rule; reconsider it after the first playtest.
+
+## 2. Technical design to commit first
+
+### 2.1 Where state and rules live
+
+Each domain module owns its part of the state and the pure functions that change it. A thin application layer, `apps/server/src/application/match/`, holds the complete `GameState` and coordinates actions that span modules. It adds no rules of its own.
+
+| Module       | May depend on       | Provides                                                                         |
+| ------------ | ------------------- | -------------------------------------------------------------------------------- |
+| `economy`    | none                | Resource balances, costs, income                                                 |
+| `heroes`     | none                | Armies, inventory, hero status, unit and item transfer                           |
+| `world`      | none                | Map generation, paths, step checks, positions, map objects, visibility           |
+| `combat`     | `heroes`            | Strength, losses, outcome                                                        |
+| `settlement` | `heroes`, `economy` | Garrison, recruit pool, growth, recruitment, hero hiring                         |
+| `turns`      | none                | Match readiness, turn and week counters, turn limit                              |
+| `session`    | none                | Seats, lobby readiness, resume tokens, disconnect deadlines                      |
+| Application  | all modules         | Command execution, movement tick, turn change, match end, per-player projections |
+| Transport    | application, shared | Colyseus room, input validation, idempotency, Schema mapping                     |
+
+- Time and randomness are injected. Tests advance a manual clock and use fixed seeds.
+- A command either returns a complete new result or an error. It must not partly modify state before failing.
+- Projection to `PlayerView` is a pure function, tested without Colyseus.
+
+### 2.2 Transport risks
+
+These were checked against the installed `colyseus` 0.18.12 and its packages:
+
+1. **Extra rooms.** The matchmaker exposes `create` and `joinOrCreate` to clients by default, so a third device can open its own room. The server should create the single room itself and restrict `matchMaker.controller.exposedMethods`.
+2. **A full room blocks its own players.** A room at `maxClients` locks, and joining a locked room by ID fails. After a Wi-Fi drop, the server can take several seconds to notice the dead socket, and the returning player would be refused. Count seats in `session` rather than relying on `maxClients = 2`, and let a valid token replace the old connection.
+3. **A free socket is not a free seat.** During a match, a client without a valid token must be refused even while a player is disconnected.
+4. **The next match.** When a match ends, create a new room for new joins. The old room remains only so that players can read the result.
+5. **WebSocket through Vite.** The SDK connects to `/{processId}/{roomId}`, but the proxy forwards only `/health` and `/matchmake`. Joining must work through port 5173.
+6. **Per-player filtering.** Give each client a `StateView` that contains only its own `PlayerView`. Update it only when the projection changes. Test the bytes or decoded state received by each client.
+7. **Production start.** `packages/shared` exports TypeScript source. If it gains runtime values, confirm that `npm start` still works after a build.
+
+## 3. Work packages
+
+Packages in the same wave can run in parallel. A wave starts when everything it depends on is committed.
+
+### Wave 0 — Foundation (M0), orchestrator only
+
+| ID  | Work                                                                                                                | Done when                                                               |
+| --- | ------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| P0  | Confirm that documents 05 and 06 match section 1; create the branch and progress log                                | No contradictions remain                                                |
+| P1  | Shared contracts, state types, module signatures, balance configuration, injected clock and random generator        | Everything type-checks and the configuration rejects invalid values     |
+| P2  | ESLint rule against private imports between modules; Vite proxy fix; integration test harness with two real clients | A deliberate violation fails lint; a test joins a room on a random port |
+
+### Wave 1 — Room and independent rules (M1, start of M2)
+
+| ID  | Owner                  | Work                                                                                     | Depends on | Key edge cases                                                                      |
+| --- | ---------------------- | ---------------------------------------------------------------------------------------- | ---------- | ----------------------------------------------------------------------------------- |
+| P3  | Session and turns      | Seats, readiness, tokens, deadlines, turn and week counters                              | P1         | Return at 59 s and 61 s; both players ready together; stale token                   |
+| P4  | Protocol and transport | Single room, join and resume, command envelope, idempotency, public state                | P1–P3      | Third device; dead old socket; repeated `requestId` with the same and other payload |
+| P5  | World                  | Generation, paths, step checks, visibility, map objects                                  | P1         | Unreachable object; hidden obstacle; map edges; leaving line of sight               |
+| P6  | Combat                 | Strength, losses, outcomes                                                               | P1         | Equal strength; empty armies; single unit; rounding                                 |
+| P7  | Economy and settlement | Resources, armies, inventory, recruitment, growth, hiring, exchange                      | P1         | Insufficient funds; full inventory; pool cap; exchange that fails on its last item  |
+| P8  | Client                 | Lobby, connection adapter, session storage, view store, map rendering from fixture views | P1         | Refresh; rejected resume; view replaced while a preview is open                     |
+
+P4 starts after P3; the other packages do not wait for each other. **M1 gate:** two clients join, a third is refused, and a reconnect returns to the same seat.
+
+### Wave 2 — Playable match on the server (M2–M4)
+
+One agent, the owner of protocol and transport, builds these in order because they share the application layer.
+
+| ID  | Milestone | Work                                                                                 | Depends on | Key edge cases                                                                                    |
+| --- | --------- | ------------------------------------------------------------------------------------ | ---------- | ------------------------------------------------------------------------------------------------- |
+| P9  | M2        | Match creation, movement tick, `PlayerView` projection and synchronization           | P4, P5     | Two heroes entering one tile; blocked swap; hidden movement causes no update for the other player |
+| P10 | M3        | Pickups, income, growth, recruitment, hiring, exchange, turn change                  | P7, P9     | Rejection leaves state identical; turn change waits for routes; income granted once               |
+| P11 | M4        | Camps, neutral groups, hero combat, town capture, item drops, turn limit, disconnect | P6, P10    | Hero plus garrison defense; competing end conditions; combat outside the other player's vision    |
+
+Meanwhile, the client agent continues against the committed contract:
+
+| ID  | Work                                                                                       | Depends on |
+| --- | ------------------------------------------------------------------------------------------ | ---------- |
+| P12 | Pan, pinch zoom, selection, two-tap movement, route preview, fog                           | P8         |
+| P13 | HUD, town panel, exchange modal, combat result, match end, reconnect banner, error message | P8         |
+
+### Wave 3 — Integration and acceptance (M5)
+
+| ID  | Owner        | Work                                                                                       | Depends on |
+| --- | ------------ | ------------------------------------------------------------------------------------------ | ---------- |
+| P14 | Orchestrator | Connect the client to the live server; run a full match with two real Colyseus clients     | P11–P13    |
+| P15 | Reviewer     | Final review of hidden information, atomicity, exactly-once effects, races, and reconnects | P14        |
+| P16 | Orchestrator | Fixes, README update, phone test checklist, final report                                   | P15        |
+
+## 4. Quality gates
+
+Every milestone requires all of the following:
+
+1. Tests cover its completion criterion and would fail if the behavior broke.
+2. The orchestrator has run `npm run check` and `npm run build` successfully.
+3. A reviewer with fresh context has compared the diff with the plan, and confirmed problems are fixed.
+4. The work is committed and the progress log is current.
+
+## 5. How the completion criteria are proven
+
+| Criterion in document 05              | Automated proof                                                                    | Phone test |
+| ------------------------------------- | ---------------------------------------------------------------------------------- | ---------- |
+| 1. Third device refused               | Integration: third client using `join`, `joinOrCreate`, `create`, and `joinById`   | Yes        |
+| 2. One match on the same map          | Integration: simultaneous readiness, one match ID                                  | Yes        |
+| 3. Rejection changes nothing          | Unit: state before and after every rejected command type                           | No         |
+| 4. Each step validated                | Unit: path, collision, object, and diagonal cost                                   | Yes        |
+| 5. Update within 1 second             | Integration: measured delivery time on localhost                                   | Yes        |
+| 6. No hidden data                     | Unit on projections; integration on data received by each client                   | No         |
+| 7. Consistent combat and result       | Integration: both clients compare messages                                         | Yes        |
+| 8. Reconnect within 60 seconds        | Integration with an injected clock: before and after the limit, with a dead socket | Yes        |
+| 9. Atomic actions                     | Unit: failed exchange, recruitment, and hiring                                     | No         |
+| 10. Fresh lobby and map after a match | Integration: second match has a new ID and seed, and needs new readiness           | Yes        |

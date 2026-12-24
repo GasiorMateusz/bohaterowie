@@ -2,7 +2,11 @@
 
 ## Purpose and Context
 
-This is a mobile multiplayer game POC. The repository is an npm monorepo with a Node.js/TypeScript application (Express + Colyseus), a TypeScript/Vite/Phaser client, and the `packages/shared` workspace. The server is authoritative; match state is kept in RAM. Before changing game rules, check the requirements and implementation plan in `docs/`.
+This is a mobile multiplayer game POC. The repository is an npm monorepo with a Node.js/TypeScript application (Express + Colyseus), a TypeScript/Vite/Phaser client, and the `packages/shared` workspace. The server is authoritative; match state is kept in RAM. Before changing game rules, check the documents in `docs/`. If they differ, this order applies:
+
+1. `docs/08_execution_plan.md`, section 1: approved decisions and balance values.
+2. `docs/05_implementation_plan.md`: scope, contracts, UI, and completion criteria.
+3. `docs/06_codebase_tooling_and_ai_instructions.md`: code structure and tooling.
 
 ## Architecture
 
