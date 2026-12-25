@@ -513,4 +513,22 @@ describe('GameClient', () => {
     client.dismissCombat()
     expect(state().combatResults).toEqual([combat('two')])
   })
+
+  it('keeps battle results until the player dismisses them', async () => {
+    const connection = await enterMatch()
+    const battle = (battleId: string) => ({
+      type: 'battle.ended' as const,
+      battleId,
+      winner: 'attacker' as const,
+      reason: 'annihilation' as const,
+      ownLosses: [],
+      enemyLosses: [{ unitTypeId: 'militia', count: 4 }],
+    })
+    connection.receiveMessage(battle('one'))
+    connection.receiveMessage(battle('two'))
+    expect(state().battleResults).toEqual([battle('one'), battle('two')])
+    client.dismissBattleResult()
+    expect(state().battleResults).toEqual([battle('two')])
+    expect(state().status.kind).toBe('match')
+  })
 })

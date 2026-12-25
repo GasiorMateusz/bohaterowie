@@ -1,6 +1,7 @@
 import type {
   ClientCommand,
   ClientSynchronizedState,
+  BattleEndedMessage,
   CombatResolvedMessage,
   GameError,
   JoinRefusalCode,
@@ -46,6 +47,8 @@ export interface AppState {
   rejection: GameError | null
   /** Battles that the player has not dismissed yet, oldest first. */
   combatResults: readonly CombatResolvedMessage[]
+  /** Battles with a result that the player has not dismissed yet, oldest first. */
+  battleResults: readonly BattleEndedMessage[]
 }
 
 export type AppEvent =
@@ -57,11 +60,13 @@ export type AppEvent =
   | { type: 'commandSent'; pending: PendingCommand }
   | { type: 'commandRejected'; error: GameError }
   | { type: 'combatResolved'; combat: CombatResolvedMessage }
+  | { type: 'battleEnded'; battle: BattleEndedMessage }
   | { type: 'matchEnded'; result: MatchResult | null }
   | { type: 'connectionLost' }
   | { type: 'replaced' }
   | { type: 'rejectionDismissed' }
   | { type: 'combatDismissed' }
+  | { type: 'battleResultDismissed' }
 
 export const initialAppState: AppState = {
   status: { kind: 'connecting', resuming: false, unreachable: false },
@@ -71,6 +76,7 @@ export const initialAppState: AppState = {
   pending: null,
   rejection: null,
   combatResults: [],
+  battleResults: [],
 }
 
 export function reduceAppState(state: AppState, event: AppEvent): AppState {
@@ -113,6 +119,13 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         ...state,
         combatResults: [...state.combatResults, event.combat],
       }
+    case 'battleEnded':
+      return {
+        ...state,
+        battleResults: [...state.battleResults, event.battle],
+      }
+    case 'battleResultDismissed':
+      return { ...state, battleResults: state.battleResults.slice(1) }
     case 'matchEnded':
       return {
         ...state,

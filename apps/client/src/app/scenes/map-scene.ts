@@ -82,7 +82,8 @@ export class MapScene extends Phaser.Scene {
   #update(): void {
     const app = this.#store.getState()
     const { view } = app
-    if (view === null) {
+    // The battle scene takes over the screen while a battle is shown.
+    if (view === null || view.battle !== undefined) {
       this.#shownView = null
       this.#renderer?.clear()
       return

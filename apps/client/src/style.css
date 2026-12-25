@@ -662,3 +662,69 @@ h2 {
     animation: none;
   }
 }
+
+/* Battle: the board sits between two bars, and the world layers give way. */
+#overlay.is-battle > .world-layer {
+  display: none;
+}
+
+.battle-hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+/* The heights match topInsetCss and bottomInsetCss in battle-scene.ts. */
+.battle-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px var(--safe-right) 8px var(--safe-left);
+  pointer-events: auto;
+  background: var(--surface);
+}
+
+.battle-bar--top {
+  height: 84px;
+  border-bottom: 1px solid var(--border);
+}
+
+.battle-bar--bottom {
+  height: 200px;
+  border-top: 1px solid var(--border);
+}
+
+.battle-bar p {
+  margin: 0;
+}
+
+.battle-bar__round {
+  font-weight: 700;
+}
+
+.battle-bar__hint {
+  color: var(--text-muted);
+}
+
+.battle-bar__blocked {
+  color: var(--danger);
+}
+
+.battle-bar__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.battle-bar__actions .button {
+  flex: 1;
+}
+
+.dialog--battle {
+  max-width: 420px;
+}

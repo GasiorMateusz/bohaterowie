@@ -10,6 +10,7 @@ import { GameClient } from '../session/index.js'
 import { FakeConnection, FakeGateway } from './fake-gateway.js'
 import {
   createEnemyHero,
+  createFixtureBattle,
   createFixtureView,
   createHero,
   fixtureTownPosition,
@@ -151,6 +152,28 @@ const fixtures: Record<string, Fixture> = {
   replaced: async (gateway) => {
     const { connection } = await playMatch(gateway, createFixtureView())
     connection.close(connectionReplacedCode)
+  },
+  /** A battle is shown; two stacks may act and one has the Defend marker. */
+  battle: async (gateway) => {
+    await playMatch(gateway, {
+      ...createFixtureView(),
+      battle: createFixtureBattle(),
+    })
+  },
+  /** The world map with the result of a battle that has just ended. */
+  'battle-result': async (gateway) => {
+    const { connection } = await playMatch(gateway, createFixtureView())
+    connection.receiveMessage({
+      type: 'battle.ended',
+      battleId: 'fixture-battle',
+      winner: 'attacker',
+      reason: 'annihilation',
+      ownLosses: [{ unitTypeId: 'militia', count: 3 }],
+      enemyLosses: [
+        { unitTypeId: 'archer', count: 4 },
+        { unitTypeId: 'militia', count: 9 },
+      ],
+    })
   },
   ended: async (gateway) => {
     await playMatch(gateway, {

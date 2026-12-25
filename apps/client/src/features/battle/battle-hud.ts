@@ -1,0 +1,126 @@
+import {
+  createButton,
+  createElement,
+  setOptionalText,
+  setText,
+} from '../../ui/index.js'
+import { createNotices, type Notices } from '../match-status/index.js'
+import type { BattleModel } from './battle-view-model.js'
+import type { AppState, GameControls } from '../../session/index.js'
+
+/** What the battle bars say and which of their buttons work now. */
+export interface BattleBar {
+  roundText: string
+  hint: string
+  /** Shown when a command could not be sent; null when it can. */
+  blockedText: string | null
+  canConfirm: boolean
+  canCancel: boolean
+  canWait: boolean
+}
+
+export function describeBattleBar(model: BattleModel): BattleBar {
+  const sendable = model.command !== null && model.blockedText === null
+  return {
+    roundText: `Round ${model.round} · Level ${model.level}`,
+    hint: hintOf(model),
+    blockedText: model.command === null ? null : model.blockedText,
+    canConfirm: sendable,
+    canCancel: model.draft !== null || model.attackHexes.length > 0,
+    canWait: model.selected !== null && model.status === 'active',
+  }
+}
+
+function hintOf(model: BattleModel): string {
+  if (model.status !== 'active') return 'The battle is over.'
+  if (model.selected === null) {
+    return model.actableStackIds.length === 0
+      ? 'Wait for the other player.'
+      : 'Tap one of your stacks to choose it.'
+  }
+  if (model.attackHexes.length > 0) return 'Tap the hex to strike from.'
+  const { draft } = model
+  if (draft === null) return 'Tap a hex to move, or an enemy to strike.'
+  switch (draft.kind) {
+    case 'move':
+      return `Move ${draft.path.length} ${draft.path.length === 1 ? 'hex' : 'hexes'}.`
+    case 'attack':
+      return 'Strike the enemy.'
+    case 'shoot':
+      return 'Shoot the enemy.'
+    case 'wait':
+      return 'Wait until the next level.'
+    case 'defend':
+      return 'Defend until the next activation.'
+  }
+}
+
+export interface BattleHudActions {
+  confirm(): void
+  cancel(): void
+  wait(): void
+}
+
+export interface BattleHud {
+  element: HTMLElement
+  update(model: BattleModel | null, app: AppState): void
+}
+
+/** The bars above and below the battlefield. The board is sized to fit between them. */
+export function createBattleHud(
+  actions: BattleHudActions,
+  controls: Pick<GameControls, 'dismissRejection'>,
+): BattleHud {
+  const round = createElement('p', { className: 'battle-bar__round' })
+  const hint = createElement('p', { className: 'battle-bar__hint' })
+  const blocked = createElement('p', { className: 'battle-bar__blocked' })
+  const notices: Notices = createNotices(controls)
+  const confirm = createButton(
+    'Confirm',
+    actions.confirm,
+    'button button--primary',
+  )
+  const cancel = createButton('Cancel', actions.cancel, 'button')
+  const wait = createButton('Wait', actions.wait, 'button')
+
+  const top = createElement(
+    'div',
+    { className: 'battle-bar battle-bar--top' },
+    [round],
+  )
+  const bottom = createElement(
+    'div',
+    { className: 'battle-bar battle-bar--bottom' },
+    [
+      notices.element,
+      hint,
+      blocked,
+      createElement('div', { className: 'battle-bar__actions' }, [
+        wait,
+        cancel,
+        confirm,
+      ]),
+    ],
+  )
+  const element = createElement('div', { className: 'battle-hud' }, [
+    top,
+    bottom,
+  ])
+  element.hidden = true
+
+  return {
+    element,
+    update(model, app) {
+      element.hidden = model === null
+      notices.update(app)
+      if (model === null) return
+      const bar = describeBattleBar(model)
+      setText(round, bar.roundText)
+      setText(hint, bar.hint)
+      setOptionalText(blocked, bar.blockedText)
+      confirm.disabled = !bar.canConfirm
+      cancel.disabled = !bar.canCancel
+      wait.disabled = !bar.canWait
+    },
+  }
+}
