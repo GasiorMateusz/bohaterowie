@@ -1,10 +1,10 @@
-# Własne grafiki mapy (PNG)
+# Custom map graphics (PNG)
 
-Gra obsługuje podmienianie wszystkich grafik mapy za pomocą plików **PNG**. Jeśli danego pliku nie ma na dysku, gra automatycznie użyje domyślnej figury rysowanej kodem.
+The game supports replacing every map graphic with a **PNG** file. If a file is missing from disk, the game automatically falls back to the default shape drawn in code.
 
-## Gdzie wrzucać pliki
+## Where to put files
 
-Wszystkie pliki umieszczaj w katalogu:
+Place all files in this directory:
 
 ```text
 apps/client/public/assets/
@@ -12,39 +12,60 @@ apps/client/public/assets/
 └── markers/
 ```
 
-Po dodaniu lub podmianie pliku PNG wystarczy odświeżyć przeglądarkę (lub ponownie uruchomić build `npm run build`).
+After adding or replacing a PNG, refresh the browser (or rerun the build with `npm run build`).
 
-## Zalecane wymiary i format
+## Recommended dimensions and format
 
-- **Format:** PNG (dla markerów i obiektów najlepiej z przezroczystym tłem).
-- **Rozmiar:** `64×64 px` lub `128×128 px` (ostrzejsze przy przybliżeniu). Kafel mapy ma w świecie gry rozmiar `64×64`.
-- **Przyciemnienie mgły wojny:** kafelki poza aktualnym zasięgiem wzroku są automatycznie przyciemniane przez silnik gry (`tint`), więc nie musisz tworzyć osobnych ciemnych wersji.
+- **Format:** PNG (markers and objects should preferably have a transparent background).
+- **Size:** `64×64 px` or `128×128 px` (sharper when zoomed in). A map tile is `64×64` in the game world.
+- **Fog of war darkening:** tiles outside the current vision range are darkened automatically by the game engine (`tint`), so you do not need separate dark versions.
 
-## Kafelki terenu (`apps/client/public/assets/tiles/`)
+## Graphic style
 
-| Plik | Co przedstawia |
-| --- | --- |
-| `ground.png` | Zwykły teren / trawa |
-| `forest.png` | Las |
-| `obstacle.png` | Przeszkoda / góra |
-| `unknown.png` | Nieodkryty teren (mgła wojny; opcjonalny — domyślnie czarny) |
+The game's art follows the look of **Heroes of Might and Magic III**: a bright, saturated high-fantasy world rendered in a **32-bit pixel-art** style.
 
-## Markery i obiekty (`apps/client/public/assets/markers/`)
+- **Pixel art, not vector:** hard pixel edges, no anti-aliasing or blur, no gradients that the pixel grid cannot show.
+- **Full colour with rich shading:** use a broad palette and several shades per material (typically 3–5 steps from shadow to highlight) so forms read clearly. Avoid the limited 8-bit look.
+- **Light from the top-left:** highlights on the upper-left edges, shadows on the lower-right. Keep this direction consistent across all assets.
+- **Dark outlines:** sprites and objects use a dark, desaturated outline (about `#1d1520`) rather than pure black, so they stand out on any terrain.
+- **Ground shadows:** markers that stand on the map get a soft, semi-transparent dark ellipse under their feet.
+- **Heraldic colour coding:** blue for the player, red for the opponent, gold for treasure and accents. Neutral creatures and objects use earthy or muted tones.
+- **Fantasy subject matter:** knights, castles with pennants, tents and campfires, forests and mountains, creatures, and artefacts in the spirit of Heroes III.
+- **Readability at small size:** each marker needs one clear silhouette, since it is viewed at roughly 32–64 px on a phone.
 
-| Plik | Co przedstawia |
-| --- | --- |
-| `own-hero.png` | Twój bohater |
-| `enemy-hero.png` | Bohater przeciwnika |
-| `own-town.png` | Twoje miasto |
-| `enemy-town.png` | Miasto przeciwnika |
-| `gold.png` | Złoto na mapie |
-| `wood.png` | Drewno na mapie |
-| `camp.png` | Obóz / siedlisko |
-| `neutral.png` | Neutralny oddział |
-| `item.png` | Przedmiot / artefakt |
+The files currently in the repository (`forest.png`, `obstacle.png`, `unknown.png` and all markers) are placeholder art generated to this style. Replace them with hand-made art whenever it is available; the file names stay the same.
 
-## Czego ten mechanizm nie obejmuje
+## Terrain tiles (`apps/client/public/assets/tiles/`)
 
-- **Zasięg ruchu, ścieżki i ramka zaznaczenia** — rysowane dynamicznie wektorowo przez silnik gry.
-- **Liczby / etykiety na markerach** — dynamiczny tekst wyświetlany na wierzchu obrazka.
-- **Interfejs (HUD, lobby, okno miasta, walki)** — stylowany w HTML/CSS.
+| File           | Shows                                                         |
+| -------------- | ------------------------------------------------------------- |
+| `ground.png`   | Plain terrain / grass (variant 1)                             |
+| `ground_1.png` | Plain terrain / grass with flowers (variant 2)                |
+| `ground_2.png` | Plain terrain / grass with dirt patches (variant 3)           |
+| `forest.png`   | Forest                                                        |
+| `obstacle.png` | Obstacle / mountain                                           |
+| `unknown.png`  | Unexplored terrain (fog of war; optional — defaults to black) |
+
+### Tile variants
+
+A terrain type can have several variants: `ground.png`, `ground_1.png`, `ground_2.png`. Each tile picks one variant from its position, so the same tile always shows the same variant and the map does not change between redraws. To add a variant, put the PNG in `tiles/` and add its file name to the terrain's list in `apps/client/src/features/map/map-assets.ts` (`tileFiles`). Variants whose file is missing are skipped.
+
+## Markers and objects (`apps/client/public/assets/markers/`)
+
+| File             | Shows           |
+| ---------------- | --------------- |
+| `own-hero.png`   | Your hero       |
+| `enemy-hero.png` | Opponent's hero |
+| `own-town.png`   | Your town       |
+| `enemy-town.png` | Opponent's town |
+| `gold.png`       | Gold on the map |
+| `wood.png`       | Wood on the map |
+| `camp.png`       | Camp / lair     |
+| `neutral.png`    | Neutral army    |
+| `item.png`       | Item / artefact |
+
+## What this mechanism does not cover
+
+- **Movement range, paths and the selection frame** — drawn dynamically as vectors by the game engine.
+- **Numbers / labels on markers** — dynamic text drawn on top of the image.
+- **User interface (HUD, lobby, town window, battles)** — styled with HTML/CSS.

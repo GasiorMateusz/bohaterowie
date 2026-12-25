@@ -1,4 +1,5 @@
 import type Phaser from 'phaser'
+import type { Coord } from '@heroes/shared'
 import type { MarkerLook, TileLook } from './map-drawing.js'
 
 interface MapAsset {
@@ -6,11 +7,15 @@ interface MapAsset {
   url: string
 }
 
-export const tileTextureKeys: Record<TileLook, string> = {
-  unknown: 'tile-unknown',
-  ground: 'tile-ground',
-  forest: 'tile-forest',
-  obstacle: 'tile-obstacle',
+/**
+ * PNG files per terrain look, in variant order. A look may have several
+ * variants (ground, ground_1, ground_2); each tile picks one of them.
+ */
+const tileFiles: Record<TileLook, string[]> = {
+  unknown: ['unknown'],
+  ground: ['ground', 'ground_1', 'ground_2'],
+  forest: ['forest'],
+  obstacle: ['obstacle'],
 }
 
 export const markerTextureKeys: Record<MarkerLook, string> = {
@@ -25,11 +30,38 @@ export const markerTextureKeys: Record<MarkerLook, string> = {
   enemyHero: 'marker-enemy-hero',
 }
 
+/** Texture keys of every variant of a terrain look, in variant order. */
+export function tileTextureKeys(look: TileLook): string[] {
+  return tileFiles[look].map((file) => `tile-${file}`)
+}
+
+/**
+ * Picks a variant for a tile from its position, so the same tile always shows
+ * the same variant and the map does not change when it is redrawn.
+ */
+export function tileVariantIndex(coord: Coord, variantCount: number): number {
+  const hash =
+    (Math.imul(coord.x, 73856093) ^ Math.imul(coord.y, 19349663)) >>> 0
+  return hash % variantCount
+}
+
+/** The variant a tile shows among the given loaded keys; undefined if none. */
+export function pickTileVariant(
+  keys: string[],
+  coord: Coord,
+): string | undefined {
+  return keys.length === 0
+    ? undefined
+    : keys[tileVariantIndex(coord, keys.length)]
+}
+
 const mapAssets: MapAsset[] = [
-  { key: tileTextureKeys.unknown, url: '/assets/tiles/unknown.png' },
-  { key: tileTextureKeys.ground, url: '/assets/tiles/ground.png' },
-  { key: tileTextureKeys.forest, url: '/assets/tiles/forest.png' },
-  { key: tileTextureKeys.obstacle, url: '/assets/tiles/obstacle.png' },
+  ...Object.values(tileFiles).flatMap((files) =>
+    files.map((file) => ({
+      key: `tile-${file}`,
+      url: `/assets/tiles/${file}.png`,
+    })),
+  ),
   { key: markerTextureKeys.gold, url: '/assets/markers/gold.png' },
   { key: markerTextureKeys.wood, url: '/assets/markers/wood.png' },
   { key: markerTextureKeys.camp, url: '/assets/markers/camp.png' },
