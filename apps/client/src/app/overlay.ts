@@ -39,7 +39,10 @@ export function mountOverlay(
   controls: GameControls,
   ui: UiController,
 ): void {
-  const lobby = createLobbyScreen(controls)
+  const lobby = createLobbyScreen(
+    controls,
+    window.location.origin + window.location.pathname,
+  )
   const topHud = createTopHud()
   const mapNotices = createNotices(controls)
   const selection = createSelectionPanel({

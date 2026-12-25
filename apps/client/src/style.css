@@ -143,6 +143,22 @@ canvas {
   }
 }
 
+.lobby__join {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.lobby__join svg {
+  width: min(60vw, 240px);
+  height: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+}
+
 .lobby__seats {
   display: grid;
   gap: 12px;

@@ -1,5 +1,6 @@
 import type { AppState, GameControls } from '../../session/index.js'
 import { createButton, createElement, setText } from '../../ui/index.js'
+import { createJoinQr } from './join-qr.js'
 import { describeLobby, type SeatRow } from './lobby-view-model.js'
 
 export interface LobbyScreen {
@@ -9,11 +10,18 @@ export interface LobbyScreen {
 
 export function createLobbyScreen(
   controls: Pick<GameControls, 'send' | 'tryAgain'>,
+  joinUrl: string,
 ): LobbyScreen {
   let pressButton = () => {}
 
   const message = createElement('p', { className: 'lobby__message' })
   message.setAttribute('role', 'status')
+  const joinCode = createElement('figure', { className: 'lobby__join' }, [
+    createJoinQr(joinUrl),
+    createElement('figcaption', {
+      text: 'Scan to join from another device',
+    }),
+  ])
   const seats = createElement('ul', { className: 'lobby__seats' })
   const error = createElement('p', { className: 'lobby__error' })
   error.setAttribute('role', 'alert')
@@ -21,6 +29,7 @@ export function createLobbyScreen(
   const element = createElement('section', { className: 'screen lobby' }, [
     createElement('h1', { text: 'Bohaterowie' }),
     message,
+    joinCode,
     seats,
     error,
     button,
@@ -35,6 +44,7 @@ export function createLobbyScreen(
 
       setText(message, model.message)
       message.classList.toggle('is-busy', model.isBusy)
+      joinCode.hidden = !model.showJoinCode
       seats.hidden = model.seats.length === 0
       seats.replaceChildren(...model.seats.map(createSeatRow))
       error.hidden = model.error === null

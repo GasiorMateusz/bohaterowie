@@ -17,6 +17,8 @@ export interface LobbyViewModel {
   seats: SeatRow[]
   button: LobbyButton | null
   error: string | null
+  /** Whether the join code is useful: a seat is still free. */
+  showJoinCode: boolean
 }
 
 const seatIndexes: readonly SeatIndex[] = [0, 1]
@@ -32,6 +34,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
         seats: [],
         button: null,
         error: null,
+        showJoinCode: false,
       }
     case 'refused':
       return {
@@ -40,6 +43,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
         seats: [],
         button: { action: 'tryAgain', label: 'Try again', isEnabled: true },
         error: null,
+        showJoinCode: false,
       }
     case 'lobby':
       return {
@@ -56,6 +60,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
           state.rejection === null
             ? null
             : `${state.rejection.message} (${state.rejection.code})`,
+        showJoinCode: !isTwoPlayerRoom(state),
       }
     case 'match':
     case 'reconnecting':
@@ -73,8 +78,13 @@ function connectingMessage(status: {
   return status.resuming ? 'Returning to your match…' : 'Connecting…'
 }
 
-function lobbyMessage({ room, lobbyReady }: AppState): string {
-  if (room === null || room.seats.length < 2) {
+function isTwoPlayerRoom({ room }: AppState): boolean {
+  return room !== null && room.seats.length >= 2
+}
+
+function lobbyMessage(state: AppState): string {
+  const { lobbyReady } = state
+  if (!isTwoPlayerRoom(state)) {
     return 'Waiting for another player to join.'
   }
   return lobbyReady
