@@ -10,4 +10,5 @@ export type {
   PlayerProjection,
   PrivateMessage,
 } from './match-types.js'
+export { previewRoute, type RoutePreview } from './preview-route.js'
 export { projectPlayer } from './project-player.js'

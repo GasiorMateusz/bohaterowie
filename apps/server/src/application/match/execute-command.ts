@@ -40,7 +40,7 @@ function apply(
     case 'match.surrender':
       return accept(endBySurrender(state, playerId))
     case 'hero.move':
-      return startRoute(state, playerId, command)
+      return startRoute(state, playerId, command, rules)
     case 'turn.ready':
       return finishTurn(state, playerId, rules)
     case 'army.exchange':
@@ -51,6 +51,8 @@ function apply(
       return hire(state, playerId, command, rules)
     case 'battle.act':
       return reject('INVALID_PHASE', 'Battle commands are handled separately')
+    case 'hero.previewRoute':
+      return reject('INVALID_PHASE', 'Route previews are answered separately')
   }
 }
 

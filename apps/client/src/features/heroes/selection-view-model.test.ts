@@ -6,8 +6,8 @@ import {
   createHero,
   fixtureTownPosition,
 } from '../../dev/fixture-view.js'
-import type { AppState } from '../../session/index.js'
-import { select, tapTile, type Selection } from '../map/index.js'
+import { basisOf, type AppState } from '../../session/index.js'
+import { select, type Selection } from '../map/index.js'
 import { describeSelection } from './selection-view-model.js'
 
 const rules = { movementPerTurn: 8 }
@@ -26,16 +26,32 @@ describe('describeSelection', () => {
     })
   })
 
-  it('says how much of a route this turn covers', () => {
+  it('shows the route the server priced, and that a route is being asked for', () => {
     const selected = select({ kind: 'hero', heroId: 'hero-1' }).interaction
-    const linesTo = (coord: Coord) =>
-      describeSelection(app, tapTile(selected, app, coord).interaction, rules)
-        ?.lines
-    expect(linesTo({ x: 5, y: 14 })).toContain(
-      'Route: 1 step. Tap the target again to go.',
+    const basis = basisOf(app.view ?? createFixtureView())
+    const path: Coord[] = [
+      { x: 4, y: 15 },
+      { x: 5, y: 14 },
+    ]
+    const priced = {
+      ...selected,
+      preview: {
+        heroId: 'hero-1',
+        target: { x: 5, y: 14 },
+        path,
+        totalCost: 3,
+        basis,
+      },
+    }
+    expect(describeSelection(app, priced, rules)?.lines).toContain(
+      'Route: 2 steps, cost 3. Tap the target again to go.',
     )
-    expect(linesTo({ x: 5, y: 5 })).toContain(
-      'Route: 8 steps, 5 of them this turn. Tap the target again to go.',
+    const asking = {
+      ...selected,
+      planning: { requestId: 'r', heroId: 'hero-1', target: { x: 5, y: 14 } },
+    }
+    expect(describeSelection(app, asking, rules)?.lines).toContain(
+      'Asking the server for a route…',
     )
   })
 

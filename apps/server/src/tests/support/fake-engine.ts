@@ -86,7 +86,13 @@ export function createFakeEngine(): FakeEngine {
           throw new Error('internal detail: broken rule')
         case 'battle.act':
           return reject('INVALID_PHASE', 'No battle is running')
+        case 'hero.previewRoute':
+          return reject('INVALID_PHASE', 'Previews are not executed')
       }
+    },
+
+    preview(_state, _playerId, { heroId, target }) {
+      return accept({ heroId, target, path: [target], totalCost: 1 })
     },
 
     advance(state) {

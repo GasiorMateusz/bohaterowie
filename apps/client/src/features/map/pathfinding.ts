@@ -1,16 +1,6 @@
 import type { Coord, HeroId, PlayerView } from '@heroes/shared'
 
-export interface Route {
-  /** Starts with the first step and ends at the target. */
-  path: Coord[]
-  /**
-   * How many steps the hero is expected to take this turn. Undiscovered
-   * obstacles and enemies can stop it earlier.
-   */
-  reachable: number
-}
-
-/** What one player knows about the board, as needed to plan for one hero. */
+/** What one player knows about the board, as needed to show a hero's range. */
 interface Board {
   width: number
   height: number
@@ -21,39 +11,10 @@ interface Board {
 }
 
 /**
- * The costs are ordered: a route avoids tiles that would end it at any price,
- * then takes the fewest steps, then stays close to the straight line.
+ * Tiles that the hero can reach by unit steps within its remaining movement.
+ * This is only a hint: the server prices every route, so this ignores the
+ * movement costs of tiles and is not used to accept or reject a route.
  */
-const endingTileCost = 1e9
-const stepCost = 1e6
-
-/** Null when every known way is blocked or the target is the hero's own tile. */
-export function findRoute(
-  view: PlayerView,
-  heroId: HeroId,
-  target: Coord,
-): Route | null {
-  const hero = view.ownPlayer.heroes.find(({ id }) => id === heroId)
-  if (!hero?.position) return null
-  const board = readBoard(view, heroId)
-  const from = hero.position
-  if (!isInside(board, target) || isSame(from, target)) return null
-
-  const path = shortestPath(board, from, target)
-  if (path === null) return null
-  const endsAt = path.findIndex((step) =>
-    board.ending.has(indexOf(board, step)),
-  )
-  return {
-    path,
-    reachable: Math.min(
-      hero.movementRemaining,
-      endsAt === -1 ? path.length : endsAt + 1,
-    ),
-  }
-}
-
-/** All tiles that the hero can expect to reach this turn. */
 export function findRange(view: PlayerView, heroId: HeroId): Coord[] {
   const hero = view.ownPlayer.heroes.find(({ id }) => id === heroId)
   if (!hero?.position) return []
@@ -97,61 +58,6 @@ function readBoard(view: PlayerView, heroId: HeroId): Board {
   return { ...size, closed, ending }
 }
 
-function shortestPath(
-  board: Board,
-  from: Coord,
-  target: Coord,
-): Coord[] | null {
-  const targetIndex = indexOf(board, target)
-  const open = new Map([[indexOf(board, from), { coord: from, cost: 0 }]])
-  const costs = new Map([[indexOf(board, from), 0]])
-  const previous = new Map<number, Coord>()
-
-  while (open.size > 0) {
-    const [index, { coord, cost }] = cheapest(open)
-    if (index === targetIndex) return trace(board, previous, from, target)
-    open.delete(index)
-    for (const next of neighbours(board, coord)) {
-      const nextIndex = indexOf(board, next)
-      const endsRouteEarly =
-        nextIndex !== targetIndex && board.ending.has(nextIndex)
-      const nextCost =
-        cost +
-        stepCost +
-        (endsRouteEarly ? endingTileCost : 0) +
-        distanceFromLine(next, from, target)
-      if (nextCost >= (costs.get(nextIndex) ?? Infinity)) continue
-      costs.set(nextIndex, nextCost)
-      previous.set(nextIndex, coord)
-      open.set(nextIndex, { coord: next, cost: nextCost })
-    }
-  }
-  return null
-}
-
-function cheapest<Entry extends { cost: number }>(
-  open: ReadonlyMap<number, Entry>,
-): [number, Entry] {
-  return [...open].reduce((best, entry) =>
-    entry[1].cost < best[1].cost ? entry : best,
-  )
-}
-
-function trace(
-  board: Board,
-  previous: ReadonlyMap<number, Coord>,
-  from: Coord,
-  target: Coord,
-): Coord[] {
-  const path: Coord[] = []
-  let current: Coord | undefined = target
-  while (current !== undefined && !isSame(current, from)) {
-    path.unshift(current)
-    current = previous.get(indexOf(board, current))
-  }
-  return path
-}
-
 function neighbours(board: Board, { x, y }: Coord): Coord[] {
   return [-1, 0, 1]
     .flatMap((dy) => [-1, 0, 1].map((dx) => ({ x: x + dx, y: y + dy })))
@@ -161,13 +67,6 @@ function neighbours(board: Board, { x, y }: Coord): Coord[] {
         isInside(board, coord) &&
         !board.closed.has(indexOf(board, coord)),
     )
-}
-
-function distanceFromLine(point: Coord, from: Coord, to: Coord): number {
-  const dx = to.x - from.x
-  const dy = to.y - from.y
-  const cross = (point.x - from.x) * dy - (point.y - from.y) * dx
-  return Math.abs(cross) / Math.hypot(dx, dy)
 }
 
 function isInside(

@@ -1,26 +1,45 @@
 import { describe, expect, it } from 'vitest'
+import { coordKey } from '../model.js'
 import { drawWorld } from '../world.test-support.js'
-import { isEverythingReachable } from './reachability.js'
+import { reachableCells } from './reachability.js'
 
-describe('isEverythingReachable', () => {
-  it.each<[string, string[]]>([
-    ['an open map', ['T..', '.C.', 'R.T']],
-    ['a path that cuts corners between obstacles', ['T#.', '#.#', '.#T']],
-    ['a path across resources and items', ['T#..', 'R#..', 'I#..', '.R.T']],
-    ['adjacent guards with a separate way to each', ['T..', 'CN.', '..T']],
-  ])('accepts %s', (_name, rows) => {
-    expect(isEverythingReachable(drawWorld(...rows))).toBe(true)
+function reaches(
+  rows: string[],
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  guardsStop: boolean,
+): boolean {
+  return reachableCells(drawWorld(...rows), from, { guardsStop }).has(
+    coordKey(to),
+  )
+}
+
+describe('reachableCells', () => {
+  it('walks in all eight directions over open tiles', () => {
+    expect(reaches(['T#', '.R'], { x: 0, y: 0 }, { x: 1, y: 1 }, true)).toBe(
+      true,
+    )
   })
 
-  it.each<[string, string[]]>([
-    ['an object behind obstacles', ['T..T', '....', '..##', '..#R']],
-    ['a town behind obstacles', ['T.#.', '..#.', '..#.', '..#T']],
-    ['an object enclosed by guards', ['T..T', '....', '..CN', '..CR']],
-    ['an object behind a guard', ['T..T', '....', '..##', '..CR']],
-    ['a guard behind another guard', ['T..T', '....', '..##', '..CN']],
-    ['an object behind the second town', ['T.TR', '####', '####', '####']],
-    ['an object behind the first town', ['RT.T', '####', '####', '####']],
-  ])('refuses %s', (_name, rows) => {
-    expect(isEverythingReachable(drawWorld(...rows))).toBe(false)
+  it('never enters a blocked tile', () => {
+    expect(reaches(['T#R'], { x: 0, y: 0 }, { x: 2, y: 0 }, false)).toBe(false)
+  })
+
+  it('reaches a guard but does not walk past it when guards stop the walk', () => {
+    const rows = ['TC.R']
+    expect(reaches(rows, { x: 0, y: 0 }, { x: 1, y: 0 }, true)).toBe(true)
+    expect(reaches(rows, { x: 0, y: 0 }, { x: 3, y: 0 }, true)).toBe(false)
+  })
+
+  it('walks past a guard once guards no longer stop the walk', () => {
+    expect(reaches(['TC.R'], { x: 0, y: 0 }, { x: 3, y: 0 }, false)).toBe(true)
+  })
+
+  it('treats a neutral group, the passage guard, as a stop too', () => {
+    expect(reaches(['TN.R'], { x: 0, y: 0 }, { x: 3, y: 0 }, true)).toBe(false)
+  })
+
+  it('walks past a resource pile and an item', () => {
+    expect(reaches(['TRIR'], { x: 0, y: 0 }, { x: 3, y: 0 }, true)).toBe(true)
   })
 })

@@ -67,10 +67,14 @@ function changeHidden(
       const hasSecret = random.integer(0, 2) === 0
       if (hasSecret) objects[secretId] = { kind: 'item', itemId: secretId }
       const isKnown = explored.has(`${coord.x},${coord.y}`)
+      const blocked = isKnown ? tile.blocked : random.integer(0, 1) === 0
       return {
         coord,
         terrain: isKnown ? tile.terrain : 'secret',
-        blocked: isKnown ? tile.blocked : random.integer(0, 1) === 0,
+        blocked,
+        zoneId: null,
+        biome: null,
+        movementCost: blocked ? null : 1,
         ...(hasSecret ? { objectId: secretId } : {}),
       }
     }),
@@ -153,7 +157,7 @@ it(
   { timeout: 30_000 },
   () => {
     const seen = { heroes: 0, towns: 0, fights: 0, accepted: 0, rejected: 0 }
-    for (let seed = 1; seed <= 12; seed += 1) {
+    for (let seed = 1; seed <= 30; seed += 1) {
       const random = createRandom(seed)
       let state = start
       for (let round = 0; round < 300 && state.phase === 'active'; round += 1) {

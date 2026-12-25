@@ -15,8 +15,11 @@ export type VisibilityState = 'unknown' | 'explored' | 'visible'
 export interface TileView {
   coord: Coord
   visibility: VisibilityState
+  /** For discovered tiles: the biome id of a zone tile. */
   terrain?: string
   blocked?: boolean
+  /** Present only for discovered passable tiles: the points that entering costs. */
+  movementCost?: number
   visibleObject?: MapObject
 }
 

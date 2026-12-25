@@ -24,8 +24,10 @@ export function projectTiles(
   explored: CellSet,
   visible: CellSet,
 ): TileView[] {
-  return world.tiles.flat().map(({ coord, terrain, blocked }) => {
+  return world.tiles.flat().map(({ coord, terrain, blocked, movementCost }) => {
     const key = coordKey(coord)
+    // The cost is part of what a discovered tile shows, so it is sent only then.
+    const cost = movementCost === null ? {} : { movementCost }
     if (visible.has(key)) {
       const object = objectAt(world, coord)
       return {
@@ -33,11 +35,12 @@ export function projectTiles(
         visibility: 'visible',
         terrain,
         blocked,
+        ...cost,
         ...(object === null ? {} : { visibleObject: object.value }),
       }
     }
     return explored.has(key)
-      ? { coord, visibility: 'explored', terrain, blocked }
+      ? { coord, visibility: 'explored', terrain, blocked, ...cost }
       : { coord, visibility: 'unknown' }
   })
 }

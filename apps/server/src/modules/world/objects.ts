@@ -16,7 +16,14 @@ export function removeObject(world: World, id: ObjectId): World {
     tiles: replaceTile(
       world,
       (tile) => tile.objectId === id,
-      ({ coord, terrain, blocked }) => ({ coord, terrain, blocked }),
+      ({ coord, terrain, blocked, zoneId, biome, movementCost }) => ({
+        coord,
+        terrain,
+        blocked,
+        zoneId,
+        biome,
+        movementCost,
+      }),
     ),
     objects: Object.fromEntries(
       Object.entries(world.objects).filter(([other]) => other !== id),

@@ -45,7 +45,52 @@ describe('validateBalance', () => {
       (b) => (b.map.camps.guardStrength = { minimum: 9, maximum: 6 }),
       /guardStrength.maximum/,
     ],
-    ['an odd object count', (b) => (b.map.items.count = 3), /items.count/],
+    ['a map below 20 tiles', (b) => (b.map.size = 19), /map.size/],
+    ['a map above 32 tiles', (b) => (b.map.size = 33), /map.size/],
+    [
+      'barriers below 25 percent',
+      (b) => (b.map.obstaclePercent = 24),
+      /map.obstaclePercent/,
+    ],
+    [
+      'barriers above 35 percent',
+      (b) => (b.map.obstaclePercent = 36),
+      /map.obstaclePercent/,
+    ],
+    ['no seed at all', (b) => (b.map.maxSeeds = 0), /map.maxSeeds/],
+    [
+      'a passage guard range that is reversed',
+      (b) => (b.map.passageGuardStrength = { minimum: 28, maximum: 22 }),
+      /passageGuardStrength.maximum/,
+    ],
+    [
+      'a biome with no movement cost',
+      (b) => (b.map.biomes.swamp.movementCost = 0),
+      /map.biomes.swamp.movementCost/,
+    ],
+    [
+      'a zone that names an unknown biome',
+      (b) => Object.assign(b.map.zones['neutral-1'], { biome: 'desert' }),
+      /unknown biome "desert"/,
+    ],
+    [
+      'start zones with different biomes',
+      (b) => (b.map.zones['start-b'].biome = 'forest'),
+      /same biome/,
+    ],
+    [
+      'a zone that is missing',
+      (b) => Reflect.deleteProperty(b.map.zones, 'neutral-2'),
+      /map.zones.neutral-2 is missing/,
+    ],
+    [
+      'a zone that is not in the layout',
+      (b) =>
+        Object.assign(b.map.zones, {
+          'neutral-3': { ...b.map.zones['neutral-1'] },
+        }),
+      /unknown zone "neutral-3"/,
+    ],
     ['overlapping corners', (b) => (b.map.townCornerSize = 11), /townCorner/],
     [
       'an initiative above 5',

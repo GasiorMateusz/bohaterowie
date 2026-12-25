@@ -432,3 +432,40 @@ describe('after the end', () => {
     expect(game.tick()).toEqual([])
   })
 })
+
+describe('route previews', () => {
+  beforeEach(startMatch)
+
+  it('answers only the requester and changes no view', () => {
+    const versions = [versionOf(0), versionOf(1)]
+    const deliveries = send(
+      'a',
+      { type: 'hero.previewRoute', heroId: 'h', target: { x: 1, y: 1 } },
+      { requestId: 'preview-1' },
+    )
+    expect(deliveries).toEqual([
+      {
+        connectionId: 'a',
+        message: {
+          type: 'route.preview',
+          requestId: 'preview-1',
+          heroId: 'h',
+          target: { x: 1, y: 1 },
+          path: [{ x: 1, y: 1 }],
+          totalCost: 1,
+        },
+      },
+    ])
+    expect([versionOf(0), versionOf(1)]).toEqual(versions)
+  })
+
+  it('answers a repeated request id again, because a preview changes nothing', () => {
+    const preview: ClientCommand = {
+      type: 'hero.previewRoute',
+      heroId: 'h',
+      target: { x: 1, y: 1 },
+    }
+    expect(send('a', preview, { requestId: 'same' })).toHaveLength(1)
+    expect(send('a', preview, { requestId: 'same' })).toHaveLength(1)
+  })
+})

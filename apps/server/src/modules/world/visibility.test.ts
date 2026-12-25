@@ -59,8 +59,9 @@ describe('projectTiles', () => {
       {
         coord: { x: 0, y: 0 },
         visibility: 'visible',
-        terrain: 'grass',
+        terrain: 'grassland',
         blocked: false,
+        movementCost: 1,
         visibleObject: world.objects['R0,0'],
       },
       {
@@ -79,8 +80,9 @@ describe('projectTiles', () => {
     expect(tile).toStrictEqual({
       coord: { x: 1, y: 1 },
       visibility: 'visible',
-      terrain: 'grass',
+      terrain: 'grassland',
       blocked: false,
+      movementCost: 1,
     })
   })
 
@@ -92,8 +94,9 @@ describe('projectTiles', () => {
     expect(projectTiles(world, explored, new Set())[2]).toStrictEqual({
       coord: { x: 0, y: 1 },
       visibility: 'explored',
-      terrain: 'grass',
+      terrain: 'grassland',
       blocked: false,
+      movementCost: 1,
     })
   })
 

@@ -180,6 +180,11 @@ export class GameSession {
     }
 
     const { requestId, command } = parsed.envelope
+    // A preview changes nothing, so it is answered afresh each time and is not
+    // kept in the request history, where a repeated id would get no answer.
+    if (command.type === 'hero.previewRoute') {
+      return this.answerPreview(seat, requestId, command)
+    }
     const history = this.historyOf(seat.playerId)
     const earlier = history.find(requestId, command)
     if (earlier === 'REUSED') {
@@ -327,6 +332,35 @@ export class GameSession {
     const { stepIntervalMs } = this.options.balance
     const onTime = this.nextStepAt + stepIntervalMs
     this.nextStepAt = onTime > now ? onTime : now + stepIntervalMs
+  }
+
+  /** Answers a route preview to the requester only; a rejection changes nothing. */
+  private answerPreview(
+    seat: Seat,
+    requestId: string,
+    command: Extract<ClientCommand, { type: 'hero.previewRoute' }>,
+  ): Delivery[] {
+    if (this.match === null || this.phase !== 'active') {
+      return this.refuse(seat, requestId, {
+        code: 'INVALID_PHASE',
+        message: 'No match is running',
+      })
+    }
+    const outcome = this.options.engine.preview(
+      this.match.state,
+      seat.playerId,
+      command,
+    )
+    if (!outcome.ok) {
+      return this.refuse(seat, requestId, outcome.violation)
+    }
+    if (seat.connectionId === null) return []
+    return [
+      {
+        connectionId: seat.connectionId,
+        message: { type: 'route.preview', requestId, ...outcome.value },
+      },
+    ]
   }
 
   private refuse(

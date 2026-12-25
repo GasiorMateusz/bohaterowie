@@ -19,6 +19,7 @@ const messageTypes: ServerMessage['type'][] = [
   'battle.dropped',
   'combat.resolved',
   'match.ended',
+  'route.preview',
 ]
 
 export type JoinMethod = 'join' | 'joinOrCreate' | 'create' | 'joinById'

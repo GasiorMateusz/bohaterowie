@@ -135,7 +135,7 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - **FR-013**: The layout values (zone sizes, biomes, guard strength ranges), map size, biome movement costs and the seed limit (100) MUST be values in the single validated server configuration. The zone count and the connections between zones are fixed by the built-in layout and MUST NOT be configurable.
 - **FR-014**: A player MUST NOT receive any information about tiles, zones or guards they have not discovered, and the seed MUST NOT be sent to players.
 - **FR-015**: A step MUST cost the movement cost of the tile entered, the same for orthogonal and diagonal steps. A step MUST NOT happen if the hero has fewer points than it costs.
-- **FR-016**: Players MUST see the movement cost of discovered terrain and of a proposed route before confirming it, and the proposed route MUST be the cheapest one over what they know. The server calculates the proposed route and its cost on request; the client only displays them.
+- **FR-016**: Players MUST see the movement cost of discovered terrain and of a proposed route before confirming it, and the proposed route MUST be the shortest one in steps over what they know, straight where possible, avoiding known obstacles. Each undiscovered tile counts as one point and is open until the hero reaches it. Visible neutral groups are obstacles for the route, except as the target: a fight with one starts only when the player chooses it as the target. The server calculates the proposed route and its cost on request; the client only displays them.
 - **FR-017**: Accepting or rejecting a route MUST NOT depend on the cost of undiscovered tiles.
 - **FR-018**: Both start zones MUST use the same biome.
 
@@ -166,7 +166,7 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - The goal is the idea behind Heroes III's generator, not a copy of it. Teleports, underground, water, treasure value budgets and a template editor are out of scope.
 - One built-in layout is enough for this feature.
 - Obstacles inside zones remain; barriers and inner obstacles together cover about 25–35% of the map.
-- Proposed guard strengths, to be tuned in playtests: passages 22–28, neutral groups inside start zones 8–12, neutral groups in neutral zones 12–20. The starting hero army is 16.
+- Proposed guard strengths, to be tuned in playtests: passages 22–28, neutral groups inside start zones 8–12, neutral groups in neutral zones 12–20. The starting hero army is 13 (10 militia, 3 archers), as in the current configuration.
 - Object totals stay as today (6 Gold piles, 4 Wood piles, 4 camps, 6 neutral groups, 4 items). Each start zone gets 1 Gold pile, 1 Wood pile, 1 camp and 1 neutral group; each neutral zone gets 2 Gold piles, 1 Wood pile, 1 camp, 2 neutral groups and 2 items. Passage guards are extra.
 - A beaten passage guard gives the same reward as any neutral group.
 - Proposed biomes and costs, to be tuned in playtests: grassland (both start zones) 1, forest 1, swamp 2; passages 1. The two neutral zones use forest and swamp, so one route is harder than the other for both players.

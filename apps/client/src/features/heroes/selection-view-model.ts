@@ -59,7 +59,7 @@ function describeHero(
   app: AppState,
   view: PlayerView,
   heroId: HeroId,
-  { preview, hint }: MapInteraction,
+  { preview, planning, hint }: MapInteraction,
   rules: { movementPerTurn: number },
 ): SelectionModel | null {
   const index = view.ownPlayer.heroes.findIndex(({ id }) => id === heroId)
@@ -75,12 +75,12 @@ function describeHero(
   if (hero.activePath !== null) {
     lines.push(`On its way: ${count(hero.activePath.length, 'step')} left.`)
   } else if (preview !== null) {
-    const { path, reachable } = preview
+    const { path, totalCost } = preview
     lines.push(
-      reachable < path.length
-        ? `Route: ${count(path.length, 'step')}, ${reachable} of them this turn. Tap the target again to go.`
-        : `Route: ${count(path.length, 'step')}. Tap the target again to go.`,
+      `Route: ${count(path.length, 'step')}, cost ${totalCost}. Tap the target again to go.`,
     )
+  } else if (planning !== null) {
+    lines.push('Asking the server for a route…')
   }
   const isEnabled = describeActionBlock(app) === null
   return {

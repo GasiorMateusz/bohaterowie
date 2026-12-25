@@ -10,6 +10,7 @@ import { gain } from '../../modules/economy/index.js'
 import { addUnits, countUnits } from '../../modules/heroes/index.js'
 import {
   coordKey,
+  movementCostAt,
   objectAt,
   removeObject,
   replaceObject,
@@ -40,8 +41,9 @@ interface Stage extends MatchUpdate {
 
 /**
  * The step of a hero onto a tile that an enemy holds. A hero on the tile fights
- * first, and then whatever guards the tile itself. The step always costs its
- * point and ends the route; only a hero that wins every fight enters.
+ * first, and then whatever guards the tile itself. The step always costs the
+ * movement cost of the tile and ends the route; only a hero that wins every
+ * fight enters.
  */
 export function attack(
   state: GameState,
@@ -53,7 +55,8 @@ export function attack(
   const object = objectAt(state.world, target)
   const paid = updateHero(state, {
     ...hero,
-    movementRemaining: hero.movementRemaining - 1,
+    movementRemaining:
+      hero.movementRemaining - movementCostAt(state.world, target),
     activePath: null,
   })
   const battleTarget = playerBattleTarget(state, hero, defenderId, object)

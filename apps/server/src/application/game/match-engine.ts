@@ -5,12 +5,14 @@ import {
   createMatch,
   endByDisconnect,
   executeCommand,
+  previewRoute,
   projectPlayer,
   type GameState,
   type MatchCommand,
   type MatchRules,
   type MatchUpdate,
   type PlayerProjection,
+  type RoutePreview,
 } from '../match/index.js'
 
 /** The match rules as the game session uses them; tests can replace them. */
@@ -22,6 +24,12 @@ export interface MatchEngine {
     playerId: PlayerId,
     command: MatchCommand,
   ): Result<MatchUpdate>
+  /** Answers a route preview; changes no state. */
+  preview(
+    state: GameState,
+    playerId: PlayerId,
+    command: Extract<MatchCommand, { type: 'hero.previewRoute' }>,
+  ): Result<RoutePreview>
   /** Returns the same state when nothing moved. */
   advance(state: GameState): MatchUpdate
   endByDisconnect(state: GameState): GameState
@@ -39,6 +47,8 @@ export function createMatchEngine(
       ),
     execute: (state, playerId, command) =>
       executeCommand(state, playerId, command, rules),
+    preview: (state, playerId, { heroId, target }) =>
+      previewRoute(state, playerId, { heroId, target }, rules),
     advance: (state) => advanceRoutes(state, rules),
     endByDisconnect,
     project: (state, playerId) => projectPlayer(state, playerId, rules),

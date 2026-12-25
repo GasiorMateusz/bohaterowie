@@ -153,13 +153,32 @@ export class UiController {
   }
 
   tapTile(coord: Coord): void {
-    const { interaction, command } = tapTile(
+    const { interaction, command, plan } = tapTile(
       this.#store.getState().interaction,
       this.#app.getState(),
       coord,
     )
     this.#change({ interaction })
     if (command !== null) this.#controls.send(command)
+    if (plan !== null) this.#askForRoute(plan.heroId, plan.target)
+  }
+
+  /** The route on screen only ever comes from the server's answer. */
+  #askForRoute(heroId: HeroId, target: Coord): void {
+    const requestId = this.#controls.requestPreview({
+      type: 'hero.previewRoute',
+      heroId,
+      target,
+    })
+    const { interaction } = this.#store.getState()
+    this.#change({
+      interaction:
+        requestId === null
+          ? { ...interaction, hint: 'The server cannot be reached right now.' }
+          : { ...interaction, planning: { requestId, heroId, target } },
+    })
+    // The answer may already be in the app state, as in a local fake server.
+    this.#follow(this.#app.getState())
   }
 
   clearSelection(): void {

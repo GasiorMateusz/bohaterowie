@@ -33,10 +33,20 @@ export const seatReleaseMs = 15_000
 
 export type SendResult = 'sent' | 'offline' | 'busy'
 
+export type PreviewCommand = Extract<
+  ClientCommand,
+  { type: 'hero.previewRoute' }
+>
+
 /** What the UI may ask for. Results arrive only through the store. */
 export interface GameControls {
   /** 'busy': an earlier command still waits for its confirmation. */
   send(command: ClientCommand): SendResult
+  /**
+   * Asks the server for a route. It changes nothing, so it may be sent while a
+   * command is pending. Returns the request id, or null when offline.
+   */
+  requestPreview(command: PreviewCommand): string | null
   /** After a refusal. */
   tryAgain(): void
   /** After another tab or device took over the seat. */
@@ -113,6 +123,21 @@ export class GameClient implements GameControls {
       pending: { requestId, command, viewVersion },
     })
     return 'sent'
+  }
+
+  requestPreview(command: PreviewCommand): string | null {
+    const { status, view } = this.#store.getState()
+    const connection = this.#connection
+    if (connection === null || !connection.isOpen || status.kind !== 'match') {
+      return null
+    }
+    const requestId = createRequestId()
+    connection.send({
+      requestId,
+      expectedViewVersion: view?.viewVersion ?? 0,
+      command,
+    })
+    return requestId
   }
 
   /** Call when the network or the page comes back. */
@@ -228,6 +253,9 @@ export class GameClient implements GameControls {
         return
       case 'battle.ended':
         this.#store.dispatch({ type: 'battleEnded', battle: message })
+        return
+      case 'route.preview':
+        this.#store.dispatch({ type: 'routePreviewed', preview: message })
         return
       case 'battle.dropped':
         this.#store.dispatch({

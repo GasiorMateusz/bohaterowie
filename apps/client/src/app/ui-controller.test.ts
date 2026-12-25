@@ -23,17 +23,20 @@ const toHero = { kind: 'hero', heroId: 'hero-2' } as const
 
 describe('UiController', () => {
   const send = vi.fn((): 'sent' | 'busy' => 'sent')
+  const requestPreview = vi.fn((): string | null => 'preview-1')
   let app: ReturnType<typeof createStore<AppState, AppState>>
   let ui: UiController
 
   beforeEach(() => {
     vi.useFakeTimers()
     send.mockClear()
+    requestPreview.mockClear()
     app = createStore<AppState, AppState>((_, next) => next, inMatch(start))
     ui = new UiController(
       app,
       {
         send,
+        requestPreview,
         tryAgain: () => {},
         takeSeatBack: () => {},
         returnToLobby: () => {},
@@ -50,13 +53,38 @@ describe('UiController', () => {
   const showView = (change: Partial<PlayerView>, viewVersion = 99) =>
     app.dispatch(inMatch({ ...start, ...change, viewVersion }))
 
-  it('sends exactly one move for two taps, also after a third tap', () => {
+  it('asks the server for the route first and sends the answered path on the second tap', () => {
+    const path = [{ x: 4, y: 16 }, target]
     ui.pressHeroSlot('hero-1')
     ui.tapTile(target)
+    expect(requestPreview).toHaveBeenCalledWith({
+      type: 'hero.previewRoute',
+      heroId: 'hero-1',
+      target,
+    })
     expect(send).not.toHaveBeenCalled()
-    ui.tapTile(target)
+
+    app.dispatch({
+      ...app.getState(),
+      routePreview: {
+        type: 'route.preview',
+        requestId: 'preview-1',
+        heroId: 'hero-1',
+        target,
+        path,
+        totalCost: 2,
+      },
+    })
+    expect(state().interaction.preview).toMatchObject({ path, totalCost: 2 })
+    expect(send).not.toHaveBeenCalled()
+
     ui.tapTile(target)
     expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith({
+      type: 'hero.move',
+      heroId: 'hero-1',
+      path,
+    })
   })
 
   it('opens the town with the second press of its shortcut', () => {
@@ -146,6 +174,7 @@ describe('UiController', () => {
 
 describe('UiController in a battle', () => {
   const send = vi.fn((): 'sent' | 'busy' => 'sent')
+  const requestPreview = vi.fn((): string | null => 'preview-1')
   let app: ReturnType<typeof createStore<AppState, AppState>>
   let ui: UiController
 
@@ -191,12 +220,14 @@ describe('UiController in a battle', () => {
 
   beforeEach(() => {
     send.mockClear()
+    requestPreview.mockClear()
     send.mockImplementation(() => 'sent')
     app = createStore<AppState, AppState>((_, next) => next, withBattle(fight))
     ui = new UiController(
       app,
       {
         send,
+        requestPreview,
         tryAgain: () => {},
         takeSeatBack: () => {},
         returnToLobby: () => {},

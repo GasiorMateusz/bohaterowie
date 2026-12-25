@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { coordKey, distance } from './index.js'
+import { drawWorld } from './world.test-support.js'
 
 describe('coordKey', () => {
   it('differs for every tile, including swapped and multi-digit ones', () => {
@@ -19,5 +20,18 @@ describe('distance', () => {
     expect(distance({ x: 2, y: 2 }, { x: 2, y: 2 })).toBe(0)
     expect(distance({ x: 2, y: 2 }, { x: 1, y: 3 })).toBe(1)
     expect(distance({ x: 0, y: 5 }, { x: 3, y: 1 })).toBe(4)
+  })
+})
+
+describe('tile zone fields', () => {
+  it('gives a barrier no zone, biome, or movement cost', () => {
+    const [barrier, open] = drawWorld('#.').tiles[0] ?? []
+    expect(barrier).toMatchObject({
+      blocked: true,
+      zoneId: null,
+      biome: null,
+      movementCost: null,
+    })
+    expect(open).toMatchObject({ blocked: false, movementCost: 1 })
   })
 })

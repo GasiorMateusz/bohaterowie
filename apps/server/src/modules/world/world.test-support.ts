@@ -20,10 +20,15 @@ export function drawWorld(...rows: string[]): World {
   const tiles = rows.map((row, y) =>
     [...row].map((symbol, x): Tile => {
       const blocked = symbol === '#'
-      const tile = {
+      // Open tiles are grassland, which costs one point, so that drawn worlds
+      // behave like the default map unless a test changes a cost.
+      const tile: Tile = {
         coord: { x, y },
-        terrain: blocked ? 'mountain' : 'grass',
+        terrain: blocked ? 'mountain' : 'grassland',
         blocked,
+        zoneId: blocked ? null : 'start-a',
+        biome: blocked ? null : 'grassland',
+        movementCost: blocked ? null : 1,
       }
       if (symbol === '#' || symbol === '.') {
         return tile

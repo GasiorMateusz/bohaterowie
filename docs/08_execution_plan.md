@@ -90,6 +90,36 @@ Rules in short:
 - Both players see the winner and the losses at the end.
 - The consequences in D8 and D10 still apply after a battle.
 
+### 1.4 Map generation (feature 002-map-generation)
+
+Source: `specs/002-map-generation/spec.md`. These values replace the obstacle, town placement and reachability rules in section 1.2 where they differ. The fixed ring layout (four zones, four connections) lives in code; the values below live in the `balance` configuration.
+
+**Approved by the project owner** (task T001). The values are recorded as written in the spec; the owner approved them without changes.
+
+| Parameter                           | Value                                                                                  |
+| ----------------------------------- | -------------------------------------------------------------------------------------- |
+| Map size                            | 20 × 20 by default; configurable from 20 to 32                                         |
+| Seed limit                          | 100 seeds, then an explicit error and no match                                         |
+| Barriers plus inner obstacles       | 25 to 35% of the map together                                                          |
+| Start zones                         | Both `grassland`; equal objects, equal rewards, equal passage guards, sizes within 10% |
+| Neutral zones                       | `forest` and `swamp`                                                                   |
+| Biome movement cost                 | grassland 1, forest 1, swamp 2; passage tiles 1                                        |
+| Passage guard strength (per map)    | 22 to 28, one value per map applied to every passage                                   |
+| Start-zone neutral group strength   | 8 to 12                                                                                |
+| Neutral-zone neutral group strength | 12 to 20                                                                               |
+| Start-zone objects                  | 1 Gold pile, 1 Wood pile, 1 camp, 1 neutral group (each start zone)                    |
+| Neutral-zone objects                | 2 Gold piles, 1 Wood pile, 1 camp, 2 neutral groups, 2 items (each neutral zone)       |
+| Starting hero army                  | 10 militia, 3 archers (13), as in section 1.2                                          |
+| Zone relative sizes                 | 1 each (configurable per zone; the value does not matter for the start zones)          |
+| Turn and movement limits            | 15 turns; 8 movement points per turn, at every map size                                |
+
+Rules in short:
+
+- Each zone is one connected area. Barriers leave no diagonal gap except through a passage.
+- Each connection has exactly one passage tile, occupied by a neutral guard. A beaten passage stays open.
+- The server checks every finished map against FR-003 to FR-008 and uses only maps that pass.
+- A step costs the movement cost of the tile entered; route previews are calculated by the server over discovered tiles only.
+
 ## 2. Technical design to commit first
 
 ### 2.1 Where state and rules live

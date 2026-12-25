@@ -21,7 +21,7 @@ The POC should enable two players to play a short match on phones connected to t
 - Heroes: each player starts with one active hero and one that can be hired in town; each hero has a separate army. At most two heroes are active. A defeated hero disappears from the board, their army is lost, and their items are dropped. They can be bought back for the same price as the first hire. Hired and bought-back heroes arrive without an army or equipment (D2).
 - Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1).
 - Economy: Gold and Wood; resources from the map and the town's daily income.
-- Parallel, two-step movement: the first tap shows the route, the second approves it. The server executes and validates every step; diagonal movement costs the same as orthogonal movement. A route may cross undiscovered tiles (D4).
+- Parallel, two-step movement: the first tap shows the route, the second approves it. The server executes and validates every step; a step costs the movement cost of the tile it enters, diagonal steps included (grassland and forest 1, swamp 2). The server prices the route and sends it back for the first tap; the second tap approves it. A route may cross undiscovered tiles (D4).
 - Automatic resolution of an object upon entering a tile. Camps have a guard, and winning grants the indicated units; neutral monsters award a configurable resource reward.
 - Paid recruitment from the pool into the garrison, hero hiring and buyback, and exchange of units/items. Items do not affect stats; a hero's inventory is limited to three items.
 - Parallel turns ended by the “Ready” button by both players. A new turn renews movement and collects income; the recruit pool grows in a configurable weekly cycle.
@@ -42,7 +42,7 @@ The POC should enable two players to play a short match on phones connected to t
 1. Two phones join the same room; a third device cannot take a place.
 2. When both players are ready, exactly one match starts on the same map.
 3. An unaccepted or rejected command does not change the client's position, resources, army, or result.
-4. Every movement step is validated; the route stops at an object, collision, or combat. A diagonal step consumes one movement point.
+4. Every movement step is validated; the route stops at an object, collision, or combat. A step consumes the movement cost of the tile it enters, diagonal steps included.
 5. In a stable LAN, visible changes reach the other client within 1 second.
 6. Invisible enemy data does not appear in any state or message sent to the client, including errors.
 7. Both sides receive a consistent combat result, and the final result is calculated identically by the server.
@@ -271,6 +271,8 @@ export interface LocalSession {
 - A route longer than the remaining movement ends when the points run out. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects another with `ILLEGAL_ACTION` (D5).
 - Accepting a route checks only what the player knows. An undiscovered obstacle stops the hero when the step is attempted (D4).
 - A step blocked by an obstacle or an allied hero stops the route and costs no movement.
+- A step that the hero cannot afford stops the route; the hero keeps its remaining points. An attack costs the movement cost of its target tile.
+- Route previews are the shortest route in steps, straight where possible, avoiding known obstacles; they go around visible neutral groups, which are obstacles unless they are the target (an intentional attack). A move that passes a visible neutral group is refused; the attack must be its last step. An undiscovered tile counts as one point and is open until the hero reaches it, as in movement (D4). A preview never reveals objects, guards, or seeds, changes no view, and is not stored in the request history.
 - Any attempt to enter a tile occupied by an enemy hero starts combat. Between players this is a tactical battle (see below). Heroes never swap places or pass through each other.
 - Combat stops the routes of its participants only; other routes continue. A running battle also locks its heroes and a besieged town.
 
@@ -326,6 +328,7 @@ export type ClientCommand =
   | { type: 'lobby.ready'; ready: boolean }
   | { type: 'turn.ready' }
   | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
+  | { type: 'hero.previewRoute'; heroId: HeroId; target: Coord }
   | {
       type: 'army.exchange'
       source: ArmyEndpoint
@@ -472,7 +475,7 @@ Application
 
 - **Connecting / lobby:** connection status, available places, readiness; the match does not start before both players are ready.
 - **Active turn:** map, resources, turn/week, selected hero/town, remaining movement points, readiness, and active routes.
-- **Movement preview:** local route and available range; no authoritative UI mutation. Approval occurs on the second tap.
+- **Movement preview:** the route and its total cost come from the server's `route.preview` answer; the available range is a local unit-step hint only, and it ignores movement costs. Approval occurs on the second tap.
 - **Movement in progress:** server-confirmed position animation; taps do not change the authoritative position.
 - **Exchange / town:** local form changes until approval; closing/canceling does not send a transfer.
 - **Combat:** blocking result modal with a close button; after closing, the map becomes interactive again and the participant's route remains stopped. Battles between players use the battle screen (portrait board with Wait, Defend, Cancel and Confirm) and a battle result modal.

@@ -41,9 +41,14 @@ function takeStep(
   rules: MatchRules,
 ): MatchUpdate {
   const step = checkStep(state.world, target, heroPositions(state))
+  if (step.kind === 'blocked') {
+    return quietly(stopRoute(state, hero))
+  }
+  // A step that the hero cannot pay for does not happen; the route ends here (FR-015).
+  if (hero.movementRemaining < step.cost) {
+    return quietly(stopRoute(state, hero))
+  }
   switch (step.kind) {
-    case 'blocked':
-      return quietly(stopRoute(state, hero))
     case 'occupied':
       return requireHero(state, step.heroId).ownerId === hero.ownerId
         ? quietly(stopRoute(state, hero))
@@ -51,7 +56,9 @@ function takeStep(
     case 'free':
       return step.object !== null && isHostile(state, hero, step.object.value)
         ? attack(state, hero, target, rules)
-        : quietly(enterTile(state, payStep(hero, rest), target, rules))
+        : quietly(
+            enterTile(state, payStep(hero, rest, step.cost), target, rules),
+          )
   }
 }
 
@@ -63,9 +70,9 @@ function stopRoute(state: GameState, hero: Hero): GameState {
   return updateHero(state, { ...hero, activePath: null })
 }
 
-/** Costs one point; the route goes on while steps and points remain. */
-function payStep(hero: Hero, rest: Coord[]): Hero {
-  const movementRemaining = hero.movementRemaining - 1
+/** Pays the entered tile's cost; the route goes on while steps and points remain. */
+function payStep(hero: Hero, rest: Coord[], cost: number): Hero {
+  const movementRemaining = hero.movementRemaining - cost
   const goesOn = rest.length > 0 && movementRemaining > 0
   return { ...hero, movementRemaining, activePath: goesOn ? rest : null }
 }

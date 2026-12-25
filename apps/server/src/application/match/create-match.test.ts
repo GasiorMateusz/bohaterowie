@@ -81,16 +81,26 @@ describe('createMatch', () => {
       )
     const camps: number[] = []
     const neutrals: number[] = []
+    const passages: number[] = []
     for (let seed = 1; seed <= 5; seed += 1) {
-      for (const object of Object.values(create(seed).state.world.objects)) {
-        if (object.kind === 'camp') camps.push(strengthOf(object.guard))
-        if (object.kind === 'neutral') neutrals.push(strengthOf(object.army))
+      const { world } = create(seed).state
+      for (const tile of world.tiles.flat()) {
+        const object = tile.objectId ? world.objects[tile.objectId] : undefined
+        if (object?.kind === 'camp') camps.push(strengthOf(object.guard))
+        if (object?.kind === 'neutral') {
+          const target = tile.terrain === 'passage' ? passages : neutrals
+          target.push(strengthOf(object.army))
+        }
       }
     }
-    expect([camps.length, neutrals.length]).toEqual([20, 30])
+    // Per map: 4 camps, 6 neutral groups in zones, and 4 passage guards.
+    expect([camps.length, neutrals.length, passages.length]).toEqual([
+      20, 30, 20,
+    ])
     for (const [strengths, range] of [
       [camps, map.camps.guardStrength],
-      [neutrals, map.neutralGroups.strength],
+      [neutrals, { minimum: 8, maximum: 20 }],
+      [passages, map.passageGuardStrength],
     ] as const) {
       expect(Math.min(...strengths)).toBeGreaterThanOrEqual(range.minimum)
       expect(Math.max(...strengths)).toBeLessThanOrEqual(range.maximum)

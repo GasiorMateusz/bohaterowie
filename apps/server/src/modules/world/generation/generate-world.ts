@@ -1,5 +1,4 @@
 import type {
-  Army,
   Coord,
   ItemId,
   MapObject,
@@ -7,14 +6,25 @@ import type {
   UnitTypeId,
 } from '@heroes/shared'
 import { createRandom, type RandomSource } from '../../../kernel/index.js'
-import { coordKey, type World } from '../model.js'
-import { armiesByStrength } from './armies.js'
-import { createMapContents } from './map-objects.js'
+import type { World, ZoneId } from '../model.js'
+import type { Attempt } from './attempt.js'
+import { choosePassages } from './passages.js'
+import { checkMap, type PlannedMap } from './fairness-check.js'
+import { drawPassageStrength, passageGuard } from './guards.js'
+import { indexOf, coordAt } from './grid.js'
+import { builtInLayout, type MapLayout } from './layout.js'
+import {
+  drawContents,
+  itemsOf,
+  realizeContents,
+  type ContentSpec,
+} from './map-objects.js'
 import type { MapRules } from './map-rules.js'
+import { placeObstacles } from './obstacles.js'
 import { shuffled } from './random-choice.js'
-import { isEverythingReachable } from './reachability.js'
-
-const forestPercent = 30
+import { pickInQuadrant, pickTown } from './seeds.js'
+import { buildWorld } from './world-builder.js'
+import { carveZones, unclaimed } from './zone-carving.js'
 
 export interface GeneratedWorld {
   world: World
@@ -26,15 +36,17 @@ export interface GeneratedWorld {
   items: readonly { id: ItemId; typeId: string }[]
 }
 
-interface PlacedObject {
-  coord: Coord
-  value: MapObject
+interface GenerationContext {
+  rules: MapRules
+  layout: MapLayout
+  townIds: readonly [TownId, TownId]
+  unitStrength: Readonly<Record<UnitTypeId, number>>
 }
 
 /**
- * Tries up to `maxSeeds` seeds, starting with `firstSeed`, and throws when none
- * produces a valid map. On a valid map every object and both towns can be
- * reached from each town without crossing a guarded or town tile.
+ * Tries up to `rules.maxSeeds` seeds, starting with `firstSeed`, and returns the
+ * first map that passes the final check. Throws when no seed does, naming the
+ * limit and the last failure. A map is never returned unchecked.
  */
 export function generateWorld(options: {
   rules: MapRules
@@ -42,167 +54,218 @@ export function generateWorld(options: {
   townIds: readonly [TownId, TownId]
   unitStrength: Readonly<Record<UnitTypeId, number>>
 }): GeneratedWorld {
-  const { rules, firstSeed, townIds, unitStrength } = options
-  const guards = armiesByStrength(rules.camps.guardStrength, unitStrength)
-  const neutrals = armiesByStrength(rules.neutralGroups.strength, unitStrength)
-
-  for (let attempt = 0; attempt < rules.maxSeeds; attempt += 1) {
-    const seed = (firstSeed + attempt) >>> 0
-    const generated = tryGenerate(seed, rules, townIds, guards, neutrals)
-    if (generated !== null && isEverythingReachable(generated.world)) {
-      return generated
-    }
+  const context: GenerationContext = {
+    rules: options.rules,
+    layout: builtInLayout,
+    townIds: options.townIds,
+    unitStrength: options.unitStrength,
   }
-  throw new Error(`No valid map found in ${rules.maxSeeds} attempts`)
+  let lastFailure = 'no seed was tried'
+  for (let attempt = 0; attempt < context.rules.maxSeeds; attempt += 1) {
+    const seed = (options.firstSeed + attempt) >>> 0
+    const result = tryGenerate(seed, context)
+    if (result.ok) {
+      return result.value
+    }
+    lastFailure = result.reason
+  }
+  throw new Error(
+    `No valid map found within ${context.rules.maxSeeds} seeds; the last one failed: ${lastFailure}`,
+  )
 }
 
-/** Null when the objects do not fit on the map. */
 function tryGenerate(
   seed: number,
-  rules: MapRules,
-  townIds: readonly [TownId, TownId],
-  guards: readonly (readonly Army[])[],
-  neutralArmies: readonly (readonly Army[])[],
-): GeneratedWorld | null {
+  { rules, layout, townIds, unitStrength }: GenerationContext,
+): Attempt<GeneratedWorld> {
   const random = createRandom(seed)
-  const corners = pickOppositeCorners(random, rules.size)
-  const townPositions = [
-    pickNearCorner(random, corners[0], rules.townCornerSize),
-    pickNearCorner(random, corners[1], rules.townCornerSize),
-  ] as const
-  const townKeys = new Set(townPositions.map(coordKey))
+  const size = rules.size
+  // The first zone takes a random quadrant; the others follow in ring order.
+  const rotation = random.integer(0, 3)
+  const quadrantOf = (index: number): number => (rotation + index) % 4
+  const seeds = layout.zones.map((zone, index) =>
+    zone.role === 'start'
+      ? pickTown(random, size, quadrantOf(index), rules.townCornerSize)
+      : pickInQuadrant(random, size, quadrantOf(index)),
+  )
+  const zoneIds = layout.zones.map(({ id }) => id)
+  const zoneIndex = (id: ZoneId): number => zoneIds.indexOf(id)
 
-  const candidates = shuffled(
+  const owner = carveZones(random, {
+    size,
+    seeds,
+    weights: layout.zones.map(({ id }) => rules.zones[id].relativeSize),
+  })
+
+  const connections = layout.connections.map(
+    ({ zoneA, zoneB }): [number, number] => [
+      zoneIndex(zoneA),
+      zoneIndex(zoneB),
+    ],
+  )
+  const names = layout.connections.map(
+    ({ zoneA, zoneB }) => `${zoneA} and ${zoneB}`,
+  )
+  const passageChoice = choosePassages(
     random,
-    allCoords(rules.size).filter((coord) => !townKeys.has(coordKey(coord))),
+    size,
+    owner,
+    connections,
+    (index) => names[index] ?? `connection ${index}`,
   )
-  const obstacleCount = Math.round(
-    (rules.size ** 2 * rules.obstaclePercent) / 100,
-  )
-  const obstacles = candidates.slice(0, obstacleCount)
-  const open = candidates.slice(obstacleCount)
-
-  const { objectsByKind, items } = createMapContents(
-    random,
-    rules,
-    guards,
-    neutralArmies,
-  )
-  const placed = placeInHalves(objectsByKind, open, corners)
-  if (obstacles.length < obstacleCount || placed === null) {
-    return null
+  if (!passageChoice.ok) {
+    return passageChoice
   }
+  const passageCells = passageChoice.value
+  const passageSet = new Set(passageCells)
+  const barrierCells = owner.flatMap((zone, cell) =>
+    zone === unclaimed && !passageSet.has(cell) ? [cell] : [],
+  )
 
-  const world = buildWorld(random, rules.size, obstacles, [
-    { coord: townPositions[0], value: { kind: 'town', townId: townIds[0] } },
-    { coord: townPositions[1], value: { kind: 'town', townId: townIds[1] } },
-    ...placed,
-  ])
-  return { world, seed, rngState: random.state(), townPositions, items }
-}
-
-function pickOppositeCorners(
-  random: RandomSource,
-  size: number,
-): readonly [Coord, Coord] {
-  const last = size - 1
-  const x = random.integer(0, 1) * last
-  const y = random.integer(0, 1) * last
-  return [
-    { x, y },
-    { x: last - x, y: last - y },
-  ]
-}
-
-function pickNearCorner(
-  random: RandomSource,
-  corner: Coord,
-  cornerSize: number,
-): Coord {
-  return {
-    x: Math.abs(corner.x - random.integer(0, cornerSize - 1)),
-    y: Math.abs(corner.y - random.integer(0, cornerSize - 1)),
+  const startZoneSeeds = layout.zones.flatMap((zone, index) => {
+    const seed = seeds[index]
+    return zone.role === 'start' && seed !== undefined ? [seed] : []
+  })
+  const [townA, townB] = startZoneSeeds
+  if (townA === undefined || townB === undefined) {
+    throw new Error('The layout must have two start zones')
   }
-}
+  const townCells = [townA, townB].map((coord) => indexOf(size, coord))
+  const reserved = new Set([...townCells, ...passageCells])
 
-function allCoords(size: number): Coord[] {
-  return Array.from({ length: size ** 2 }, (_, index) => ({
-    x: index % size,
-    y: Math.floor(index / size),
-  }))
-}
-
-/** Gives each half the same number of objects of every kind. */
-function placeInHalves(
-  objectsByKind: readonly (readonly MapObject[])[],
-  open: readonly Coord[],
-  corners: readonly [Coord, Coord],
-): PlacedObject[] | null {
-  const firstHalf = open.filter((coord) => cornerBalance(coord, corners) < 0)
-  const secondHalf = open.filter((coord) => cornerBalance(coord, corners) > 0)
-  const placed: PlacedObject[] = []
-  for (const objects of objectsByKind) {
-    for (const [index, value] of objects.entries()) {
-      const coord = (index % 2 === 0 ? firstHalf : secondHalf).pop()
-      if (coord === undefined) {
-        return null
-      }
-      placed.push({ coord, value })
+  const targetBlocked = Math.round((size * size * rules.obstaclePercent) / 100)
+  const innerObstacles = targetBlocked - barrierCells.length
+  if (innerObstacles < 0) {
+    return {
+      ok: false,
+      reason: `barriers alone cover ${barrierCells.length} of ${size * size} tiles, above the ${rules.obstaclePercent}% share`,
     }
   }
-  return placed
+  const obstacles = placeObstacles(
+    random,
+    size,
+    owner,
+    reserved,
+    innerObstacles,
+  )
+  if (!obstacles.ok) {
+    return obstacles
+  }
+  const blocked = new Set([...barrierCells, ...obstacles.value])
+
+  // Both start zones draw one set of contents, so their amounts and rewards match.
+  const contents = drawAllContents(random, rules, layout)
+  const placed: { coord: Coord; value: MapObject }[] = []
+  for (const [index, zone] of layout.zones.entries()) {
+    const cells = shuffled(
+      random,
+      owner.flatMap((value, cell) =>
+        value === index && !blocked.has(cell) && !reserved.has(cell)
+          ? [cell]
+          : [],
+      ),
+    )
+    const specs = contents.get(zone.id) ?? []
+    if (cells.length < specs.length) {
+      return {
+        ok: false,
+        reason: `zone ${zone.id} has ${cells.length} free tiles for ${specs.length} objects`,
+      }
+    }
+    const objects = realizeContents(random, specs, unitStrength, rules)
+    objects.forEach((value, position) => {
+      const cell = cells[position]
+      if (cell !== undefined) {
+        placed.push({ coord: coordAt(size, cell), value })
+      }
+    })
+  }
+
+  const passageStrength = drawPassageStrength(
+    random,
+    rules.passageGuardStrength,
+  )
+  for (const cell of passageCells) {
+    placed.push({
+      coord: coordAt(size, cell),
+      value: passageGuard(
+        random,
+        passageStrength,
+        unitStrength,
+        rules.neutralGroups.reward,
+      ),
+    })
+  }
+  placed.push(
+    { coord: townA, value: { kind: 'town', townId: townIds[0] } },
+    { coord: townB, value: { kind: 'town', townId: townIds[1] } },
+  )
+
+  const world = buildWorld(random, {
+    size,
+    owner,
+    zoneIds,
+    rules,
+    blocked,
+    passages: passageSet,
+    placed,
+  })
+  const plan: PlannedMap = {
+    world,
+    layout,
+    rules,
+    unitStrength,
+    passages: passageCells.map((cell) => coordAt(size, cell)),
+    towns: [townA, townB],
+    passageStrength,
+  }
+  const verdict = checkMap(plan)
+  if (!verdict.ok) {
+    return verdict
+  }
+  return {
+    ok: true,
+    value: {
+      world,
+      seed,
+      rngState: random.state(),
+      townPositions: [townA, townB],
+      items: itemsOf([...new Set(contents.values())].flat()),
+    },
+  }
 }
 
 /**
- * Negative on the first corner's side of the diagonal between the other two
- * corners, positive on the second corner's side, and zero on the diagonal.
- * Only the Manhattan distance is equal exactly on that diagonal.
+ * The contents of every zone. Both start zones share one list, so the same
+ * amounts, rewards and strengths are drawn once and used twice.
  */
-function cornerBalance(
-  coord: Coord,
-  [first, second]: readonly [Coord, Coord],
-): number {
-  return manhattanDistance(coord, first) - manhattanDistance(coord, second)
-}
-
-function manhattanDistance(a: Coord, b: Coord): number {
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y)
-}
-
-function buildWorld(
+function drawAllContents(
   random: RandomSource,
-  size: number,
-  obstacles: readonly Coord[],
-  placed: readonly PlacedObject[],
-): World {
-  const blockedKeys = new Set(obstacles.map(coordKey))
-  // Numbered in random order, so that an id says nothing about its object.
-  const objects = shuffled(random, placed).map(({ coord, value }, index) => ({
-    id: `object-${index + 1}`,
-    key: coordKey(coord),
-    value,
-  }))
-  const objectIdByKey = new Map(objects.map(({ id, key }) => [key, id]))
-
-  return {
-    size,
-    tiles: Array.from({ length: size }, (_row, y) =>
-      Array.from({ length: size }, (_tile, x) => {
-        const coord = { x, y }
-        const blocked = blockedKeys.has(coordKey(coord))
-        const objectId = objectIdByKey.get(coordKey(coord))
-        return {
-          coord,
-          terrain: blocked ? 'mountain' : openTerrain(random),
-          blocked,
-          ...(objectId === undefined ? {} : { objectId }),
-        }
-      }),
-    ),
-    objects: Object.fromEntries(objects.map(({ id, value }) => [id, value])),
+  rules: MapRules,
+  layout: MapLayout,
+): Map<ZoneId, ContentSpec[]> {
+  let itemNumber = 0
+  const nextItemId = (): ItemId => {
+    itemNumber += 1
+    return `item-${itemNumber}`
   }
-}
-
-function openTerrain(random: RandomSource): string {
-  return random.integer(1, 100) <= forestPercent ? 'forest' : 'grass'
+  const contents = new Map<ZoneId, ContentSpec[]>()
+  let startContents: ContentSpec[] | undefined
+  for (const zone of layout.zones) {
+    const drawn = (): ContentSpec[] =>
+      drawContents(
+        random,
+        rules,
+        zone.contents,
+        rules.zones[zone.id].neutralGroupStrength,
+        nextItemId,
+      )
+    if (zone.role === 'start') {
+      startContents ??= drawn()
+      contents.set(zone.id, startContents)
+    } else {
+      contents.set(zone.id, drawn())
+    }
+  }
+  return contents
 }

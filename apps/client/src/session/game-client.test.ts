@@ -541,4 +541,56 @@ describe('GameClient', () => {
     expect(state().battleDrop).toBe('notAdjacent')
     expect(state().status.kind).toBe('match')
   })
+
+  it('asks for a route without changing the view or the pending command', async () => {
+    const connection = await enterMatch()
+    client.send({ type: 'turn.ready' })
+    const { view, pending } = state()
+    const requestId = client.requestPreview({
+      type: 'hero.previewRoute',
+      heroId: 'hero-1',
+      target: { x: 2, y: 2 },
+    })
+    expect(requestId).not.toBeNull()
+    expect(connection.sent.at(-1)).toEqual({
+      requestId,
+      expectedViewVersion: view?.viewVersion ?? 0,
+      command: {
+        type: 'hero.previewRoute',
+        heroId: 'hero-1',
+        target: { x: 2, y: 2 },
+      },
+    })
+    expect(state()).toMatchObject({ view, pending })
+  })
+
+  it('keeps the answer to a route request for the UI to match', async () => {
+    const connection = await enterMatch()
+    connection.receiveMessage({
+      type: 'route.preview',
+      requestId: 'preview-1',
+      heroId: 'hero-1',
+      target: { x: 2, y: 2 },
+      path: [
+        { x: 1, y: 1 },
+        { x: 2, y: 2 },
+      ],
+      totalCost: 2,
+    })
+    expect(state().routePreview).toMatchObject({
+      requestId: 'preview-1',
+      totalCost: 2,
+    })
+  })
+
+  it('does not ask for a route outside a match', async () => {
+    await enterLobby()
+    expect(
+      client.requestPreview({
+        type: 'hero.previewRoute',
+        heroId: 'hero-1',
+        target: { x: 2, y: 2 },
+      }),
+    ).toBeNull()
+  })
 })

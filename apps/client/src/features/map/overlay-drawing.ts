@@ -45,7 +45,13 @@ export function drawOverlay(
       ? heroes.find(({ id }) => id === selection.heroId)
       : undefined
   if (preview !== null && hero?.position) {
-    routes.push({ kind: 'preview', from: hero.position, ...preview })
+    // The server prices the route as a whole, so no part of it is marked as this turn's.
+    routes.push({
+      kind: 'preview',
+      from: hero.position,
+      path: preview.path,
+      reachable: preview.path.length,
+    })
   }
 
   const selected = {

@@ -49,7 +49,14 @@ describe('removeObject', () => {
       size: 2,
       tiles: [
         [
-          { coord: { x: 0, y: 0 }, terrain: 'grass', blocked: false },
+          {
+            coord: { x: 0, y: 0 },
+            terrain: 'grassland',
+            blocked: false,
+            zoneId: 'start-a',
+            biome: 'grassland',
+            movementCost: 1,
+          },
           world.tiles[0]?.[1],
         ],
         world.tiles[1],

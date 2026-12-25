@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { aPendingCommand, inMatch } from '../../dev/app-state.js'
 import { sketchView } from '../../dev/sketch-view.js'
-import { noInteraction, select, tapTile } from './map-interaction.js'
+import { basisOf } from '../../session/index.js'
+import { noInteraction, select } from './map-interaction.js'
 import { drawOverlay } from './overlay-drawing.js'
 
 const view = sketchView(['1....', '....T'], { movement: 2 })
@@ -9,15 +10,24 @@ const app = inMatch(view)
 const heroSelected = select({ kind: 'hero', heroId: 'hero-1' }).interaction
 
 describe('drawOverlay', () => {
-  it('shows the range of the selected hero and the reachable part', () => {
-    const { interaction } = tapTile(heroSelected, app, { x: 4, y: 0 })
+  it('shows the range of the selected hero and the server route', () => {
+    const path = [1, 2, 3, 4].map((x) => ({ x, y: 0 }))
+    const interaction = {
+      ...heroSelected,
+      preview: {
+        heroId: 'hero-1',
+        target: { x: 4, y: 0 },
+        path,
+        totalCost: 4,
+        basis: basisOf(view),
+      },
+    }
     const drawing = drawOverlay(app, interaction)
     expect(drawing.selected).toEqual({ x: 0, y: 0 })
     expect(drawing.range).toHaveLength(5)
-    expect(drawing.routes).toMatchObject([
-      { kind: 'preview', from: { x: 0, y: 0 }, reachable: 2 },
+    expect(drawing.routes).toEqual([
+      { kind: 'preview', from: { x: 0, y: 0 }, path, reachable: 4 },
     ])
-    expect(drawing.routes[0]?.path).toHaveLength(4)
   })
 
   it('shows confirmed routes without any selection', () => {

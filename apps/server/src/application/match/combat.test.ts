@@ -316,7 +316,8 @@ describe('a fight against a guard', () => {
         heroes: { a1: [5, 5], b1: [12, 12] },
       })
       const start = withGuard(withMilitia(field, { a1: attacking }), guarding)
-      const update = tick(move(start, 'a1', path([6, 6], [7, 7])))
+      // The attack is the last step: a route may not pass a guard (FR-016).
+      const update = tick(move(start, 'a1', path([6, 6])))
       const { state } = update
       const hero = state.heroes.a1!
 

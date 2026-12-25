@@ -1,9 +1,21 @@
 import type { Coord, MapObject, ObjectId } from '@heroes/shared'
 
+/** Fixed by the built-in ring layout in `generation/layout.ts`. */
+export type ZoneId = 'start-a' | 'neutral-1' | 'start-b' | 'neutral-2'
+
+export type BiomeId = 'grassland' | 'forest' | 'swamp'
+
 export interface Tile {
   coord: Coord
+  /** The biome id on zone tiles; 'passage' on passages; 'mountain' on blocked tiles. */
   terrain: string
   blocked: boolean
+  /** Null for barriers and passages. Obstacles inside a zone keep their zone. */
+  zoneId: ZoneId | null
+  /** Null for barriers and passages. */
+  biome: BiomeId | null
+  /** Points that entering this tile costs; null when the tile is impassable. */
+  movementCost: number | null
   /** At most one map object per tile; heroes are not map objects. */
   objectId?: ObjectId
 }

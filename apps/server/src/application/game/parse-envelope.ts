@@ -69,6 +69,13 @@ function readCommand(
         ? { type: 'hero.move', heroId, path }
         : undefined
     }
+    case 'hero.previewRoute': {
+      const heroId = readId(fields.heroId)
+      const target = readCoord(fields.target)
+      return heroId !== undefined && target !== undefined
+        ? { type: 'hero.previewRoute', heroId, target }
+        : undefined
+    }
     case 'army.exchange': {
       const source = readEndpoint(fields.source)
       const target = readEndpoint(fields.target)

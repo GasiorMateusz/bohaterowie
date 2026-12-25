@@ -9,6 +9,7 @@ import type {
   MatchResult,
   PlayerView,
   PublicRoomState,
+  RoutePreviewMessage,
 } from '@heroes/shared'
 
 export type AppStatus =
@@ -52,6 +53,8 @@ export interface AppState {
   battleResults: readonly BattleEndedMessage[]
   /** Why this player's queued attack did not start; cleared by the next command. */
   battleDrop: BattleDropReason | null
+  /** The latest answer to a route preview request; the UI matches it by request id. */
+  routePreview: RoutePreviewMessage | null
 }
 
 export type AppEvent =
@@ -65,6 +68,7 @@ export type AppEvent =
   | { type: 'combatResolved'; combat: CombatResolvedMessage }
   | { type: 'battleEnded'; battle: BattleEndedMessage }
   | { type: 'battleDropped'; reason: BattleDropReason }
+  | { type: 'routePreviewed'; preview: RoutePreviewMessage }
   | { type: 'matchEnded'; result: MatchResult | null }
   | { type: 'connectionLost' }
   | { type: 'replaced' }
@@ -82,6 +86,7 @@ export const initialAppState: AppState = {
   combatResults: [],
   battleResults: [],
   battleDrop: null,
+  routePreview: null,
 }
 
 export function reduceAppState(state: AppState, event: AppEvent): AppState {
@@ -136,6 +141,8 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
       }
     case 'battleDropped':
       return { ...state, battleDrop: event.reason }
+    case 'routePreviewed':
+      return { ...state, routePreview: event.preview }
     case 'battleResultDismissed':
       return { ...state, battleResults: state.battleResults.slice(1) }
     case 'matchEnded':

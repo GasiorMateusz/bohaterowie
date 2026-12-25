@@ -1,4 +1,5 @@
 import type { ResourceType, UnitTypeId } from '@heroes/shared'
+import type { BiomeId, ZoneId } from '../modules/world/index.js'
 
 export type ResourceAmounts = Record<ResourceType, number>
 export type UnitAmounts = Record<UnitTypeId, number>
@@ -40,26 +41,37 @@ export interface BattleBalance {
   maxGenerationAttempts: number
 }
 
+export interface ZoneBalance {
+  /** Target share of the zone area, relative to the other zones. */
+  relativeSize: number
+  biome: BiomeId
+  /** Strength range of the neutral groups that stand in this zone. */
+  neutralGroupStrength: IntegerRange
+}
+
 export interface MapBalance {
   size: number
+  /** Barriers and inner obstacles together, as a share of the map. */
   obstaclePercent: number
   /** Side of the square in each of two opposite corners that holds a town. */
   townCornerSize: number
+  /** Seeds tried before map generation fails with an explicit error. */
   maxSeeds: number
-  goldPiles: { count: number; amount: IntegerRange }
-  woodPiles: { count: number; amount: IntegerRange }
+  biomes: Record<BiomeId, { movementCost: number }>
+  passageMovementCost: number
+  zones: Record<ZoneId, ZoneBalance>
+  /** One strength is drawn per map and used by every passage. */
+  passageGuardStrength: IntegerRange
+  goldPiles: { amount: IntegerRange }
+  woodPiles: { amount: IntegerRange }
   camps: {
-    count: number
     guardStrength: IntegerRange
     /** Each camp offers one of these. */
     rewards: UnitAmounts[]
   }
   neutralGroups: {
-    count: number
-    strength: IntegerRange
     reward: ResourceAmounts
   }
-  items: { count: number }
 }
 
 export interface BalanceConfig {
@@ -156,21 +168,46 @@ export const defaultBalance: BalanceConfig = {
   },
   map: {
     size: 20,
-    obstaclePercent: 15,
+    obstaclePercent: 30,
     townCornerSize: 5,
-    maxSeeds: 50,
-    goldPiles: { count: 6, amount: { minimum: 5, maximum: 10 } },
-    woodPiles: { count: 4, amount: { minimum: 3, maximum: 6 } },
+    maxSeeds: 100,
+    biomes: {
+      grassland: { movementCost: 1 },
+      forest: { movementCost: 1 },
+      swamp: { movementCost: 2 },
+    },
+    passageMovementCost: 1,
+    zones: {
+      'start-a': {
+        relativeSize: 1,
+        biome: 'grassland',
+        neutralGroupStrength: { minimum: 8, maximum: 12 },
+      },
+      'neutral-1': {
+        relativeSize: 1,
+        biome: 'forest',
+        neutralGroupStrength: { minimum: 12, maximum: 20 },
+      },
+      'start-b': {
+        relativeSize: 1,
+        biome: 'grassland',
+        neutralGroupStrength: { minimum: 8, maximum: 12 },
+      },
+      'neutral-2': {
+        relativeSize: 1,
+        biome: 'swamp',
+        neutralGroupStrength: { minimum: 12, maximum: 20 },
+      },
+    },
+    passageGuardStrength: { minimum: 22, maximum: 28 },
+    goldPiles: { amount: { minimum: 5, maximum: 10 } },
+    woodPiles: { amount: { minimum: 3, maximum: 6 } },
     camps: {
-      count: 4,
       guardStrength: { minimum: 6, maximum: 10 },
       rewards: [{ militia: 5 }, { archer: 3 }],
     },
     neutralGroups: {
-      count: 6,
-      strength: { minimum: 8, maximum: 20 },
       reward: { gold: 8, wood: 4 },
     },
-    items: { count: 4 },
   },
 }

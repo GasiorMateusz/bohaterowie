@@ -283,6 +283,7 @@ The ESLint flat config should compose recommended JavaScript and TypeScript rule
 ### Tests
 
 - Vitest for pure domain rules and use cases, especially movement/pathfinding, route interruption, Fog of War, economy, combat, and match-end conditions.
+- Domain module tests must not import `config/`. Default balance values for map generation tests come from `apps/server/src/tests/support/map-defaults.ts`.
 - Keep unit tests close to the implementation (`*.test.ts`). Place integration tests separately under `apps/server/src/tests/integration/`.
 - Inject external dependencies (Colyseus, clock, RNG, repository) at the boundary; domain rules should be deterministic and testable without the network.
 - Add a test for a new rule or fixed bug. A contract change requires checking both sides of the communication.

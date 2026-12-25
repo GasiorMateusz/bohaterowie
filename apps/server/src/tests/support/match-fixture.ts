@@ -12,7 +12,11 @@ import {
 } from '../../modules/heroes/index.js'
 import { createTown } from '../../modules/settlement/index.js'
 import { startTurns } from '../../modules/turns/index.js'
-import { visibleCells, type World } from '../../modules/world/index.js'
+import {
+  visibleCells,
+  type Tile,
+  type World,
+} from '../../modules/world/index.js'
 
 export const testRules: MatchRules = {
   balance: defaultBalance,
@@ -168,14 +172,24 @@ const townIds = ['town-a', 'town-b'] as const
 function drawWorld(rows: readonly string[]): World {
   const objects: Record<string, MapObject> = {}
   const tiles = rows.map((row, y) =>
-    [...row].map((symbol, x) => {
+    [...row].map((symbol, x): Tile => {
       const blocked = symbol === '#'
-      const terrain = blocked ? 'mountain' : 'grass'
+      // Plain tiles are grassland and cost one point, as on the default map;
+      // '~' is swamp, which costs two.
+      const swamp = symbol === '~'
+      const open: Tile = {
+        coord: { x, y },
+        terrain: blocked ? 'mountain' : swamp ? 'swamp' : 'grassland',
+        blocked,
+        zoneId: blocked ? null : 'start-a',
+        biome: blocked ? null : swamp ? 'swamp' : 'grassland',
+        movementCost: blocked ? null : swamp ? 2 : 1,
+      }
       const object = objectOf(symbol, `item-${x}-${y}`)
-      if (object === null) return { coord: { x, y }, terrain, blocked }
+      if (object === null) return open
       const objectId = `object-${x}-${y}`
       objects[objectId] = object
-      return { coord: { x, y }, terrain, blocked, objectId }
+      return { ...open, objectId }
     }),
   )
   if (tiles.some((row) => row.length !== rows.length)) {
@@ -189,6 +203,7 @@ function objectOf(symbol: string, itemId: string): MapObject | null {
   switch (symbol) {
     case '.':
     case '#':
+    case '~':
       return null
     case 'A':
       return { kind: 'town', townId: townIds[0] }

@@ -12,7 +12,6 @@ import {
   type AppState,
   type ViewBasis,
 } from '../../session/index.js'
-import { findRoute, type Route } from './pathfinding.js'
 
 export type Selection =
   | { kind: 'hero'; heroId: HeroId }
@@ -20,16 +19,28 @@ export type Selection =
   /** Something on the map that is not ours; kept only while it is in sight. */
   | { kind: 'tile'; coord: Coord }
 
-export interface RoutePreview extends Route {
+/** A route as the server priced it; the client shows it and does not price it. */
+export interface RoutePreview {
   heroId: HeroId
   target: Coord
+  /** The steps in order; the first one is the first tile entered. */
+  path: Coord[]
+  totalCost: number
   basis: ViewBasis
+}
+
+/** A route that the server has been asked for and has not answered yet. */
+export interface PlanningRoute {
+  requestId: string
+  heroId: HeroId
+  target: Coord
 }
 
 /** Local choices on the map. Nothing here is authoritative. */
 export interface MapInteraction {
   selection: Selection | null
   preview: RoutePreview | null
+  planning: PlanningRoute | null
   /** Why the last tap had no effect. */
   hint: string | null
 }
@@ -37,6 +48,7 @@ export interface MapInteraction {
 export const noInteraction: MapInteraction = {
   selection: null,
   preview: null,
+  planning: null,
   hint: null,
 }
 
@@ -44,11 +56,14 @@ export interface TapResult {
   interaction: MapInteraction
   /** Set when the tap confirmed a route. */
   command: ClientCommand | null
+  /** Set when the tap asks the server for a route to this target. */
+  plan: { heroId: HeroId; target: Coord } | null
 }
 
 /**
- * With a hero selected, a tap means "go there": the first one shows the route,
- * and a second one on the same tile confirms it. Exceptions:
+ * With a hero selected, a tap means "go there": the first one asks the server
+ * for the route, and a second one on the same tile confirms the route on
+ * screen. Exceptions:
  * - Another own hero gets selected, because it would only block the route.
  * - The own town is a target like any other, so that a hero can return to it.
  *   When the selected hero already stands there, the tap selects the town.
@@ -61,7 +76,7 @@ export function tapTile(
   coord: Coord,
 ): TapResult {
   const { view } = app
-  if (view === null) return { interaction: noInteraction, command: null }
+  if (view === null) return idle(noInteraction)
 
   const selected =
     selection?.kind === 'hero' ? findActiveHero(view, selection.heroId) : null
@@ -88,39 +103,79 @@ export function tapTile(
       command: { type: 'hero.move', heroId: selected.id, path: preview.path },
     }
   }
-  return planRoute(view, selected.id, coord)
+  return askForRoute(view, selected.id, coord)
 }
 
 export function select(selection: Selection | null): TapResult {
-  return { interaction: { ...noInteraction, selection }, command: null }
+  return idle({ ...noInteraction, selection })
+}
+
+function idle(interaction: MapInteraction): TapResult {
+  return { interaction, command: null, plan: null }
 }
 
 /**
- * Adapts the choices to a newer view: drops what no longer exists and plans the
- * route again from where the hero is now. A route that is still possible is
- * thus always the one on screen.
+ * Adapts the choices to a newer view and to the server's answers. A route is
+ * kept only while the view it was priced on is still the current one; after
+ * that the next tap asks again.
  */
 export function reconcileInteraction(
   interaction: MapInteraction,
   app: AppState,
 ): MapInteraction {
-  const { selection, preview } = interaction
+  const { selection } = interaction
   const { view } = app
   if (selection === null) return interaction
   if (view === null || !stillExists(view, selection)) return noInteraction
-  if (preview === null) return interaction
+
+  const next = settlePlanning(interaction, app, view)
+  const { preview } = next
+  if (preview === null) return next
 
   const hero = findActiveHero(view, preview.heroId)
   const block = describeActionBlock(app)
   if (hero === null || (block !== null && block.kind !== 'pending')) {
-    return { ...interaction, preview: null }
+    return { ...next, preview: null }
   }
-  if (!isStale(preview.basis, view)) return interaction
-  // Something may have appeared on the target, such as an own hero.
-  if (describeHeroBlock(hero) !== null || heroAt(view, preview.target)) {
-    return { ...interaction, preview: null }
+  return isStale(preview.basis, view) ? { ...next, preview: null } : next
+}
+
+/** Takes the server's answer to the pending request, if it has come. */
+function settlePlanning(
+  interaction: MapInteraction,
+  app: AppState,
+  view: PlayerView,
+): MapInteraction {
+  const { planning } = interaction
+  if (planning === null) return interaction
+  const answer = app.routePreview
+  if (answer?.requestId === planning.requestId) {
+    if (answer.path.length === 0) {
+      return {
+        ...interaction,
+        planning: null,
+        preview: null,
+        hint: 'A neutral group is next to the hero; no step can be taken.',
+      }
+    }
+    return {
+      ...interaction,
+      planning: null,
+      preview: {
+        heroId: planning.heroId,
+        target: planning.target,
+        path: answer.path,
+        totalCost: answer.totalCost,
+        basis: basisOf(view),
+      },
+      hint: null,
+    }
   }
-  return planRoute(view, hero.id, preview.target).interaction
+  // A refusal is shown by the rejection notice; here the plan is simply over.
+  if (app.rejection?.requestId === planning.requestId) {
+    return { ...interaction, planning: null, preview: null }
+  }
+  return interaction
 }
 
 /** Why the hero cannot get a route now; null when it can. */
@@ -138,24 +193,27 @@ function describeHeroBlock(hero: Hero): string | null {
     : 'This hero has no movement left this turn.'
 }
 
-function planRoute(view: PlayerView, heroId: HeroId, target: Coord): TapResult {
-  const route = findRoute(view, heroId, target)
-  if (route === null) {
-    return withHint(
-      heroId,
-      null,
-      tileAt(view, target)?.blocked === true
-        ? 'An obstacle blocks this tile.'
-        : 'There is no known way to this tile.',
-    )
+/**
+ * Only the obstacle check is local: it reads a flag, not a cost. Everything
+ * else is for the server to decide.
+ */
+function askForRoute(
+  view: PlayerView,
+  heroId: HeroId,
+  target: Coord,
+): TapResult {
+  if (tileAt(view, target)?.blocked === true) {
+    return withHint(heroId, null, 'An obstacle blocks this tile.')
   }
   return {
     interaction: {
       selection: { kind: 'hero', heroId },
-      preview: { ...route, heroId, target, basis: basisOf(view) },
+      preview: null,
+      planning: null,
       hint: null,
     },
     command: null,
+    plan: { heroId, target },
   }
 }
 
@@ -164,10 +222,12 @@ function withHint(
   preview: RoutePreview | null,
   hint: string,
 ): TapResult {
-  return {
-    interaction: { selection: { kind: 'hero', heroId }, preview, hint },
-    command: null,
-  }
+  return idle({
+    selection: { kind: 'hero', heroId },
+    preview,
+    planning: null,
+    hint,
+  })
 }
 
 function selectionAt(view: PlayerView, coord: Coord): Selection | null {

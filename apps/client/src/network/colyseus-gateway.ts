@@ -2,12 +2,15 @@ import type {
   ClientCommandEnvelope,
   CombatResolvedMessage,
   CommandMessageName,
+  BattleDroppedMessage,
+  BattleEndedMessage,
   CommandRejectedMessage,
   GameRoomName,
   JoinOptions,
   JoinRefusalCode,
   LocalSession,
   MatchEndedMessage,
+  RoutePreviewMessage,
   WireRoomState,
 } from '@heroes/shared'
 import { Client } from '@colyseus/sdk'
@@ -177,6 +180,15 @@ class ColyseusConnection implements GameConnection {
       events.onMessage(message),
     )
     room.onMessage<MatchEndedMessage>('match.ended', (message) =>
+      events.onMessage(message),
+    )
+    room.onMessage<RoutePreviewMessage>('route.preview', (message) =>
+      events.onMessage(message),
+    )
+    room.onMessage<BattleEndedMessage>('battle.ended', (message) =>
+      events.onMessage(message),
+    )
+    room.onMessage<BattleDroppedMessage>('battle.dropped', (message) =>
       events.onMessage(message),
     )
     const pingTimer = setInterval(() => this.checkHealth(), pingIntervalMs)

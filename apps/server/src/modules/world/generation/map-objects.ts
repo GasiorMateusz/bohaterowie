@@ -6,64 +6,152 @@ import type {
   UnitTypeId,
 } from '@heroes/shared'
 import type { RandomSource } from '../../../kernel/index.js'
+import type { ZoneContents } from './layout.js'
 import type { MapRules } from './map-rules.js'
-import { pickOne, shuffled } from './random-choice.js'
+import { armiesOfStrength } from './armies.js'
+import { pickOne } from './random-choice.js'
 
 const itemTypes = ['amulet', 'ring', 'banner', 'horn']
 
-export interface MapContents {
-  /** One list for each kind of object. */
-  objectsByKind: readonly (readonly MapObject[])[]
-  items: readonly { id: ItemId; typeId: string }[]
-}
+type UnitAmounts = Readonly<Record<UnitTypeId, number>>
+type Range = { minimum: number; maximum: number }
 
-export function createMapContents(
+/**
+ * What a zone holds, decided once per zone. Start zones are drawn once and
+ * realized twice, so that both towns get the same amounts and rewards.
+ */
+export type ContentSpec =
+  | { kind: 'resource'; resource: ResourceType; amount: number }
+  | { kind: 'camp'; guardStrength: number; reward: UnitAmounts }
+  | { kind: 'neutral'; strength: number }
+  | { kind: 'item'; itemId: ItemId; typeId: string }
+
+/** Draws the amounts, strengths and rewards of one zone's objects. */
+export function drawContents(
   random: RandomSource,
   rules: MapRules,
-  guards: readonly (readonly Army[])[],
-  neutralArmies: readonly (readonly Army[])[],
-): MapContents {
-  const items = Array.from({ length: rules.items.count }, (_, index) => ({
-    id: `item-${index + 1}`,
-    typeId: pickOne(random, itemTypes),
-  }))
+  contents: ZoneContents,
+  neutralStrength: Range,
+  nextItemId: () => ItemId,
+): ContentSpec[] {
+  return [
+    ...pileSpecs(random, 'gold', contents.gold, rules.goldPiles.amount),
+    ...pileSpecs(random, 'wood', contents.wood, rules.woodPiles.amount),
+    ...Array.from({ length: contents.camps }, (): ContentSpec => ({
+      kind: 'camp',
+      guardStrength: random.integer(
+        rules.camps.guardStrength.minimum,
+        rules.camps.guardStrength.maximum,
+      ),
+      reward: pickOne(random, rules.camps.rewards),
+    })),
+    ...Array.from({ length: contents.neutralGroups }, (): ContentSpec => ({
+      kind: 'neutral',
+      strength: random.integer(
+        neutralStrength.minimum,
+        neutralStrength.maximum,
+      ),
+    })),
+    ...Array.from({ length: contents.items }, (): ContentSpec => ({
+      kind: 'item',
+      itemId: nextItemId(),
+      typeId: pickOne(random, itemTypes),
+    })),
+  ]
+}
 
-  function pile(
-    resource: ResourceType,
-    { count, amount }: MapRules['goldPiles'],
-  ): MapObject[] {
-    return Array.from({ length: count }, () => ({
-      kind: 'resource',
-      resource,
-      amount: random.integer(amount.minimum, amount.maximum),
-      collected: false,
-    }))
-  }
+/**
+ * Turns the drawn contents into map objects. Each guard is an army of the
+ * drawn strength, chosen at random among those of that strength.
+ */
+export function realizeContents(
+  random: RandomSource,
+  specs: readonly ContentSpec[],
+  unitStrength: Readonly<Record<UnitTypeId, number>>,
+  rules: MapRules,
+): MapObject[] {
+  return specs.map((spec): MapObject => {
+    switch (spec.kind) {
+      case 'resource':
+        return {
+          kind: 'resource',
+          resource: spec.resource,
+          amount: spec.amount,
+          collected: false,
+        }
+      case 'camp':
+        return {
+          kind: 'camp',
+          guard: pickOne(
+            random,
+            armiesOfStrength(spec.guardStrength, unitStrength),
+          ),
+          reward: toArmy(spec.reward),
+          cleared: false,
+        }
+      case 'neutral':
+        return {
+          kind: 'neutral',
+          army: pickOne(random, armiesOfStrength(spec.strength, unitStrength)),
+          reward: { ...rules.neutralGroups.reward },
+          defeated: false,
+        }
+      case 'item':
+        return { kind: 'item', itemId: spec.itemId }
+    }
+  })
+}
 
-  return {
-    objectsByKind: [
-      pile('gold', rules.goldPiles),
-      pile('wood', rules.woodPiles),
-      Array.from({ length: rules.camps.count }, () => ({
-        kind: 'camp',
-        guard: pickOne(random, pickOne(random, guards)),
-        reward: toArmy(pickOne(random, rules.camps.rewards)),
-        cleared: false,
-      })),
-      Array.from({ length: rules.neutralGroups.count }, () => ({
-        kind: 'neutral',
-        army: pickOne(random, pickOne(random, neutralArmies)),
-        reward: { ...rules.neutralGroups.reward },
-        defeated: false,
-      })),
-      // Shuffled, so that an item id says nothing about the item's position.
-      shuffled(random, items).map(({ id }) => ({ kind: 'item', itemId: id })),
-    ],
-    items,
+/** The items of the specs, so that the world can list them. */
+export function itemsOf(
+  specs: readonly ContentSpec[],
+): { id: ItemId; typeId: string }[] {
+  return specs.flatMap((spec) =>
+    spec.kind === 'item' ? [{ id: spec.itemId, typeId: spec.typeId }] : [],
+  )
+}
+
+/**
+ * What an object is worth to the player who takes it: resource amounts, and
+ * the strength of the units a camp gives. Items and other objects count as zero.
+ */
+export function rewardValue(
+  object: MapObject,
+  unitStrength: Readonly<Record<UnitTypeId, number>>,
+): number {
+  switch (object.kind) {
+    case 'resource':
+      return object.amount
+    case 'camp':
+      return object.reward.stacks.reduce(
+        (sum, { unitTypeId, count }) =>
+          sum + count * (unitStrength[unitTypeId] ?? 0),
+        0,
+      )
+    case 'neutral':
+      return Object.values(object.reward).reduce(
+        (sum, amount) => sum + (amount ?? 0),
+        0,
+      )
+    default:
+      return 0
   }
 }
 
-function toArmy(units: Readonly<Record<UnitTypeId, number>>): Army {
+function pileSpecs(
+  random: RandomSource,
+  resource: ResourceType,
+  count: number,
+  amount: Range,
+): ContentSpec[] {
+  return Array.from({ length: count }, (): ContentSpec => ({
+    kind: 'resource',
+    resource,
+    amount: random.integer(amount.minimum, amount.maximum),
+  }))
+}
+
+function toArmy(units: UnitAmounts): Army {
   return {
     stacks: Object.entries(units)
       .filter(([, count]) => count > 0)

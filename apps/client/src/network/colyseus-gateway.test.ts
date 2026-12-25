@@ -34,7 +34,10 @@ class FakeRoom implements SdkRoom {
   onLeave(callback: (code: number) => void): void {
     this.leaveHandlers.push(callback)
   }
-  onMessage(): void {}
+  handlers = new Map<string, (message: unknown) => void>()
+  onMessage<Message>(type: string, callback: (message: Message) => void): void {
+    this.handlers.set(type, callback as (message: unknown) => void)
+  }
   send(type: string, payload: ClientCommandEnvelope): void {
     this.sent.push([type, payload])
   }
@@ -172,6 +175,41 @@ describe('Colyseus gateway', () => {
     room.connection.isOpen = false
     expect(() => connection.send(envelope)).toThrow('not open')
     expect(room.sent).toEqual([['command', envelope]])
+  })
+
+  it('forwards battle results and dropped attacks to the listener', async () => {
+    const room = new FakeRoom()
+    const { gateway } = gatewayWith(() => Promise.resolve(room))
+    const connection = connectionOf(await gateway.connect({ kind: 'join' }))
+    const onMessage = vi.fn()
+    connection.listen({ onState: () => {}, onMessage, onClose: () => {} })
+
+    const dropped = {
+      type: 'battle.dropped' as const,
+      reason: 'notAdjacent' as const,
+    }
+    room.handlers.get('battle.dropped')?.(dropped)
+    expect(onMessage).toHaveBeenCalledWith(dropped)
+    expect(room.handlers.has('battle.ended')).toBe(true)
+  })
+
+  it('forwards the answers to route previews to the listener', async () => {
+    const room = new FakeRoom()
+    const { gateway } = gatewayWith(() => Promise.resolve(room))
+    const connection = connectionOf(await gateway.connect({ kind: 'join' }))
+    const onMessage = vi.fn()
+    connection.listen({ onState: () => {}, onMessage, onClose: () => {} })
+
+    const preview = {
+      type: 'route.preview' as const,
+      requestId: 'preview-1',
+      heroId: 'hero-1',
+      target: { x: 2, y: 2 },
+      path: [{ x: 2, y: 2 }],
+      totalCost: 1,
+    }
+    room.handlers.get('route.preview')?.(preview)
+    expect(onMessage).toHaveBeenCalledWith(preview)
   })
 
   it('closes a connection that stopped answering, but not a healthy one', async () => {

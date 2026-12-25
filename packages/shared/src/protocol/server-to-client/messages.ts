@@ -1,6 +1,6 @@
-import type { MatchResult, UnitStack } from '../common/entities.js'
+import type { Coord, MatchResult, UnitStack } from '../common/entities.js'
 import type { GameError } from '../common/game-error.js'
-import type { PlayerId } from '../common/ids.js'
+import type { HeroId, PlayerId } from '../common/ids.js'
 
 /** The Colyseus message type equals the `type` field of the message. */
 export type ServerMessage =
@@ -9,6 +9,22 @@ export type ServerMessage =
   | MatchEndedMessage
   | BattleEndedMessage
   | BattleDroppedMessage
+  | RoutePreviewMessage
+
+/**
+ * The answer to `hero.previewRoute`, sent only to the requester. The route
+ * uses the requester's known tiles and reveals nothing else.
+ */
+export interface RoutePreviewMessage {
+  type: 'route.preview'
+  requestId: string
+  heroId: HeroId
+  target: Coord
+  /** The steps in order; the first one is the first tile entered. */
+  path: Coord[]
+  /** The sum of the movement costs of the tiles on the path. */
+  totalCost: number
+}
 
 export interface CommandRejectedMessage {
   type: 'command.rejected'

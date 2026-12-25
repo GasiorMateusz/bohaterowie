@@ -2,29 +2,32 @@ import type { Army, UnitStack, UnitTypeId } from '@heroes/shared'
 
 type UnitStrength = Readonly<Record<UnitTypeId, number>>
 
+const memo = new WeakMap<UnitStrength, Map<number, readonly Army[]>>()
+
 /**
- * For each strength in the range, every army that has exactly this strength.
- * Throws when a strength has none, so that a bad configuration fails on every
- * seed and not only on the seeds that happen to draw that strength.
+ * Every army whose strength is exactly `strength`. Throws when there is none,
+ * so that an unusable configuration fails on every seed and not only on the
+ * seeds that happen to draw that strength. Results are cached per configuration.
  */
-export function armiesByStrength(
-  range: { minimum: number; maximum: number },
+export function armiesOfStrength(
+  strength: number,
   unitStrength: UnitStrength,
-): Army[][] {
-  const units = Object.entries(unitStrength)
-  return Array.from(
-    { length: range.maximum - range.minimum + 1 },
-    (_, index) => {
-      const strength = range.minimum + index
-      const armies = stackCombinations(units, strength)
-      if (armies.length === 0) {
-        throw new Error(
-          `No combination of units has a strength of exactly ${strength}`,
-        )
-      }
-      return armies.map((stacks) => ({ stacks }))
-    },
+): readonly Army[] {
+  const byStrength =
+    memo.get(unitStrength) ?? new Map<number, readonly Army[]>()
+  memo.set(unitStrength, byStrength)
+  const cached = byStrength.get(strength)
+  if (cached !== undefined) return cached
+  const armies = stackCombinations(Object.entries(unitStrength), strength).map(
+    (stacks) => ({ stacks }),
   )
+  if (armies.length === 0) {
+    throw new Error(
+      `No combination of units has a strength of exactly ${strength}`,
+    )
+  }
+  byStrength.set(strength, armies)
+  return armies
 }
 
 function stackCombinations(

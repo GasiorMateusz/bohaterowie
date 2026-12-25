@@ -100,12 +100,14 @@ describe('checkStep', () => {
     expect(checkStep(world, { x: 0, y: 0 }, heroes)).toEqual({
       kind: 'occupied',
       heroId: 'hero-1',
+      cost: 1,
     })
   })
 
   it('reports a free tile without an object', () => {
     expect(checkStep(world, { x: 1, y: 0 }, heroes)).toEqual({
       kind: 'free',
+      cost: 1,
       object: null,
     })
   })
@@ -113,6 +115,7 @@ describe('checkStep', () => {
   it('reports a free tile with its object', () => {
     expect(checkStep(world, { x: 1, y: 1 }, heroes)).toEqual({
       kind: 'free',
+      cost: 1,
       object: { id: 'R1,1', value: world.objects['R1,1'] },
     })
     expect(checkStep(world, { x: 0, y: 0 }, new Map())).toMatchObject({

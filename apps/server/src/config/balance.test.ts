@@ -93,22 +93,47 @@ describe('defaultBalance', () => {
   it('has the approved map', () => {
     expect(defaultBalance.map).toEqual({
       size: 20,
-      obstaclePercent: 15,
+      obstaclePercent: 30,
       townCornerSize: 5,
-      maxSeeds: 50,
-      goldPiles: { count: 6, amount: { minimum: 5, maximum: 10 } },
-      woodPiles: { count: 4, amount: { minimum: 3, maximum: 6 } },
+      maxSeeds: 100,
+      biomes: {
+        grassland: { movementCost: 1 },
+        forest: { movementCost: 1 },
+        swamp: { movementCost: 2 },
+      },
+      passageMovementCost: 1,
+      zones: {
+        'start-a': {
+          relativeSize: 1,
+          biome: 'grassland',
+          neutralGroupStrength: { minimum: 8, maximum: 12 },
+        },
+        'neutral-1': {
+          relativeSize: 1,
+          biome: 'forest',
+          neutralGroupStrength: { minimum: 12, maximum: 20 },
+        },
+        'start-b': {
+          relativeSize: 1,
+          biome: 'grassland',
+          neutralGroupStrength: { minimum: 8, maximum: 12 },
+        },
+        'neutral-2': {
+          relativeSize: 1,
+          biome: 'swamp',
+          neutralGroupStrength: { minimum: 12, maximum: 20 },
+        },
+      },
+      passageGuardStrength: { minimum: 22, maximum: 28 },
+      goldPiles: { amount: { minimum: 5, maximum: 10 } },
+      woodPiles: { amount: { minimum: 3, maximum: 6 } },
       camps: {
-        count: 4,
         guardStrength: { minimum: 6, maximum: 10 },
         rewards: [{ militia: 5 }, { archer: 3 }],
       },
       neutralGroups: {
-        count: 6,
-        strength: { minimum: 8, maximum: 20 },
         reward: { gold: 8, wood: 4 },
       },
-      items: { count: 4 },
     })
   })
 })

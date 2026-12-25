@@ -32,6 +32,35 @@ function newer(base: PlayerView): PlayerView {
   return { ...base, viewVersion: base.viewVersion + 1 }
 }
 
+/** The state after the server answered the request `requestId`. */
+function answeredWith(
+  requestId: string,
+  target: Coord,
+  path: Coord[],
+  totalCost = path.length,
+): AppState {
+  return inMatch(view, {
+    routePreview: {
+      type: 'route.preview',
+      requestId,
+      heroId: 'hero-1',
+      target,
+      path,
+      totalCost,
+    },
+  })
+}
+
+/** Asks for the route to `target` and settles on the server's answer. */
+function routeTo(target: Coord, path: Coord[] = [target]): MapInteraction {
+  const asked = tap(heroSelected, target.x, target.y)
+  const planning = {
+    ...asked.interaction,
+    planning: { requestId: 'preview-1', heroId: 'hero-1', target },
+  }
+  return reconcileInteraction(planning, answeredWith('preview-1', target, path))
+}
+
 describe('tapping without a selected hero', () => {
   it.each([
     ['an own hero', 0, 0, { kind: 'hero', heroId: 'hero-1' }],
@@ -43,55 +72,124 @@ describe('tapping without a selected hero', () => {
     const town = select({ kind: 'town' }).interaction
     for (const before of [noInteraction, town]) {
       expect(tap(before, x, y)).toEqual({
-        interaction: { selection, preview: null, hint: null },
+        interaction: { selection, preview: null, planning: null, hint: null },
         command: null,
+        plan: null,
       })
     }
   })
 })
 
 describe('tapping with a selected hero', () => {
-  it('previews first and sends the previewed path second', () => {
+  it('asks the server for the route first, and does not send a move', () => {
     const first = tap(heroSelected, 2, 0)
     expect(first.command).toBeNull()
-    expect(first.interaction.preview?.path).toEqual([
+    expect(first.plan).toEqual({ heroId: 'hero-1', target: { x: 2, y: 0 } })
+    expect(first.interaction.preview).toBeNull()
+  })
+
+  it('shows the answered route, and sends its path on the second tap', () => {
+    const path = [
       { x: 1, y: 0 },
       { x: 2, y: 0 },
-    ])
+    ]
+    const shown = routeTo({ x: 2, y: 0 }, path)
+    expect(shown.preview).toMatchObject({ target: { x: 2, y: 0 }, path })
 
-    const second = tap(first.interaction, 2, 0)
+    const second = tap(shown, 2, 0)
     expect(second.command).toEqual({
       type: 'hero.move',
       heroId: 'hero-1',
-      path: first.interaction.preview?.path,
+      path,
     })
     expect(second.interaction).toEqual(heroSelected)
   })
 
-  it('replaces the preview when another tile is tapped', () => {
-    const first = tap(heroSelected, 2, 0)
-    const second = tap(first.interaction, 0, 2)
-    expect(second.command).toBeNull()
-    expect(second.interaction.preview?.target).toEqual({ x: 0, y: 2 })
+  it('shows no route when the server leaves no step, and says why', () => {
+    const planning = {
+      ...tap(heroSelected, 2, 0).interaction,
+      planning: {
+        requestId: 'preview-1',
+        heroId: 'hero-1',
+        target: { x: 2, y: 0 },
+      },
+    }
+    const answered = answeredWith('preview-1', { x: 2, y: 0 }, [], 0)
+    const result = reconcileInteraction(planning, answered)
+    expect(result.preview).toBeNull()
+    expect(result.planning).toBeNull()
+    expect(result.hint).toContain('no step can be taken')
   })
 
-  it('previews a way to objects, enemies, and the own town', () => {
+  it('keeps the path and cost exactly as the server sent them', () => {
+    const path = [
+      { x: 0, y: 1 },
+      { x: 1, y: 2 },
+    ]
+    const shown = routeTo({ x: 1, y: 2 }, path)
+    expect(shown.preview?.path).toEqual(path)
+    expect(shown.preview?.totalCost).toBe(2)
+  })
+
+  it('does not settle on an answer to another request', () => {
+    const planning = {
+      ...tap(heroSelected, 2, 0).interaction,
+      planning: {
+        requestId: 'preview-1',
+        heroId: 'hero-1',
+        target: { x: 2, y: 0 },
+      },
+    }
+    const other = answeredWith('preview-9', { x: 2, y: 0 }, [{ x: 2, y: 0 }])
+    const result = reconcileInteraction(planning, other)
+    expect(result.preview).toBeNull()
+    expect(result.planning).toEqual(planning.planning)
+  })
+
+  it('drops the plan when the server refuses it', () => {
+    const planning = {
+      ...tap(heroSelected, 2, 0).interaction,
+      planning: {
+        requestId: 'preview-1',
+        heroId: 'hero-1',
+        target: { x: 2, y: 0 },
+      },
+    }
+    const refused = inMatch(view, {
+      rejection: {
+        requestId: 'preview-1',
+        code: 'INVALID_PATH',
+        message: 'No known route reaches this tile',
+      },
+    })
+    const result = reconcileInteraction(planning, refused)
+    expect(result.planning).toBeNull()
+    expect(result.preview).toBeNull()
+  })
+
+  it('asks again for another tile, and replaces the shown route', () => {
+    const shown = routeTo({ x: 2, y: 0 })
+    const second = tap(shown, 0, 2)
+    expect(second.command).toBeNull()
+    expect(second.plan).toEqual({ heroId: 'hero-1', target: { x: 0, y: 2 } })
+    expect(second.interaction.preview).toBeNull()
+  })
+
+  it('asks for a way to objects, enemies, and the own town', () => {
     for (const [x, y] of [
       [1, 1],
       [0, 3],
       [2, 2],
     ] as const) {
-      expect(tap(heroSelected, x, y).interaction.preview?.target).toEqual({
-        x,
-        y,
-      })
+      expect(tap(heroSelected, x, y).plan?.target).toEqual({ x, y })
     }
   })
 
   it('selects another own hero instead of walking into it', () => {
-    const { preview } = tap(heroSelected, 2, 0).interaction
-    const result = tap({ ...heroSelected, preview }, 4, 2)
+    const shown = routeTo({ x: 2, y: 0 })
+    const result = tap(shown, 4, 2)
     expect(result.command).toBeNull()
+    expect(result.plan).toBeNull()
     expect(result.interaction).toEqual(
       select({ kind: 'hero', heroId: 'hero-2' }).interaction,
     )
@@ -138,42 +236,41 @@ describe('tapping with a selected hero', () => {
       'Waiting for the server',
     ],
   ])('explains that %s prevents a route', (_, state, reason) => {
-    const { interaction, command } = tap(heroSelected, 3, 1, state)
+    const { interaction, command, plan } = tap(heroSelected, 3, 1, state)
     expect(command).toBeNull()
+    expect(plan).toBeNull()
     expect(interaction.preview).toBeNull()
     expect(interaction.hint).toContain(reason)
     expect(interaction.selection).toEqual(heroSelected.selection)
   })
 
+  it('explains a tile that an obstacle blocks, without asking the server', () => {
+    const { interaction, plan } = tap(heroSelected, 3, 1)
+    expect(plan).toBeNull()
+    expect(interaction.hint).toContain('obstacle')
+  })
+
   it('does not confirm a route while a command is pending, but keeps it', () => {
-    const { interaction } = tap(heroSelected, 2, 0)
+    const shown = routeTo({ x: 2, y: 0 })
     const state = inMatch(view, { pending: aPendingCommand })
-    const result = tap(interaction, 2, 0, state)
+    const result = tap(shown, 2, 0, state)
     expect(result.command).toBeNull()
-    expect(result.interaction.preview).toEqual(interaction.preview)
+    expect(result.interaction.preview).toEqual(shown.preview)
   })
 })
 
 describe('a newer view', () => {
-  const { interaction } = tap(heroSelected, 2, 0)
+  const interaction = routeTo({ x: 2, y: 0 })
 
   it('leaves everything alone while the view is the same', () => {
     expect(reconcileInteraction(interaction, app)).toBe(interaction)
   })
 
-  it('plans the route again around what has appeared', () => {
+  it('drops the route, so that the next tap asks again', () => {
     const next = newer(sketchView(['1$...', '.$.#.', '..T.2', 'E....']))
-    const { preview } = reconcileInteraction(interaction, inMatch(next))
-    expect(preview?.target).toEqual({ x: 2, y: 0 })
-    expect(preview?.basis.viewVersion).toBe(next.viewVersion)
-    expect(preview?.path).not.toContainEqual({ x: 1, y: 0 })
-  })
-
-  it('drops a route whose target turned out to be blocked, with a reason', () => {
-    const next = newer(sketchView(['1.#..', '.$.#.', '..T.2', 'E....']))
     const result = reconcileInteraction(interaction, inMatch(next))
     expect(result.preview).toBeNull()
-    expect(result.hint).toContain('obstacle')
+    expect(result.selection).toEqual(interaction.selection)
   })
 
   it.each<[string, AppState]>([

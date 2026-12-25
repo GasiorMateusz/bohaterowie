@@ -1,4 +1,13 @@
 import type { BalanceConfig, IntegerRange, UnitAmounts } from './balance.js'
+import {
+  builtInLayout,
+  layoutProblems,
+  obstacleShareRange,
+} from '../modules/world/index.js'
+
+/** Owner-approved map sizes (docs/08 section 1.4). */
+const MAP_SIZE_MINIMUM = 20
+const MAP_SIZE_MAXIMUM = 32
 
 /** Throws one error that lists every invalid value; returns the same object. */
 export function validateBalance(balance: BalanceConfig): BalanceConfig {
@@ -109,15 +118,21 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('battle.maxGenerationAttempts', battle.maxGenerationAttempts, 1)
 
   const { map } = balance
-  integer('map.size', map.size, 2)
-  integer('map.obstaclePercent', map.obstaclePercent, 0, 99)
+  integer('map.size', map.size, MAP_SIZE_MINIMUM, MAP_SIZE_MAXIMUM)
+  // Barriers plus inner obstacles; the owner-approved share (docs/08 section 1.4).
+  integer(
+    'map.obstaclePercent',
+    map.obstaclePercent,
+    obstacleShareRange.minimum,
+    obstacleShareRange.maximum,
+  )
   // At most half the map, so that the two town corners cannot overlap.
   integer('map.townCornerSize', map.townCornerSize, 1, Math.floor(map.size / 2))
   integer('map.maxSeeds', map.maxSeeds, 1)
   range('map.goldPiles.amount', map.goldPiles.amount, 1)
   range('map.woodPiles.amount', map.woodPiles.amount, 1)
   range('map.camps.guardStrength', map.camps.guardStrength, 1)
-  range('map.neutralGroups.strength', map.neutralGroups.strength, 1)
+  range('map.passageGuardStrength', map.passageGuardStrength, 1)
   resources('map.neutralGroups.reward', map.neutralGroups.reward)
   if (map.camps.rewards.length === 0) {
     problems.push('map.camps.rewards must offer at least one reward')
@@ -125,17 +140,42 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   map.camps.rewards.forEach((reward, index) =>
     units(`map.camps.rewards[${index}]`, reward),
   )
-  for (const kind of [
-    'goldPiles',
-    'woodPiles',
-    'camps',
-    'neutralGroups',
-    'items',
-  ] as const) {
-    integer(`map.${kind}.count`, map[kind].count, 0)
-    if (map[kind].count % 2 !== 0) {
-      problems.push(`map.${kind}.count must be even to split between halves`)
+  integer('map.passageMovementCost', map.passageMovementCost, 1)
+  for (const [biomeId, biome] of Object.entries(map.biomes)) {
+    integer(`map.biomes.${biomeId}.movementCost`, biome.movementCost, 1)
+  }
+  for (const problem of layoutProblems(builtInLayout)) {
+    problems.push(`layout: ${problem}`)
+  }
+  const zoneIds = builtInLayout.zones.map(({ id }) => id)
+  for (const key of Object.keys(map.zones)) {
+    if (!zoneIds.some((zoneId) => zoneId === key)) {
+      problems.push(`map.zones names the unknown zone "${key}"`)
     }
+  }
+  for (const zoneId of zoneIds) {
+    if (!Object.hasOwn(map.zones, zoneId)) {
+      problems.push(`map.zones.${zoneId} is missing`)
+      continue
+    }
+    const zone = map.zones[zoneId]
+    integer(`map.zones.${zoneId}.relativeSize`, zone.relativeSize, 1)
+    range(
+      `map.zones.${zoneId}.neutralGroupStrength`,
+      zone.neutralGroupStrength,
+      1,
+    )
+    if (!Object.hasOwn(map.biomes, zone.biome)) {
+      problems.push(
+        `map.zones.${zoneId}.biome names the unknown biome "${zone.biome}"`,
+      )
+    }
+  }
+  const startBiomes = builtInLayout.zones
+    .filter(({ role }) => role === 'start')
+    .map(({ id }) => map.zones[id]?.biome)
+  if (startBiomes.length === 2 && startBiomes[0] !== startBiomes[1]) {
+    problems.push('both start zones must use the same biome')
   }
 
   if (problems.length > 0) {

@@ -15,6 +15,11 @@ export type ClientCommand =
   | { type: 'match.surrender' }
   /** The path starts with the first step, not with the current position. */
   | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
+  /**
+   * Asks for the cheapest known route to a discovered tile. Changes no state; the
+   * answer is a `route.preview` message to the requester only.
+   */
+  | { type: 'hero.previewRoute'; heroId: HeroId; target: Coord }
   | {
       type: 'army.exchange'
       source: ArmyEndpoint

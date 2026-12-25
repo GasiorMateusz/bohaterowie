@@ -111,8 +111,9 @@ describe('what the opponent does out of sight', () => {
     expect(tileAt(left)).toEqual({
       coord: { x: 1, y: 1 },
       visibility: 'explored',
-      terrain: 'grass',
+      terrain: 'grassland',
       blocked: false,
+      movementCost: 1,
     })
   })
 })
