@@ -74,6 +74,9 @@ export function act(
       if (side === 'defender' && battle.defender.kind === 'town') {
         return reject('ILLEGAL_ACTION', 'A town garrison cannot retreat')
       }
+      if (battle.retreatBlocked.includes(side)) {
+        return reject('ILLEGAL_ACTION', 'A hero in a town cannot retreat')
+      }
       return accept(retreat(setActed(battle, stack), side))
     case 'wait':
       return accept(finish(setActed(battle, stack), profiles, rules))

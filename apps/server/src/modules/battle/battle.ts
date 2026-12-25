@@ -32,6 +32,8 @@ export interface Battle {
   result: BattleResult | null
   /** Stack ids that have a route, in the order their commands were accepted. */
   routeOrder: string[]
+  /** Sides whose hero stands in a town, so they cannot retreat. */
+  retreatBlocked: BattleSide[]
   rngState: string
 }
 
@@ -48,6 +50,7 @@ export function createBattle(options: {
   schedule: { round: number; level: number }
   /** RNG state after the battlefield was generated. */
   rngState: string
+  retreatBlocked?: BattleSide[]
 }): Battle {
   return {
     id: options.id,
@@ -60,6 +63,7 @@ export function createBattle(options: {
     status: 'active',
     result: null,
     routeOrder: [],
+    retreatBlocked: options.retreatBlocked ?? [],
     rngState: options.rngState,
   }
 }

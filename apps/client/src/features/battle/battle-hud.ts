@@ -47,11 +47,11 @@ function hintOf(model: BattleModel): string {
   if (draft === null) return 'Tap a hex to move, or an enemy to strike.'
   switch (draft.kind) {
     case 'move':
-      return `Move ${draft.path.length} ${draft.path.length === 1 ? 'hex' : 'hexes'}.`
+      return `Move ${draft.path.length} ${draft.path.length === 1 ? 'hex' : 'hexes'}. Tap the hex again to confirm.`
     case 'attack':
-      return 'Strike the enemy.'
+      return 'Strike the enemy. Tap it again to confirm.'
     case 'shoot':
-      return 'Shoot the enemy.'
+      return 'Shoot the enemy. Tap it again to confirm.'
     case 'wait':
       return 'Wait until the next level.'
     case 'defend':

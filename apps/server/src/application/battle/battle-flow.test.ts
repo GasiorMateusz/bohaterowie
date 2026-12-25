@@ -419,12 +419,11 @@ describe('retreating', () => {
     })
   })
 
-  it('gives up a town at once when its defending hero retreats', () => {
+  it('refuses a retreat by a defending hero standing in its town', () => {
     const state = {
       ...drawMatch({ map, heroes: { a1: [2, 2], b1: [5, 5] } }),
       rngState: '0000002a',
     }
-    expect(state.towns['town-b']?.garrison.stacks.length).toBeGreaterThan(0)
     const started = startBattle(
       state,
       'a1',
@@ -440,19 +439,14 @@ describe('retreating', () => {
       battle.level,
     ).find((candidate) => candidate.side === 'defender')
     if (!stack) throw new Error('no defender can act')
-    const result = actInBattle(
+    const refused = actInBattle(
       started.value,
       'b',
       { battleId: battle.id, stackId: stack.id, action: { kind: 'retreat' } },
       shortRules,
     )
-    if (!result.ok) throw new Error(result.violation.message)
-    // The garrison is not fought: the town is captured and the match ends.
-    expect(result.value.state.battle).toBeNull()
-    expect(result.value.state.battleQueue).toEqual([])
-    expect(result.value.state.result).toEqual({
-      winnerId: 'a',
-      reason: 'town',
-    })
+    expect(refused.ok ? '' : refused.violation.message).toBe(
+      'A hero in a town cannot retreat',
+    )
   })
 })

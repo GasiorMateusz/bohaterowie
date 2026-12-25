@@ -40,6 +40,9 @@ None of these changes the rules, the protocol, or the scope.
 - A combat id is random, because a sequential id would reveal hidden battles.
 - A battle between players draws its obstacle layout and its rolls from the match's random sequence. Obstacle layouts are retried up to `battle.maxGenerationAttempts`; a refusal changes nothing.
 - Only one battle runs at a time. A further attack waits in `battleQueue` and starts when the running battle ends (FR-002a).
+- A waiting battle has no timeout: the level waits for the other player to act, and the match keeps running.
+- Two taps on the same battle hex within 400 ms confirm the pending action, as on the map. The Confirm button still works.
+- A hero standing in a town cannot retreat, and neither can a town garrison.
 
 **Rules the documents leave open**
 
@@ -116,11 +119,11 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 
 **Tactical battles**
 
-- [ ] Two-phone quickstart and the SC-002, SC-003 and SC-006 checks (tasks T043). Not run in this environment.
+- [x] Two-phone run, reported by the owner on 2026-12-25: the match works on two phones. The timings for SC-002, SC-003 and SC-006 were not measured, so T043 stays open for them.
 
 ## Known problems
 
-- A queued battle that can no longer start (its attacker or target is gone, or no obstacle layout fits) is dropped without a message to the players (`application/battle/battle-queue.ts`).
+- A queued battle that can no longer start (its attacker or target is gone, or no obstacle layout fits) is dropped without a message to the players (`application/battle/battle-queue.ts`). See `specs/001-tactical-combat/todo-queued-battle-drop.md`.
 - `isStillValid` in `battle-queue.ts` does not check that the target still has units, although its doc comment says it does.
 - When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.

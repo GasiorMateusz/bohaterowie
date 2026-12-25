@@ -48,10 +48,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   next = keepDefender(next, battle.defender, defenderLeft)
 
   if (battle.result.winner === 'attacker') {
-    next = conquer(next, state, battle.defender, attackerHeroId, rules, {
-      // A hero that retreats from its town gives the town up without a fight.
-      garrisonFights: battle.result.reason !== 'retreat',
-    })
+    next = conquer(next, state, battle.defender, attackerHeroId, rules)
   }
 
   return {
@@ -127,7 +124,6 @@ function conquer(
   defender: BattleDefender,
   attackerHeroId: HeroId,
   rules: MatchRules,
-  options: { garrisonFights: boolean },
 ): GameState {
   const attacker = requireHero(next, attackerHeroId)
   if (defender.kind === 'town') {
@@ -142,7 +138,6 @@ function conquer(
   if (tile === null) throw new Error('A defending hero must stand on the board')
   const onTown = objectAt(before.world, tile)?.value
   if (
-    options.garrisonFights &&
     onTown?.kind === 'town' &&
     requireTown(next, onTown.townId).garrison.stacks.length > 0
   ) {

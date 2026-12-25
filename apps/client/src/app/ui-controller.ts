@@ -109,6 +109,9 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
   return isUnchanged ? ui : next
 }
 
+/** Longest gap between two taps on one hex that still counts as a double tap. */
+const doubleTapMs = 400
+
 /** Handles what the player does; sends commands but never expects a result. */
 export class UiController {
   readonly #app: ReadableStore<AppState>
@@ -120,6 +123,7 @@ export class UiController {
   #matchId: string | null = null
   #readyTimer: ReturnType<typeof setTimeout> | undefined
   #surrenderTimer: ReturnType<typeof setTimeout> | undefined
+  #lastBattleTap: { x: number; y: number; at: number } | null = null
   readonly #attackTypeOf: AttackTypeOf
 
   constructor(
@@ -265,9 +269,26 @@ export class UiController {
     this.#tapBattle({ kind: 'stack', stackId })
   }
 
+  /**
+   * A second tap on the same hex, soon after the first, confirms the pending
+   * action, as a double tap does on the map. Confirm stays available too.
+   */
   tapBattleHex(coord: Coord): void {
     const battle = this.#app.getState().view?.battle
     if (battle === undefined) return
+    const now = Date.now()
+    const previous = this.#lastBattleTap
+    this.#lastBattleTap = { x: coord.x, y: coord.y, at: now }
+    const isDoubleTap =
+      previous !== null &&
+      previous.x === coord.x &&
+      previous.y === coord.y &&
+      now - previous.at <= doubleTapMs
+    if (isDoubleTap && this.#store.getState().battle.draft !== null) {
+      this.#lastBattleTap = null
+      this.confirmBattleAction()
+      return
+    }
     this.#tapBattle(battleTapAt(battle, coord))
   }
 

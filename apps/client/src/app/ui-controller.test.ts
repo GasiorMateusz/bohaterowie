@@ -209,6 +209,40 @@ describe('UiController in a battle', () => {
 
   const state = () => ui.store.getState()
 
+  it('confirms a move when the same hex is tapped twice quickly', () => {
+    vi.useFakeTimers()
+    try {
+      ui.tapBattleStack('A')
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(150)
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'battle.act' }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the move pending when the second tap comes too late', () => {
+    vi.useFakeTimers()
+    try {
+      ui.tapBattleStack('A')
+      ui.tapBattleHex({ x: 2, y: 1 })
+      vi.advanceTimersByTime(1000)
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).not.toHaveBeenCalled()
+      expect(state().battle.draft).toEqual({
+        kind: 'move',
+        path: [{ x: 2, y: 1 }],
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('sends nothing until the chosen move is confirmed', () => {
     ui.tapBattleStack('A')
     ui.tapBattleHex({ x: 2, y: 1 })

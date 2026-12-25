@@ -125,7 +125,7 @@ describe('the battle bar', () => {
       attackTypeOf,
     )
     const bar = describeBattleBar(modelOf(chosen))
-    expect(bar.hint).toBe('Move 2 hexes.')
+    expect(bar.hint).toBe('Move 2 hexes. Tap the hex again to confirm.')
     expect(bar.canConfirm).toBe(true)
     expect(bar.canCancel).toBe(true)
   })

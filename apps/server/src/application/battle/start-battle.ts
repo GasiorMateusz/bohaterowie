@@ -1,4 +1,4 @@
-import type { Army, HeroId, UnitStack } from '@heroes/shared'
+import type { Army, Coord, HeroId, UnitStack } from '@heroes/shared'
 import {
   accept,
   createRandom,
@@ -11,6 +11,7 @@ import {
   generateBattlefield,
   startSchedule,
   type BattleDefender,
+  type BattleSide,
   type BattleStack,
   type HexCoord,
   type UnitCombatProfile,
@@ -20,6 +21,7 @@ import type {
   GameState,
   MatchRules,
 } from '../match/consequences.js'
+import { objectAt } from '../../modules/world/index.js'
 import { requireHero, requireTown, updateHero } from '../match/consequences.js'
 import { combatProfiles } from './combat-profiles.js'
 
@@ -104,11 +106,33 @@ export function startBattle(
     stacks: started.stacks,
     schedule: started.schedule,
     rngState: random.state(),
+    retreatBlocked: retreatBlocked(state, attacker.position, target),
   })
   // Neither hero may keep walking while the battle runs.
   const stopped =
     target.kind === 'hero' ? stopRoute(state, target.heroId) : state
   return accept({ ...stopped, battle, rngState: random.state() })
+}
+
+/** A hero that stands in a town cannot retreat; a town garrison never can. */
+function retreatBlocked(
+  state: GameState,
+  attackerPosition: Coord | null,
+  target: BattleTarget,
+): BattleSide[] {
+  const sides: BattleSide[] = []
+  if (inTown(state, attackerPosition)) sides.push('attacker')
+  if (target.kind === 'hero') {
+    const defenderPosition = requireHero(state, target.heroId).position
+    if (inTown(state, defenderPosition)) sides.push('defender')
+  }
+  return sides
+}
+
+function inTown(state: GameState, position: Coord | null): boolean {
+  return (
+    position !== null && objectAt(state.world, position)?.value.kind === 'town'
+  )
 }
 
 function canonicalStacks(army: Army): UnitStack[] {

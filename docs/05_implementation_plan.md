@@ -281,7 +281,7 @@ export interface LocalSession {
 - Each round goes through initiative levels 5 to 0. Each stack acts once per round: move, attack, shoot, wait or defend. Defend adds +1 defense until the stack's next activation.
 - A melee stack that survives an attack strikes back once per round. Ranged stacks shoot without moving and draw no strike back.
 - Both players see the battlefield and the stacks in the battle, and nothing else about the opponent. A player confirms a move or attack before it is sent.
-- Either player may retreat with any unit that can act. The battle ends at once; the other side wins, and the retreating hero is defeated as in any defeat. A defending hero that retreats from its town gives the town up without a garrison fight. A town garrison cannot retreat.
+- Either player may retreat with any unit that can act. The battle ends at once; the other side wins, and the retreating hero is defeated as in any defeat. A hero that stands in a town cannot retreat, on either side. A town garrison cannot retreat.
 - The battle ends when one side has no units left or at the round limit (30). Both players see the winner and the losses.
 - The unit values are proposals until the owner approves them (section 1.3 of `08_execution_plan.md`). The game rules are in `specs/001-tactical-combat/spec.md`.
 

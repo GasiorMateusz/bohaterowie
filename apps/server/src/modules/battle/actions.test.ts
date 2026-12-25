@@ -354,6 +354,23 @@ describe('retreat', () => {
     })
   })
 
+  it('refuses a retreat by a hero that stands in a town', () => {
+    const battle: Battle = {
+      ...battleOf([
+        stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
+        stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      ]),
+      retreatBlocked: ['attacker'],
+    }
+    const refused = rejected(battle, {
+      stackId: 'a',
+      action: { kind: 'retreat' },
+    })
+    expect(refused.ok ? '' : refused.violation.message).toBe(
+      'A hero in a town cannot retreat',
+    )
+  })
+
   it('refuses a retreat by a town garrison, which has no hero to take away', () => {
     const battle: Battle = {
       ...battleOf([
