@@ -9,6 +9,11 @@ import {
   createBattleActionIcon,
   type BattleActionIcon,
 } from './battle-action-icons.js'
+import {
+  createBattleDetails,
+  describeUnitDetails,
+  type UnitBattleBalanceOf,
+} from './battle-details.js'
 import { createBattleLog } from './battle-log.js'
 import type { BattleModel } from './battle-view-model.js'
 import type { AppState, GameControls } from '../../session/index.js'
@@ -86,6 +91,7 @@ export interface BattleHudActions {
   wait(): void
   defend(): void
   retreat(): void
+  closeDetails(): void
 }
 
 export interface BattleHud {
@@ -97,12 +103,14 @@ export interface BattleHud {
 export function createBattleHud(
   actions: BattleHudActions,
   controls: Pick<GameControls, 'dismissRejection'>,
+  balanceOf: UnitBattleBalanceOf,
 ): BattleHud {
   const round = createElement('p', { className: 'battle-bar__round' })
   const hint = createElement('p', { className: 'battle-bar__hint' })
   const blocked = createElement('p', { className: 'battle-bar__blocked' })
   const notices: Notices = createNotices(controls)
   const log = createBattleLog()
+  const details = createBattleDetails(actions.closeDetails)
   const confirm = createActionButton(
     'Confirm',
     'confirm',
@@ -138,6 +146,7 @@ export function createBattleHud(
   )
   const element = createElement('div', { className: 'battle-hud' }, [
     top,
+    details.element,
     bottom,
   ])
   element.hidden = true
@@ -157,6 +166,11 @@ export function createBattleHud(
       cancel.disabled = !bar.canCancel
       wait.disabled = !bar.canWait
       defend.disabled = !bar.canDefend
+      details.update(
+        model.inspected === null
+          ? null
+          : describeUnitDetails(model.inspected, model.viewerSide, balanceOf),
+      )
     },
   }
 }

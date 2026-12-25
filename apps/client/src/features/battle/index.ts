@@ -26,6 +26,11 @@ export {
 } from './hex-layout.js'
 export { describeBattleLog } from './battle-log-view-model.js'
 export {
+  describeUnitDetails,
+  type UnitBattleBalanceOf,
+  type UnitDetails,
+} from './battle-details.js'
+export {
   createBattleHud,
   describeBattleBar,
   type BattleBar,

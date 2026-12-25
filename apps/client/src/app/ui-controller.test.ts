@@ -288,6 +288,7 @@ describe('UiController in a battle', () => {
       stackId: null,
       draft: null,
       attackChoice: null,
+      inspectedStackId: 'A',
     })
   })
 
@@ -295,5 +296,35 @@ describe('UiController in a battle', () => {
     ui.tapBattleStack('A')
     app.dispatch(withBattle(undefined))
     expect(state().battle.stackId).toBeNull()
+    expect(state().battle.inspectedStackId).toBeNull()
+  })
+
+  it('keeps the details of an enemy stack that may not act', () => {
+    ui.tapBattleStack('B')
+    expect(state().battle).toMatchObject({
+      stackId: null,
+      inspectedStackId: 'B',
+    })
+  })
+
+  it('closes the details without changing the selection', () => {
+    ui.tapBattleStack('A')
+    ui.tapBattleStack('B')
+    ui.closeBattleDetails()
+    expect(state().battle).toMatchObject({
+      stackId: 'A',
+      inspectedStackId: null,
+    })
+  })
+
+  it('drops the details when the inspected stack leaves the battle', () => {
+    ui.tapBattleStack('B')
+    app.dispatch(
+      withBattle({
+        ...fight,
+        stacks: fight.stacks.filter(({ id }) => id !== 'B'),
+      }),
+    )
+    expect(state().battle.inspectedStackId).toBeNull()
   })
 })

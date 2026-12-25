@@ -82,6 +82,15 @@ function battle(overrides: Partial<BattleView> = {}): BattleView {
 
 const start: BattleSelection = noBattleSelection
 
+/** The app state that shows the battle, for the view model's description. */
+function battleApp(view: BattleView): AppState {
+  return {
+    ...initialAppState,
+    status: { kind: 'match' },
+    view: { ...createFixtureView(), battle: view },
+  }
+}
+
 describe('selecting a stack', () => {
   it('selects an own stack that may act and forgets the draft', () => {
     const withDraft = { ...start, draft: { kind: 'wait' as const } }
@@ -95,6 +104,7 @@ describe('selecting a stack', () => {
       stackId: 'R',
       draft: null,
       attackChoice: null,
+      inspectedStackId: 'R',
     })
   })
 
@@ -106,7 +116,80 @@ describe('selecting a stack', () => {
       { kind: 'stack', stackId: 'A' },
       attackTypeOf,
     )
-    expect(selected).toBe(start)
+    expect(selected).toEqual({ ...start, inspectedStackId: 'A' })
+  })
+})
+
+describe('inspecting a stack', () => {
+  it('opens the details of an enemy stack without selecting anything', () => {
+    const inspected = tapBattle(
+      battle(),
+      start,
+      { kind: 'stack', stackId: 'B' },
+      attackTypeOf,
+    )
+    expect(inspected).toEqual({ ...start, inspectedStackId: 'B' })
+  })
+
+  it('keeps the inspected stack when a hex is tapped', () => {
+    const inspected = { ...start, inspectedStackId: 'B' }
+    const moved = tapBattle(
+      battle(),
+      { ...inspected, stackId: 'A' },
+      { kind: 'hex', coord: { x: 2, y: 1 } },
+      attackTypeOf,
+    )
+    expect(moved.inspectedStackId).toBe('B')
+  })
+
+  it('keeps the inspected stack when an enemy is tapped to strike it', () => {
+    const attack = battle({
+      legal: {
+        A: { moves: [{ x: 2, y: 1 }], targets: ['B'] },
+      },
+    })
+    const struck = tapBattle(
+      attack,
+      { ...start, stackId: 'A' },
+      { kind: 'stack', stackId: 'B' },
+      attackTypeOf,
+    )
+    expect(struck.draft).toMatchObject({ kind: 'attack', targetStackId: 'B' })
+    expect(struck.inspectedStackId).toBe('B')
+  })
+
+  it('describes the inspected stack, own or enemy, in the model', () => {
+    const model = describeBattle(battleApp(battle()), {
+      ...start,
+      inspectedStackId: 'B',
+    })
+    expect(model?.inspected).toMatchObject({ id: 'B', side: 'defender' })
+    expect(model?.viewerSide).toBe('attacker')
+  })
+
+  it('keeps the inspected stack when the selection is dropped', () => {
+    const selection = {
+      stackId: 'A',
+      draft: null,
+      attackChoice: null,
+      inspectedStackId: 'B',
+    }
+    const model = describeBattle(
+      battleApp(battle({ canAct: ['R'] })),
+      selection,
+    )
+    expect(model?.selected).toBeNull()
+    expect(model?.inspected?.id).toBe('B')
+  })
+
+  it('shows nothing when the inspected stack is gone', () => {
+    const model = describeBattle(
+      battleApp(
+        battle({ stacks: [stack('A', 'attacker', 'militia', { x: 1, y: 1 })] }),
+      ),
+      { ...start, inspectedStackId: 'B' },
+    )
+    expect(model?.inspected).toBeNull()
   })
 })
 
@@ -230,7 +313,7 @@ describe('attacking a melee target', () => {
       { kind: 'stack', stackId: 'E' },
       attackTypeOf,
     )
-    expect(tapped).toBe(selected)
+    expect(tapped).toEqual({ ...selected, inspectedStackId: 'E' })
   })
 })
 

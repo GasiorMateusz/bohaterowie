@@ -15,12 +15,15 @@ export interface BattleSelection {
   draft: BattleAction | null
   /** A melee attack that several hexes allow; the player picks the hex. */
   attackChoice: { targetStackId: string; hexes: Coord[] } | null
+  /** The last stack the player tapped, own or enemy; its details are shown. */
+  inspectedStackId: string | null
 }
 
 export const noBattleSelection: BattleSelection = {
   stackId: null,
   draft: null,
   attackChoice: null,
+  inspectedStackId: null,
 }
 
 export type BattleTap =
@@ -36,6 +39,7 @@ export interface BattleModel {
   level: number
   status: BattleView['status']
   result: BattleView['result'] | null
+  viewerSide: BattleView['viewerSide']
   actableStackIds: readonly string[]
   pendingOpponentStackIds: readonly string[]
   selected: BattleStackView | null
@@ -54,6 +58,8 @@ export interface BattleModel {
   command: Extract<ClientCommand, { type: 'battle.act' }> | null
   /** Why Confirm cannot send now; null when it can. */
   blockedText: string | null
+  /** The stack whose details the player opened, own or enemy. */
+  inspected: BattleStackView | null
 }
 
 const neighbourOffsets: readonly Coord[] = [
@@ -76,9 +82,21 @@ export function tapBattle(
   tap: BattleTap,
   attackTypeOf: AttackTypeOf,
 ): BattleSelection {
+  const next = applyTap(battle, selection, tap, attackTypeOf)
+  return tap.kind === 'stack'
+    ? { ...next, inspectedStackId: tap.stackId }
+    : next
+}
+
+function applyTap(
+  battle: BattleView,
+  selection: BattleSelection,
+  tap: BattleTap,
+  attackTypeOf: AttackTypeOf,
+): BattleSelection {
   if (tap.kind === 'stack') {
     if (battle.canAct.includes(tap.stackId)) {
-      return { stackId: tap.stackId, draft: null, attackChoice: null }
+      return { ...noBattleSelection, stackId: tap.stackId }
     }
     return tapEnemy(battle, selection, tap.stackId, attackTypeOf)
   }
@@ -190,9 +208,9 @@ export function describeBattle(
 ): BattleModel | null {
   const battle = app.view?.battle
   if (battle === undefined) return null
-  const live = battle.canAct.includes(selection.stackId ?? '')
+  const live: BattleSelection = battle.canAct.includes(selection.stackId ?? '')
     ? selection
-    : noBattleSelection
+    : { ...noBattleSelection, inspectedStackId: selection.inspectedStackId }
   const selected = selectedOf(battle, live)
   const legal = selected ? battle.legal[selected.id] : undefined
   const draftPath = draftPathOf(live.draft, selected)
@@ -210,6 +228,7 @@ export function describeBattle(
     level: battle.level,
     status: battle.status,
     result: battle.result ?? null,
+    viewerSide: battle.viewerSide,
     actableStackIds: battle.canAct,
     pendingOpponentStackIds: battle.pendingOpponentStackIds,
     selected,
@@ -221,6 +240,8 @@ export function describeBattle(
     command,
     blockedText: blockedText(app, command !== null),
     logLines: describeBattleLog(battle.log, battle.viewerSide),
+    inspected:
+      battle.stacks.find(({ id }) => id === live.inspectedStackId) ?? null,
   }
 }
 

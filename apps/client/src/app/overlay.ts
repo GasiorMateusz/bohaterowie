@@ -34,7 +34,7 @@ import {
   type ReadableStore,
 } from '../session/index.js'
 import { createElement } from '../ui/index.js'
-import { displayBalance } from './display-balance.js'
+import { displayBalance, unitBattleOf } from './display-balance.js'
 import type { UiController, UiState } from './ui-controller.js'
 
 const unitTypeIds: UnitTypeId[] = Object.keys(displayBalance.units)
@@ -93,8 +93,10 @@ export function mountOverlay(
       wait: () => ui.chooseBattleAction('wait'),
       defend: () => ui.chooseBattleAction('defend'),
       retreat: () => ui.chooseBattleAction('retreat'),
+      closeDetails: () => ui.closeBattleDetails(),
     },
     controls,
+    unitBattleOf,
   )
   const battleResult = createBattleResultModal(() =>
     controls.dismissBattleResult(),

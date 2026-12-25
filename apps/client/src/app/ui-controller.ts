@@ -64,18 +64,28 @@ export const initialUiState: UiState = {
   battle: noBattleSelection,
 }
 
-/** A battle selection survives only while its stack may still act. */
+/**
+ * A battle selection survives only while its stack may still act. The inspected
+ * stack survives while it is on the battlefield, whether or not it may act.
+ */
 function reconcileBattle(
   selection: BattleSelection,
   app: AppState,
 ): BattleSelection {
   const battle = app.view?.battle
   if (battle === undefined) return noBattleSelection
+  const inspectedStackId = battle.stacks.some(
+    ({ id }) => id === selection.inspectedStackId,
+  )
+    ? selection.inspectedStackId
+    : null
   const stackId = selection.stackId
   if (stackId !== null && !battle.canAct.includes(stackId)) {
-    return noBattleSelection
+    return { ...noBattleSelection, inspectedStackId }
   }
-  return selection
+  return inspectedStackId === selection.inspectedStackId
+    ? selection
+    : { ...selection, inspectedStackId }
 }
 
 /** Drops or adapts every local choice that a newer confirmed state affects. */
@@ -290,6 +300,11 @@ export class UiController {
       return
     }
     this.#tapBattle(battleTapAt(battle, coord))
+  }
+
+  closeBattleDetails(): void {
+    const { battle } = this.#store.getState()
+    this.#change({ battle: { ...battle, inspectedStackId: null } })
   }
 
   chooseBattleAction(kind: 'wait' | 'defend' | 'retreat'): void {
