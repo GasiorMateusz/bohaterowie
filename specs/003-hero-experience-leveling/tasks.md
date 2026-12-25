@@ -10,7 +10,7 @@
 
 ## Phase 1: Setup
 
-- [ ] T001 Record the owner's decisions from `specs/003-hero-experience-leveling/spec.md` in a new section 1.5 of `docs/08_execution_plan.md` (experience, levels, statistics, visibility, retreat survival and movement, the values of `data-model.md` "Balance: `heroes` block"), noting that it replaces the retreat defeat in section 1.3; update the retreat sentence in `docs/05_implementation_plan.md`
+- [x] T001 Record the owner's decisions from `specs/003-hero-experience-leveling/spec.md` in a new section 1.5 of `docs/08_execution_plan.md` (experience, levels, statistics, visibility, retreat survival and movement, the values of `data-model.md` "Balance: `heroes` block"), noting that it replaces the retreat defeat in section 1.3; update the retreat sentence in `docs/05_implementation_plan.md`
 
 ## Phase 2: Foundational (blocks all stories)
 
