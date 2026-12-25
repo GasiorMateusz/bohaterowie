@@ -127,3 +127,29 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.
 - On the development computer, Chrome often waits several seconds for a WebSocket on the computer's own LAN address, with the built version as well as with Vite. `127.0.0.1` and other clients are not affected. The probable cause is the traffic filter of G DATA Internet Security; this is not proven.
 - The user variable `PORT=8080` on that computer moves the server from port 3000 to 8080. Vite follows it.
+
+## Feature 003: hero experience and levels
+
+All tasks in `specs/003-hero-experience-leveling/tasks.md` are done on the branch `claude/hero-experience-leveling-6c9e98`.
+
+**Checks on 2026-12-25**
+
+- Lint, type check, 777 server tests, 320 client tests and the build pass.
+- `npm run check` stops at its first step: Prettier rejects two files that this feature does not touch (`.specify/workflows/speckit/workflow.yml` and `specs/002-map-generation/heroes3-rmg-research.md`).
+- The integration case "reports a hero fight and a capture to both players" sometimes times out. It also did so once in 12 runs on the commit before the feature.
+
+**Quickstart, manual steps**
+
+Run in two tabs of the built-in browser, with the real client and match engine on a **staged** 20 by 20 map: a neutral group next to the first hero, the enemy hero in sight, 40 experience and 40 militia at the start. A temporary script made the map and is not in the repository. A random match was only started, to check the hero slot and the hero panel. Phones were not used.
+
+1. Neutral win: the result showed 192 experience; the hero went to level 3 with 4 points.
+2. Points: two were assigned to damage and two to defense, and the buttons disappeared. Two later points from level 4 stayed unassigned.
+3. Battle: both players saw both hero levels. The militia showed damage 4 and defense 3 (base 2 and 1).
+4. Retreat: the hero kept 35 militia, walked back two tiles and spent no movement. With 118 hit points lost on both sides, the retreating hero got 94 and the winner 141.
+5. Fog of War: the enemy panel on the map showed only the army.
+
+**Behavior to know about**
+
+- One tap assigns a point for good; there is no confirmation.
+- The random retreat direction is drawn once. If its first tile is blocked, the hero stays.
+- The owner of a town may get no `enemyExperience` for the attacker, as `contracts/protocol.md` describes. This is stricter than FR-014.
