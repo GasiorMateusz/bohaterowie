@@ -99,7 +99,14 @@ describe('the battle bar', () => {
     )
     expect(bar.hint).toBe('Tap a hex to move, or an enemy to strike.')
     expect(bar.canWait).toBe(true)
+    expect(bar.canDefend).toBe(true)
     expect(bar.canConfirm).toBe(false)
+  })
+
+  it('offers neither Wait nor Defend without a selected stack', () => {
+    const bar = describeBattleBar(modelOf(noBattleSelection))
+    expect(bar.canWait).toBe(false)
+    expect(bar.canDefend).toBe(false)
   })
 
   it('names the chosen move and lets the player confirm or cancel it', () => {

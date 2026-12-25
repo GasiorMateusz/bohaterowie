@@ -138,3 +138,22 @@ describe('initiative schedule', () => {
     expect(next.stacks.find((s) => s.id === 'd')?.isDefending).toBe(false)
   })
 })
+
+describe('Defend across rounds', () => {
+  it('keeps Defend when the new round opens above the defender level', () => {
+    // The round ends at level 0; the new round opens at level 2 (the archer),
+    // so the militia at level 1 keeps its Defend until its own level opens.
+    const defending = {
+      ...stack('d', 'defender', 'militia'),
+      isDefending: true,
+    }
+    const stacks = [
+      { ...stack('a', 'attacker', 'zero'), hasActed: true },
+      { ...stack('z', 'defender', 'archer') },
+      defending,
+    ]
+    const next = advanceSchedule({ round: 1, level: 0 }, stacks, profiles)
+    expect(next.schedule).toEqual({ round: 2, level: 2 })
+    expect(next.stacks.find((s) => s.id === 'd')?.isDefending).toBe(true)
+  })
+})

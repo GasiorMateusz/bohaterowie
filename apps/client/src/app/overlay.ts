@@ -91,6 +91,7 @@ export function mountOverlay(
       confirm: () => ui.confirmBattleAction(),
       cancel: () => ui.cancelBattleAction(),
       wait: () => ui.chooseBattleAction('wait'),
+      defend: () => ui.chooseBattleAction('defend'),
     },
     controls,
   )

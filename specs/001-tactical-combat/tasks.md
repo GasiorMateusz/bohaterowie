@@ -111,9 +111,9 @@ These apply to every task below. Where they add to data-model.md, T041 writes th
 
 **Independent Test**: One stack waits, another defends; attack the defender before and after its next activation
 
-- [ ] T034 [US3] Add tests to `apps/server/src/modules/battle/actions.test.ts`: Wait changes only `hasActed` and cannot be repeated; Defend adds `battle.defendBonus` to data-model.md `BattleStack.isDefending` stacks, survives the round change and is gone when the stack's level opens again.
-- [ ] T035 [US3] Implement `defend` in `apps/server/src/modules/battle/actions.ts` and apply the bonus in `damage.ts`. Depends on T034.
-- [ ] T036 [US3] Add a Defend button to `apps/client/src/features/battle/battle-hud.ts` and a defending marker in `battle-drawing.ts`; test the command in `battle-view-model.test.ts`. Depends on T035.
+- [x] T034 [US3] Add tests to `apps/server/src/modules/battle/actions.test.ts`: Wait changes only `hasActed` and cannot be repeated; Defend adds `battle.defendBonus` to data-model.md `BattleStack.isDefending` stacks, survives the round change and is gone when the stack's level opens again.
+- [x] T035 [US3] Implement `defend` in `apps/server/src/modules/battle/actions.ts` and apply the bonus in `damage.ts`. Depends on T034.
+- [x] T036 [US3] Add a Defend button to `apps/client/src/features/battle/battle-hud.ts` and a defending marker in `battle-drawing.ts`; test the command in `battle-view-model.test.ts`. Depends on T035.
 
 **Checkpoint**: All five actions work
 

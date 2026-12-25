@@ -291,6 +291,24 @@ describe('waiting and defending', () => {
     expect(chosen.draft).toEqual({ kind: 'defend' })
   })
 
+  it('builds the defend command for Confirm', () => {
+    const chosen = chooseBattleAction({ ...start, stackId: 'A' }, 'defend')
+    const model = describeBattle(
+      {
+        ...initialAppState,
+        status: { kind: 'match' },
+        view: { ...createFixtureView(), battle: battle() },
+      },
+      chosen,
+    )
+    expect(model?.command).toEqual({
+      type: 'battle.act',
+      battleId: 'battle-1',
+      stackId: 'A',
+      action: { kind: 'defend' },
+    })
+  })
+
   it('needs a selected stack', () => {
     expect(chooseBattleAction(start, 'defend')).toBe(start)
   })

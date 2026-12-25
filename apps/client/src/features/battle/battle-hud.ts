@@ -17,6 +17,7 @@ export interface BattleBar {
   canConfirm: boolean
   canCancel: boolean
   canWait: boolean
+  canDefend: boolean
 }
 
 export function describeBattleBar(model: BattleModel): BattleBar {
@@ -28,6 +29,7 @@ export function describeBattleBar(model: BattleModel): BattleBar {
     canConfirm: sendable,
     canCancel: model.draft !== null || model.attackHexes.length > 0,
     canWait: model.selected !== null && model.status === 'active',
+    canDefend: model.selected !== null && model.status === 'active',
   }
 }
 
@@ -59,6 +61,7 @@ export interface BattleHudActions {
   confirm(): void
   cancel(): void
   wait(): void
+  defend(): void
 }
 
 export interface BattleHud {
@@ -82,6 +85,7 @@ export function createBattleHud(
   )
   const cancel = createButton('Cancel', actions.cancel, 'button')
   const wait = createButton('Wait', actions.wait, 'button')
+  const defend = createButton('Defend', actions.defend, 'button')
 
   const top = createElement(
     'div',
@@ -97,6 +101,7 @@ export function createBattleHud(
       blocked,
       createElement('div', { className: 'battle-bar__actions' }, [
         wait,
+        defend,
         cancel,
         confirm,
       ]),
@@ -121,6 +126,7 @@ export function createBattleHud(
       confirm.disabled = !bar.canConfirm
       cancel.disabled = !bar.canCancel
       wait.disabled = !bar.canWait
+      defend.disabled = !bar.canDefend
     },
   }
 }

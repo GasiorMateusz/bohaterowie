@@ -286,3 +286,27 @@ describe('shooting', () => {
     })
   })
 })
+
+describe('wait and defend', () => {
+  it('changes nothing about its stack but the acted flag', () => {
+    const battle = battleOf([
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+    ])
+    const before = battle.stacks.find((s) => s.id === 'a')
+    const result = act(
+      battle,
+      profiles,
+      ruleSet(),
+      'attacker',
+      { stackId: 'a', action: { kind: 'wait' } },
+      scripted(),
+    )
+    if (!result.ok) throw new Error('wait should be accepted')
+    expect(result.value.stacks.find((s) => s.id === 'a')).toEqual({
+      ...before,
+      hasActed: true,
+    })
+    expect(result.value.routeOrder).toEqual(battle.routeOrder)
+  })
+})
