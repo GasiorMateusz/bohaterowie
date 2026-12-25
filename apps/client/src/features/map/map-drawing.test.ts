@@ -127,4 +127,67 @@ describe('drawMap', () => {
     ])
     expect(markersOf(drawMap(outOfSight), 'enemyHero')).toEqual([])
   })
+
+  it('joins touching mountains into one range', () => {
+    const view = createFixtureView()
+    const withMountains = (coords: { x: number; y: number }[]) => ({
+      ...view,
+      tiles: view.tiles.map((tile) =>
+        coords.some(({ x, y }) => tile.coord.x === x && tile.coord.y === y)
+          ? { ...tile, blocked: true, visibility: 'visible' as const }
+          : tile,
+      ),
+    })
+    const drawing = drawMap(
+      withMountains([
+        { x: 5, y: 5 },
+        { x: 6, y: 5 },
+        { x: 5, y: 6 },
+      ]),
+    )
+
+    // Shape bits: n=1, ne=2, e=4, se=8, s=16, sw=32, w=64, nw=128
+    expect(tileAt(drawing, 5, 5)).toMatchObject({ mountainShape: 4 | 16 })
+    // w=64, and sw=32 because (5,6) is a mountain too
+    expect(tileAt(drawing, 6, 5)).toMatchObject({ mountainShape: 64 | 32 })
+    // n=1, and ne=2 because (6,5) is a mountain too
+    expect(tileAt(drawing, 5, 6)).toMatchObject({ mountainShape: 1 | 2 })
+  })
+
+  it('joins mountains that only touch diagonally', () => {
+    const view = createFixtureView()
+    const drawing = drawMap({
+      ...view,
+      tiles: view.tiles.map((tile) =>
+        (tile.coord.x === 5 && tile.coord.y === 5) ||
+        (tile.coord.x === 6 && tile.coord.y === 6)
+          ? { ...tile, blocked: true, visibility: 'visible' as const }
+          : tile.coord.x === 5 && tile.coord.y === 6
+            ? { ...tile, blocked: false, visibility: 'visible' as const }
+            : tile,
+      ),
+    })
+
+    // Shape bits: se=8 is the diagonal neighbour of (5,5)
+    expect(tileAt(drawing, 5, 5)).toMatchObject({ mountainShape: 8 })
+    expect(tileAt(drawing, 6, 6)).toMatchObject({ mountainShape: 128 })
+  })
+
+  it('does not join a mountain the player has not seen', () => {
+    const view = createFixtureView()
+    const drawing = drawMap({
+      ...view,
+      tiles: view.tiles.map((tile) =>
+        tile.coord.x === 6 && tile.coord.y === 5
+          ? { ...tile, blocked: true, visibility: 'unknown' as const }
+          : tile.coord.x === 5 && tile.coord.y === 5
+            ? { ...tile, blocked: true, visibility: 'visible' as const }
+            : tile.coord.x === 5 && tile.coord.y === 6
+              ? { ...tile, blocked: false, visibility: 'visible' as const }
+              : tile,
+      ),
+    })
+
+    expect(tileAt(drawing, 5, 5)).toMatchObject({ mountainShape: 0 })
+  })
 })
