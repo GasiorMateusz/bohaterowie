@@ -1,4 +1,5 @@
 import type { Battlefield } from './battlefield.js'
+import type { StrikeRules } from './damage.js'
 import type { BattleStack } from './stack.js'
 
 export type BattleSide = 'attacker' | 'defender'
@@ -32,4 +33,33 @@ export interface Battle {
   /** Stack ids that have a route, in the order their commands were accepted. */
   routeOrder: string[]
   rngState: string
+}
+
+export interface BattleRules extends StrikeRules {
+  roundLimit: number
+}
+
+export function createBattle(options: {
+  id: string
+  attacker: BattleAttacker
+  defender: BattleDefender
+  battlefield: Battlefield
+  stacks: BattleStack[]
+  schedule: { round: number; level: number }
+  /** RNG state after the battlefield was generated. */
+  rngState: string
+}): Battle {
+  return {
+    id: options.id,
+    attacker: options.attacker,
+    defender: options.defender,
+    battlefield: options.battlefield,
+    stacks: options.stacks,
+    round: options.schedule.round,
+    level: options.schedule.level,
+    status: 'active',
+    result: null,
+    routeOrder: [],
+    rngState: options.rngState,
+  }
 }

@@ -11,6 +11,11 @@ export {
   type GeneratedBattlefield,
   type StartHexes,
 } from './generate-battlefield.js'
+export { act, type StackAction, type StackCommand } from './actions.js'
+export { advanceBattle } from './advance-battle.js'
+export { isValidPath, pathNextTo, reachableHexes } from './movement.js'
+export { strikeDamage, type StrikeRules } from './damage.js'
+export { createBattle, type BattleRules } from './battle.js'
 export {
   createStack,
   damageStack,
@@ -32,3 +37,4 @@ export type {
   BattleDefender,
   BattleResult,
 } from './battle.js'
+export type { Profiles } from './battle-state.js'

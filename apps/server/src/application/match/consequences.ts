@@ -17,4 +17,5 @@ export {
   updatePlayer,
   updateTown,
 } from './state-access.js'
-export type { GameState } from './game-state.js'
+export type { BattleTarget, GameState, WaitingBattle } from './game-state.js'
+export type { MatchRules, MatchUpdate, PrivateMessage } from './match-types.js'
