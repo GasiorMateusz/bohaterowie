@@ -179,3 +179,33 @@ it('shows both players the first result only', () => {
   }
   expect(endByDisconnect(ended)).toBe(ended)
 })
+
+describe('what a player learns during a battle', () => {
+  it('adds only the battle to the view and names no player in it', () => {
+    const state = {
+      ...drawMatch({
+        map: ['A.....', '......', '......', '......', '......', '.....B'],
+        heroes: { a1: [2, 2], b1: [3, 2] },
+      }),
+      rngState: '0000002a',
+    }
+    const attackerId = state.heroes.a1?.ownerId ?? ''
+    const defenderId = state.heroes.b1?.ownerId ?? ''
+    const [last] = walk(state, attackerId, 'a1', [3, 2]).slice(-1)
+    if (last === undefined) throw new Error('no state')
+    const during = projectPlayer(last, attackerId, rules)
+    expect(during.battle).toBeDefined()
+    const { battle, ...rest } = during
+    // Without the battle, the same state gives exactly the same view.
+    expect(rest).toEqual(
+      projectPlayer({ ...last, battle: null }, attackerId, rules),
+    )
+
+    // Whole strings only: short player ids also occur inside words.
+    const wire = JSON.stringify(battle)
+    const strings = wire.split('"')
+    expect(strings).not.toContain(attackerId)
+    expect(strings).not.toContain(defenderId)
+    expect(wire).not.toMatch(/resources|ownerId|garrison/)
+  })
+})
