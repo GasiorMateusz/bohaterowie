@@ -59,6 +59,7 @@ describe('battle log', () => {
         unitTypeId: 'knight',
         targetUnitTypeId: 'militia',
         ranged: false,
+        damage: 21,
         losses: 2,
       },
       {
@@ -67,6 +68,7 @@ describe('battle log', () => {
         unitTypeId: 'militia',
         targetUnitTypeId: 'knight',
         ranged: false,
+        damage: 1,
         losses: 0,
       },
     ])
@@ -82,7 +84,11 @@ describe('battle log', () => {
       stackId: 'a',
       action: { kind: 'attack', targetStackId: 'd', path: [] },
     })
-    expect(after.log[0]).toMatchObject({ kind: 'strike', losses: 0 })
+    expect(after.log[0]).toMatchObject({
+      kind: 'strike',
+      damage: 0,
+      losses: 0,
+    })
   })
 
   it('records a retreat', () => {

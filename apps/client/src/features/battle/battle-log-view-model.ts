@@ -18,7 +18,10 @@ function describeEntry(entry: BattleLogEntry, viewerSide: BattleSide): string {
   switch (entry.kind) {
     case 'strike': {
       const verb = entry.ranged ? 'shoots' : 'strikes'
-      const outcome = entry.losses > 0 ? `${entry.losses} lost` : 'miss'
+      const outcome =
+        entry.damage > 0
+          ? `${entry.losses} lost, ${entry.damage} damage`
+          : 'miss'
       return `${ownerOf(entry.side, viewerSide)} ${unitName(entry.unitTypeId)} ${verb} ${unitName(entry.targetUnitTypeId)}: ${outcome}`
     }
     case 'action': {

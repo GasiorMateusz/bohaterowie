@@ -27,6 +27,7 @@ export type BattleEvent =
       unitTypeId: string
       targetUnitTypeId: string
       ranged: boolean
+      damage: number
       losses: number
     }
   | {

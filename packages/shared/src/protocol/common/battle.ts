@@ -29,6 +29,8 @@ export type BattleLogEntry =
       unitTypeId: string
       targetUnitTypeId: string
       ranged: boolean
+      /** Health the target lost; 0 for a miss. */
+      damage: number
       /** Units the target lost; 0 for a miss. */
       losses: number
     }
