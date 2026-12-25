@@ -11,8 +11,15 @@ import {
   withMilitia,
 } from '../../tests/support/match-fixture.js'
 import { playBattles } from '../../tests/support/battle-play.js'
-import { advance, execute, move, tick } from '../../tests/support/play-match.js'
 import {
+  advance,
+  execute,
+  move,
+  ready,
+  tick,
+} from '../../tests/support/play-match.js'
+import {
+  endByDisconnect,
   executeCommand,
   projectPlayer,
   type GameState,
@@ -601,5 +608,107 @@ describe('after a defeat', () => {
     expect(JSON.stringify(projectPlayer(buyBack(defeated), 'b', rules))).toBe(
       JSON.stringify(projectPlayer(defeated, 'b', rules)),
     )
+  })
+})
+
+describe('a running battle holds its heroes, its town and the turn', () => {
+  const field = drawMatch({
+    map: mapWith(),
+    heroes: { a1: [12, 12], b2: [1, 13] },
+  })
+  /** The step onto the garrisoned town starts the siege; nothing is resolved yet. */
+  const siegeOf = (attacking: number, garrison: number): GameState => {
+    const start = withMilitia(field, { a1: attacking })
+    const garrisoned = deepFreeze({
+      ...start,
+      towns: {
+        ...start.towns,
+        'town-b': { ...start.towns['town-b']!, garrison: militia(garrison) },
+      },
+    })
+    return tick(move(garrisoned, 'a1', path([13, 13]))).state
+  }
+  const sieged = siegeOf(10, 3)
+
+  it('starts the siege', () => {
+    expect(sieged.battle).toMatchObject({
+      status: 'active',
+      defender: { kind: 'town', townId: 'town-b' },
+    })
+  })
+
+  it('refuses to recruit in the town under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      {
+        type: 'town.recruit',
+        townId: 'town-b',
+        unitTypeId: 'militia',
+        count: 1,
+      },
+      rules,
+    )
+    expect(result).toEqual({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This town is under siege',
+      },
+    })
+  })
+
+  it('refuses to exchange units with the garrison under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      {
+        type: 'army.exchange',
+        source: { kind: 'townGarrison', townId: 'town-b' },
+        target: { kind: 'hero', heroId: 'b2' },
+        units: [
+          { unitTypeId: 'militia', count: 1, direction: 'sourceToTarget' },
+        ],
+        items: [],
+      },
+      rules,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.violation.code).toBe('ILLEGAL_ACTION')
+  })
+
+  it('refuses to buy back a hero that is in the battle', () => {
+    const result = executeCommand(
+      sieged,
+      'a',
+      { type: 'hero.buyBack', townId: 'town-a', heroId: 'a1' },
+      rules,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.violation.code).toBe('ILLEGAL_ACTION')
+  })
+
+  it('keeps the turn open while the battle runs, and changes it when the battle ends', () => {
+    // A lost siege, so that the match goes on: a capture would end it.
+    const readied = ready(ready(siegeOf(1, 5), 'a'), 'b')
+    expect(readied.battle).not.toBeNull()
+    expect(readied.turns.turn).toBe(1)
+
+    const played = playBattles(readied, rules)
+    expect(played.state.battle).toBeNull()
+    expect(played.state.phase).toBe('active')
+    expect(played.state.turns.turn).toBe(2)
+  })
+
+  it('ends the match for the other player when one surrenders', () => {
+    const state = execute(sieged, 'b', { type: 'match.surrender' })
+    expect(state.phase).toBe('ended')
+    expect(state.result).toEqual({ winnerId: 'a', reason: 'surrender' })
+  })
+
+  it('ends the match without a winner when a player disconnects', () => {
+    const state = endByDisconnect(sieged)
+    expect(state.phase).toBe('ended')
+    expect(state.result).toEqual({ winnerId: null, reason: 'disconnect' })
   })
 })

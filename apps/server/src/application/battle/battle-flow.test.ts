@@ -1,3 +1,4 @@
+import type { Coord } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { defaultBalance } from '../../config/balance.js'
 import type { GameState, MatchRules } from '../match/consequences.js'
@@ -168,3 +169,47 @@ describe('battle application', () => {
     expect(next.battleQueue).toEqual([])
   })
 })
+
+describe('a waiting attack', () => {
+  const waiting = {
+    id: 'w1',
+    attackerHeroId: 'a1',
+    target: { kind: 'hero' as const, heroId: 'b1' },
+  }
+
+  it('starts when its attacker and target are still adjacent', () => {
+    const next = startNextBattle(queueBattle(fightState(), waiting), shortRules)
+    expect(next.battle).toMatchObject({ status: 'active' })
+    expect(next.battleQueue).toEqual([])
+  })
+
+  it('is dropped when its attacker has left the board', () => {
+    const state = queueBattle(moveHero(fightState(), 'a1', null), waiting)
+    const next = startNextBattle(state, shortRules)
+    expect(next.battle).toBeNull()
+    expect(next.battleQueue).toEqual([])
+  })
+
+  it('is dropped when its target has moved out of reach', () => {
+    const state = queueBattle(
+      moveHero(fightState(), 'b1', { x: 5, y: 5 }),
+      waiting,
+    )
+    const next = startNextBattle(state, shortRules)
+    expect(next.battle).toBeNull()
+    expect(next.battleQueue).toEqual([])
+  })
+})
+
+function moveHero(
+  state: GameState,
+  heroId: string,
+  position: Coord | null,
+): GameState {
+  const hero = state.heroes[heroId]
+  if (!hero) throw new Error(`no hero ${heroId}`)
+  return {
+    ...state,
+    heroes: { ...state.heroes, [heroId]: { ...hero, position } },
+  }
+}

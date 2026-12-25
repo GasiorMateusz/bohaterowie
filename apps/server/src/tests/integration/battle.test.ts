@@ -130,10 +130,12 @@ it('applies a repeated request id only once', async () => {
     action: { kind: 'wait' as const },
   }
   const requestId = await waitWithFirstStack(first)
-  await eventually('the other player sees the wait', () =>
-    battleOf(second)?.stacks.some(
-      (stack) => stack.id === stackId && stack.hasActed,
-    ),
+  await eventually(
+    'the other player sees the wait',
+    () =>
+      battleOf(second)?.stacks.some(
+        (stack) => stack.id === stackId && stack.hasActed,
+      ) === true,
   )
   const applied = first.view?.battle
   const version = first.view?.viewVersion
@@ -150,8 +152,9 @@ it('applies a repeated request id only once', async () => {
 it('gives a reconnecting player the same round, level and stacks', async () => {
   const [first, second] = await startBattle()
   await waitWithFirstStack(first)
-  await eventually('the other player sees the wait', () =>
-    battleOf(second)?.stacks.some((stack) => stack.hasActed),
+  await eventually(
+    'the other player sees the wait',
+    () => battleOf(second)?.stacks.some((stack) => stack.hasActed) === true,
   )
   const before = battleOf(first)
   if (before === undefined) throw new Error('The battle is missing')
