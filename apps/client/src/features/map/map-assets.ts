@@ -1,6 +1,7 @@
 import type Phaser from 'phaser'
 import type { Coord } from '@heroes/shared'
 import type { MarkerLook, TileLook } from './map-drawing.js'
+import { mountainShapes } from './mountain-shape.js'
 
 interface MapAsset {
   key: string
@@ -30,8 +31,21 @@ export const markerTextureKeys: Record<MarkerLook, string> = {
   enemyHero: 'marker-enemy-hero',
 }
 
+/**
+ * Mountain tiles by their shape (see mountain-shape.ts). Shape 0 is the lone
+ * mountain, kept as obstacle.png; every other shape is obstacle_<shape>.png.
+ */
+function mountainFile(shape: number): string {
+  return shape === 0 ? 'obstacle' : `obstacle_${shape}`
+}
+
+export function mountainTextureKey(shape: number): string {
+  return `tile-${mountainFile(shape)}`
+}
+
 /** Texture keys of every variant of a terrain look, in variant order. */
-export function tileTextureKeys(look: TileLook): string[] {
+export function tileTextureKeys(look: TileLook, mountainShape = 0): string[] {
+  if (look === 'obstacle') return [mountainTextureKey(mountainShape)]
   return tileFiles[look].map((file) => `tile-${file}`)
 }
 
@@ -62,6 +76,10 @@ const mapAssets: MapAsset[] = [
       url: `/assets/tiles/${file}.png`,
     })),
   ),
+  ...mountainShapes().map((shape) => ({
+    key: mountainTextureKey(shape),
+    url: `/assets/tiles/${mountainFile(shape)}.png`,
+  })),
   { key: markerTextureKeys.gold, url: '/assets/markers/gold.png' },
   { key: markerTextureKeys.wood, url: '/assets/markers/wood.png' },
   { key: markerTextureKeys.camp, url: '/assets/markers/camp.png' },

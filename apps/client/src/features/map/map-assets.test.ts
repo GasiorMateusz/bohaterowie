@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { tileTextureKeys, tileVariantIndex } from './map-assets.js'
+import {
+  mountainTextureKey,
+  tileTextureKeys,
+  tileVariantIndex,
+} from './map-assets.js'
+
+describe('mountain tiles', () => {
+  it('uses the lone mountain tile when no side touches another', () => {
+    expect(mountainTextureKey(0)).toBe('tile-obstacle')
+    expect(tileTextureKeys('obstacle')).toEqual(['tile-obstacle'])
+  })
+
+  it('picks the tile whose sides match the touching neighbours', () => {
+    expect(mountainTextureKey(2 | 4)).toBe('tile-obstacle_6')
+    expect(mountainTextureKey(15)).toBe('tile-obstacle_15')
+  })
+})
 
 describe('tile variants', () => {
   it('lists every variant of a look in order', () => {

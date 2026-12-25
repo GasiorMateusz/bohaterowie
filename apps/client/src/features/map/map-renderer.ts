@@ -116,13 +116,15 @@ export class MapRenderer {
   #drawTiles(tiles: TileDrawing[]): void {
     this.#clearTiles()
     const graphics = this.#ground
-    for (const { coord, look, isDimmed } of tiles) {
+    for (const { coord, look, isDimmed, mountainShape } of tiles) {
       const shade = isDimmed ? 'dimmed' : 'visible'
       const left = coord.x * tileSize
       const top = coord.y * tileSize
       const side = tileSize - tileGap
       const textureKey = pickTileVariant(
-        tileTextureKeys(look).filter((key) => this.#hasTexture(key)),
+        tileTextureKeys(look, mountainShape).filter((key) =>
+          this.#hasTexture(key),
+        ),
         coord,
       )
       if (textureKey !== undefined) {

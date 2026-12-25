@@ -37,14 +37,17 @@ The files currently in the repository (`forest.png`, `obstacle.png`, `unknown.pn
 
 ## Terrain tiles (`apps/client/public/assets/tiles/`)
 
-| File           | Shows                                                         |
-| -------------- | ------------------------------------------------------------- |
-| `ground.png`   | Plain terrain / grass (variant 1)                             |
-| `ground_1.png` | Plain terrain / grass with flowers (variant 2)                |
-| `ground_2.png` | Plain terrain / grass with dirt patches (variant 3)           |
-| `forest.png`   | Forest                                                        |
-| `obstacle.png` | Obstacle / mountain                                           |
-| `unknown.png`  | Unexplored terrain (fog of war; optional — defaults to black) |
+| File               | Shows                                                                      |
+| ------------------ | -------------------------------------------------------------------------- |
+| `ground.png`       | Plain terrain / grass (variant 1)                                          |
+| `ground_1.png`     | Plain terrain / grass with flowers (variant 2)                             |
+| `ground_2.png`     | Plain terrain / grass with dirt patches (variant 3)                        |
+| `forest.png`       | Forest                                                                     |
+| `obstacle.png`     | Lone mountain (no touching mountain neighbours)                            |
+| `obstacle_<n>.png` | Connected mountains; one file per shape (see below), e.g. `obstacle_6.png` |
+| `unknown.png`      | Unexplored terrain (fog of war; optional — defaults to black)              |
+
+Touching mountains are joined automatically, diagonals included: each mountain tile takes the 8 neighbours into account and picks the file for its shape. The shape number is the sum of the bits of the neighbouring mountains: n=1, ne=2, e=4, se=8, s=16, sw=32, w=64, nw=128. A corner bit is left out when both sides beside it are already set. Shape 0 is `obstacle.png`. The `obstacle_*.png` files are generated placeholders (see `mountainShapes()` in `apps/client/src/features/map/mountain-shape.ts`); replace them with hand-made art that keeps the same edge pattern.
 
 ### Tile variants
 

@@ -1,3 +1,4 @@
+import { mountainShapeAt } from './mountain-shape.js'
 import type {
   Army,
   Coord,
@@ -13,6 +14,11 @@ export interface TileDrawing {
   look: TileLook
   /** Explored, but not in sight now. */
   isDimmed: boolean
+  /**
+   * Which neighbouring mountains touch this one, for a connected range; 0 for
+   * other looks. See mountain-shape.ts.
+   */
+  mountainShape: number
 }
 
 export type MarkerLook =
@@ -48,9 +54,12 @@ export interface MapDrawing {
 export function drawMap(view: PlayerView): MapDrawing {
   const towns = townMarkers(view)
   const townTiles = new Set(towns.map(({ coord }) => tileKey(coord)))
+  const mountains = new Set(
+    view.tiles.filter(isKnownObstacle).map(({ coord }) => tileKey(coord)),
+  )
   return {
     size: mapSize(view.tiles),
-    tiles: view.tiles.map(drawTile),
+    tiles: view.tiles.map((tile) => drawTile(tile, mountains)),
     markers: [
       ...towns,
       ...view.tiles.flatMap(objectMarkers),
@@ -66,11 +75,14 @@ function mapSize(tiles: TileView[]): MapDrawing['size'] {
     : { width: last.coord.x + 1, height: last.coord.y + 1 }
 }
 
-function drawTile(tile: TileView): TileDrawing {
+function drawTile(tile: TileView, mountains: ReadonlySet<string>): TileDrawing {
+  const look = tileLook(tile)
   return {
     coord: tile.coord,
-    look: tileLook(tile),
+    look,
     isDimmed: tile.visibility === 'explored',
+    mountainShape:
+      look === 'obstacle' ? mountainShapeAt(tile.coord, mountains) : 0,
   }
 }
 
@@ -78,6 +90,11 @@ function tileLook(tile: TileView): TileLook {
   if (tile.visibility === 'unknown') return 'unknown'
   if (tile.blocked === true) return 'obstacle'
   return tile.terrain === 'forest' ? 'forest' : 'ground'
+}
+
+/** Only what the player has seen counts; unknown tiles are drawn black. */
+function isKnownObstacle(tile: TileView): boolean {
+  return tile.visibility !== 'unknown' && tile.blocked === true
 }
 
 /** The own town is always known; an enemy town only while it is in sight. */
