@@ -6,6 +6,7 @@ import type {
   Coord,
 } from '@heroes/shared'
 import type { AppState } from '../../session/index.js'
+import { describeBattleLog } from './battle-log-view-model.js'
 
 /** What the player has chosen on the battlefield. Nothing here is sent yet. */
 export interface BattleSelection {
@@ -47,6 +48,8 @@ export interface BattleModel {
   draft: BattleAction | null
   /** The path of the draft, from the stack's position; for drawing only. */
   draftPath: readonly Coord[]
+  /** The latest fight events, oldest first; see describeBattleLog. */
+  logLines: readonly string[]
   /** The command for Confirm, or null when there is no draft. */
   command: Extract<ClientCommand, { type: 'battle.act' }> | null
   /** Why Confirm cannot send now; null when it can. */
@@ -217,6 +220,7 @@ export function describeBattle(
     draftPath,
     command,
     blockedText: blockedText(app, command !== null),
+    logLines: describeBattleLog(battle.log, battle.viewerSide),
   }
 }
 

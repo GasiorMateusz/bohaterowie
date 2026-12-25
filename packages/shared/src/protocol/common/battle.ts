@@ -21,6 +21,26 @@ export interface BattleStackView {
   isDefending: boolean
 }
 
+/** One event of the fight, as both players see it. Moves are not logged. */
+export type BattleLogEntry =
+  | {
+      kind: 'strike'
+      side: BattleSide
+      unitTypeId: string
+      targetUnitTypeId: string
+      ranged: boolean
+      /** Units the target lost; 0 for a miss. */
+      losses: number
+    }
+  | {
+      kind: 'action'
+      side: BattleSide
+      unitTypeId: string
+      action: 'wait' | 'defend'
+    }
+  | { kind: 'retreat'; side: BattleSide }
+  | { kind: 'round'; round: number }
+
 export interface BattleView {
   battleId: string
   round: number
@@ -40,6 +60,8 @@ export interface BattleView {
   pendingOpponentStackIds: string[]
   /** Only for stack ids in canAct. */
   legal: Record<string, { moves: Coord[]; targets: string[] }>
+  /** Every event so far, oldest first. */
+  log: BattleLogEntry[]
   /** Set when status is won or draw. */
   result?: {
     winner: BattleSide | null

@@ -156,6 +156,7 @@ describe('UiController in a battle', () => {
     level: 5,
     status: 'active',
     viewerSide: 'attacker',
+    log: [],
     battlefield: { size: 6, impassable: [] },
     stacks: [
       {

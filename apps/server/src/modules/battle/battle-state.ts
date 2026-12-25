@@ -3,6 +3,7 @@ import type { Battle, BattleRules } from './battle.js'
 import type { HexCoord } from './hex-geometry.js'
 import { advanceSchedule } from './initiative.js'
 import { strike } from './damage.js'
+import { logEvent, strikeEvent } from './battle-log.js'
 import type { BattleStack, UnitCombatProfile } from './stack.js'
 
 export type Profiles = Readonly<Record<string, UnitCombatProfile>>
@@ -74,7 +75,10 @@ export function hit(
     rules,
     random,
   )
-  const next = putStack(battle, targetId, survivor)
+  const next = logEvent(
+    putStack(battle, targetId, survivor),
+    strikeEvent(attacker, attackerProfile, target, survivor),
+  )
   if (survivor === null || !options.strikeBack || target.hasStruckBack)
     return next
 
@@ -90,7 +94,10 @@ export function hit(
     rules,
     random,
   )
-  return putStack(withStruck, attackerId, back)
+  return logEvent(
+    putStack(withStruck, attackerId, back),
+    strikeEvent(struck, targetProfile, attackerAfter, back),
+  )
 }
 
 /** Whether a side still has a living stack. */
@@ -139,10 +146,13 @@ export function finish(
       routeOrder: [],
     }
   }
-  return {
+  const next = {
     ...battle,
     stacks: moved.stacks,
     round: moved.schedule.round,
     level: moved.schedule.level,
   }
+  return moved.schedule.round === battle.round
+    ? next
+    : logEvent(next, { kind: 'round', round: moved.schedule.round })
 }

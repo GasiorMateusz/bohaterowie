@@ -47,6 +47,7 @@ function battle(overrides: Partial<BattleView> = {}): BattleView {
     level: 4,
     status: 'active',
     viewerSide: 'attacker',
+    log: [],
     battlefield: { size: 6, impassable: [] },
     stacks: [
       stack('A', 'attacker', 'militia', { x: 1, y: 1 }),

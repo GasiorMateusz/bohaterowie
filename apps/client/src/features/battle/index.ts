@@ -24,6 +24,7 @@ export {
   type Point,
   type Viewport,
 } from './hex-layout.js'
+export { describeBattleLog } from './battle-log-view-model.js'
 export {
   createBattleHud,
   describeBattleBar,

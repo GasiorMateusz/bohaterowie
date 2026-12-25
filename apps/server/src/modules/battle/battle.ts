@@ -19,6 +19,25 @@ export interface BattleResult {
   reason: 'annihilation' | 'roundLimit' | 'retreat'
 }
 
+/** One event of the fight. Moves are not logged; the client describes these. */
+export type BattleEvent =
+  | {
+      kind: 'strike'
+      side: BattleSide
+      unitTypeId: string
+      targetUnitTypeId: string
+      ranged: boolean
+      losses: number
+    }
+  | {
+      kind: 'action'
+      side: BattleSide
+      unitTypeId: string
+      action: 'wait' | 'defend'
+    }
+  | { kind: 'retreat'; side: BattleSide }
+  | { kind: 'round'; round: number }
+
 /** The aggregate of one running battle. Never sent to a client as is. */
 export interface Battle {
   id: string
@@ -34,6 +53,8 @@ export interface Battle {
   routeOrder: string[]
   /** Sides whose hero stands in a town, so they cannot retreat. */
   retreatBlocked: BattleSide[]
+  /** Every event so far, oldest first. */
+  log: BattleEvent[]
   rngState: string
 }
 
@@ -64,6 +85,7 @@ export function createBattle(options: {
     result: null,
     routeOrder: [],
     retreatBlocked: options.retreatBlocked ?? [],
+    log: [],
     rngState: options.rngState,
   }
 }

@@ -42,6 +42,7 @@ function battle(): BattleView {
     level: 5,
     status: 'active',
     viewerSide: 'attacker',
+    log: [],
     battlefield: { size: 4, impassable: [{ x: 2, y: 1 }] },
     stacks: [
       stack('A', 'attacker', 'militia', { x: 1, y: 2 }),

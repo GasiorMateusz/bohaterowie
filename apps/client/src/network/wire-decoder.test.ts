@@ -56,6 +56,7 @@ describe('wire decoder', () => {
       level: 2,
       status: 'active',
       viewerSide: 'attacker',
+      log: [],
       battlefield: { size: 8, impassable: [] },
       stacks: [],
       canAct: [],

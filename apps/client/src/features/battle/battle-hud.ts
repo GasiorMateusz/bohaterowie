@@ -9,6 +9,7 @@ import {
   createBattleActionIcon,
   type BattleActionIcon,
 } from './battle-action-icons.js'
+import { createBattleLog } from './battle-log.js'
 import type { BattleModel } from './battle-view-model.js'
 import type { AppState, GameControls } from '../../session/index.js'
 
@@ -101,6 +102,7 @@ export function createBattleHud(
   const hint = createElement('p', { className: 'battle-bar__hint' })
   const blocked = createElement('p', { className: 'battle-bar__blocked' })
   const notices: Notices = createNotices(controls)
+  const log = createBattleLog()
   const confirm = createActionButton(
     'Confirm',
     'confirm',
@@ -131,6 +133,7 @@ export function createBattleHud(
         cancel,
         confirm,
       ]),
+      log.element,
     ],
   )
   const element = createElement('div', { className: 'battle-hud' }, [
@@ -144,6 +147,7 @@ export function createBattleHud(
     update(model, app) {
       element.hidden = model === null
       notices.update(app)
+      log.update(model?.logLines ?? null)
       if (model === null) return
       const bar = describeBattleBar(model)
       setText(round, bar.roundText)

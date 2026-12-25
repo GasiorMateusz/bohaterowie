@@ -188,6 +188,7 @@ export function createFixtureBattle(): BattleView {
     level: 3,
     status: 'active',
     viewerSide: 'attacker',
+    log: [],
     battlefield: {
       size: 8,
       impassable: [

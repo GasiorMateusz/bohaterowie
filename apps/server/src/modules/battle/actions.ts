@@ -17,6 +17,7 @@ import {
   type Profiles,
 } from './battle-state.js'
 import { initiativeOf } from './initiative.js'
+import { logEvent } from './battle-log.js'
 import type { BattleStack } from './stack.js'
 
 /** A command for one stack, with domain coordinates (x and y are q and r). */
@@ -77,17 +78,41 @@ export function act(
       if (battle.retreatBlocked.includes(side)) {
         return reject('ILLEGAL_ACTION', 'A hero in a town cannot retreat')
       }
-      return accept(retreat(setActed(battle, stack), side))
+      return accept(
+        logEvent(retreat(setActed(battle, stack), side), {
+          kind: 'retreat',
+          side,
+        }),
+      )
     case 'wait':
-      return accept(finish(setActed(battle, stack), profiles, rules))
+      return accept(
+        finish(
+          logEvent(setActed(battle, stack), {
+            kind: 'action',
+            side,
+            unitTypeId: stack.unitTypeId,
+            action: 'wait',
+          }),
+          profiles,
+          rules,
+        ),
+      )
     case 'defend':
       return accept(
         finish(
-          putStack(battle, stack.id, {
-            ...stack,
-            hasActed: true,
-            isDefending: true,
-          }),
+          logEvent(
+            putStack(battle, stack.id, {
+              ...stack,
+              hasActed: true,
+              isDefending: true,
+            }),
+            {
+              kind: 'action',
+              side,
+              unitTypeId: stack.unitTypeId,
+              action: 'defend',
+            },
+          ),
           profiles,
           rules,
         ),

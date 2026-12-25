@@ -59,6 +59,7 @@ export function projectBattle(
       impassable: battle.battlefield.impassable.map(toCoord),
     },
     stacks: battle.stacks.map((stack) => toStackView(stack)),
+    log: battle.log,
     canAct: ownActable.map((stack) => stack.id),
     pendingOpponentStackIds: battle.stacks
       .filter((stack) => stack.side === opponent && !stack.hasActed)
