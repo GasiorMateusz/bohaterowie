@@ -37,6 +37,11 @@ const activeHero: Hero = deepFreeze({
   army: createArmy({ militia: 10, archer: 3 }),
   inventory: ['item-b', 'item-a'],
   activePath: [{ x: 4, y: 4 }],
+  experience: 120,
+  level: 2,
+  statPoints: 1,
+  damageBonus: 1,
+  defenseBonus: 0,
 })
 
 describe('createArmy', () => {
@@ -88,6 +93,11 @@ describe('hero status', () => {
       army: { stacks: [] },
       inventory: [],
       activePath: null,
+      experience: 0,
+      level: 1,
+      statPoints: 0,
+      damageBonus: 0,
+      defenseBonus: 0,
     })
   })
 
@@ -116,6 +126,11 @@ describe('hero status', () => {
         army: { stacks: [] },
         inventory: [],
         activePath: null,
+        experience: 0,
+        level: 1,
+        statPoints: 0,
+        damageBonus: 0,
+        defenseBonus: 0,
       },
       droppedItems: ['item-b', 'item-a'],
     })

@@ -14,8 +14,8 @@
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 [P] Add the `heroes` block to `BalanceConfig` and `defaultBalance` in `server/config/balance.ts`, citing `data-model.md` `heroes.levelStep`, `heroes.maxLevel`, `heroes.pointsPerLevel`, `heroes.winPercent`, `heroes.drawPercent`, `heroes.retreatPercent`, `heroes.formulaBonusPercent`, `heroes.retreatMovement`, `heroes.guardHealthPerStrength`; validate it in `server/config/validate-balance.ts` with cases in `server/config/validate-balance.test.ts`
-- [ ] T003 [P] Add to `Hero` in `shared/common/entities.ts` the fields `data-model.md` `Hero.experience`, `Hero.level`, `Hero.statPoints`, `Hero.damageBonus`, `Hero.defenseBonus`; set their start values in `createHero` in `server/modules/heroes/hero.ts`; fix every `Hero` literal the typecheck reports (including `client/dev/fixtures.ts`, `client/dev/fixture-view.ts`, `server/tests/support/match-fixture.ts`); assert in `server/modules/heroes/heroes.test.ts` that `defeatHero` resets all five
+- [x] T002 [P] Add the `heroes` block to `BalanceConfig` and `defaultBalance` in `server/config/balance.ts`, citing `data-model.md` `heroes.levelStep`, `heroes.maxLevel`, `heroes.pointsPerLevel`, `heroes.winPercent`, `heroes.drawPercent`, `heroes.retreatPercent`, `heroes.formulaBonusPercent`, `heroes.retreatMovement`, `heroes.guardHealthPerStrength`; validate it in `server/config/validate-balance.ts` with cases in `server/config/validate-balance.test.ts`
+- [x] T003 [P] Add to `Hero` in `shared/common/entities.ts` the fields `data-model.md` `Hero.experience`, `Hero.level`, `Hero.statPoints`, `Hero.damageBonus`, `Hero.defenseBonus`; set their start values in `createHero` in `server/modules/heroes/hero.ts`; fix every `Hero` literal the typecheck reports (including `client/dev/fixtures.ts`, `client/dev/fixture-view.ts`, `server/tests/support/match-fixture.ts`); assert in `server/modules/heroes/heroes.test.ts` that `defeatHero` resets all five
 
 **Checkpoint**: `npm run check` passes with no behavior change.
 

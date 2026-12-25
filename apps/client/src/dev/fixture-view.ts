@@ -140,6 +140,11 @@ export function createHero(
     },
     inventory,
     activePath: null,
+    experience: 0,
+    level: 1,
+    statPoints: 0,
+    damageBonus: 0,
+    defenseBonus: 0,
   }
 }
 

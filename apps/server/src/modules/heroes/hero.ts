@@ -12,6 +12,11 @@ export function createHero(id: HeroId, ownerId: PlayerId): Hero {
     army: { stacks: [] },
     inventory: [],
     activePath: null,
+    experience: 0,
+    level: 1,
+    statPoints: 0,
+    damageBonus: 0,
+    defenseBonus: 0,
   }
 }
 

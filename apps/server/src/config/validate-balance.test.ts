@@ -58,6 +58,39 @@ describe('validateBalance', () => {
       /map.obstaclePercent/,
     ],
     ['no seed at all', (b) => (b.map.maxSeeds = 0), /map.maxSeeds/],
+    ['a free level', (b) => (b.heroes.levelStep = 0), /heroes.levelStep/],
+    ['no level at all', (b) => (b.heroes.maxLevel = 0), /heroes.maxLevel/],
+    [
+      'negative level points',
+      (b) => (b.heroes.pointsPerLevel = -1),
+      /heroes.pointsPerLevel/,
+    ],
+    ['a fractional award', (b) => (b.heroes.winPercent = 1.5), /winPercent/],
+    [
+      'a negative draw award',
+      (b) => (b.heroes.drawPercent = -1),
+      /drawPercent/,
+    ],
+    [
+      'a negative retreat award',
+      (b) => (b.heroes.retreatPercent = -1),
+      /retreatPercent/,
+    ],
+    [
+      'a negative formula bonus',
+      (b) => (b.heroes.formulaBonusPercent = -1),
+      /formulaBonusPercent/,
+    ],
+    [
+      'a negative retreat movement',
+      (b) => (b.heroes.retreatMovement = -1),
+      /retreatMovement/,
+    ],
+    [
+      'a negative guard bonus',
+      (b) => (b.heroes.guardHealthPerStrength = -1),
+      /guardHealthPerStrength/,
+    ],
     [
       'a passage guard range that is reversed',
       (b) => (b.map.passageGuardStrength = { minimum: 28, maximum: 22 }),
