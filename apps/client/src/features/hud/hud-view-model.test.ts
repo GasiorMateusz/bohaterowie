@@ -106,13 +106,13 @@ describe('describeBottomHud', () => {
     const [first, second] = ownPlayer.heroes
     if (!first || !second) throw new Error('the fixture needs two heroes')
     const heroes = [
-      { ...first, experience: 180 },
+      { ...first, experience: 180, level: 3 },
       { ...second, status: 'defeated' as const, position: null },
     ]
     const changed = { ...view, ownPlayer: { ...ownPlayer, heroes } }
     expect(bottom(inMatch(changed)).heroes).toMatchObject([
-      { experience: '180 XP' },
-      { experience: null },
+      { level: 'Level 3', experience: '180 XP' },
+      { level: null, experience: null },
     ])
   })
 

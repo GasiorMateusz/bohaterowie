@@ -24,10 +24,26 @@ describe('describeSelection', () => {
       lines: [
         'Movement: 5 of 8',
         'Army: 10 Militia, 3 Archer',
+        'Level: 1',
         'Experience: 0',
       ],
       actions: [],
     })
+  })
+
+  it('shows level points only while some are unassigned', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      level: 3,
+      statPoints: 4,
+    }
+    const view = createFixtureView({ ownPlayer: { heroes: [hero] } })
+    const lines = show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines
+    expect(lines).toContain('Level: 3')
+    expect(lines).toContain('Unassigned points: 4')
+    expect(show({ kind: 'hero', heroId: 'hero-1' })?.lines).not.toContain(
+      'Unassigned points: 0',
+    )
   })
 
   it('shows the experience that a hero has earned', () => {

@@ -63,9 +63,9 @@
 
 **Depends on**: US1.
 
-- [ ] T020 [US3] Write tests in `server/modules/heroes/experience.test.ts`: 49 → level 1, 50 → 2, 2,250 → 10, several thresholds in one gain, cap at `data-model.md` `Hero.level` 200 while `Hero.experience` keeps growing, `Hero.statPoints` +2 per level gained
-- [ ] T021 [US3] Add level calculation and points to `awardExperience` in `server/modules/heroes/experience.ts`, taking `heroes.levelStep`, `heroes.maxLevel`, `heroes.pointsPerLevel` from the caller
-- [ ] T022 [P] [US3] Show level and unassigned points in `client/features/heroes/selection-view-model.ts` and the level in `client/features/hud/hud-view-model.ts`, with cases in their tests
+- [x] T020 [US3] Write tests in `server/modules/heroes/experience.test.ts`: 49 → level 1, 50 → 2, 2,250 → 10, several thresholds in one gain, cap at `data-model.md` `Hero.level` 200 while `Hero.experience` keeps growing, `Hero.statPoints` +2 per level gained
+- [x] T021 [US3] Add level calculation and points to `awardExperience` in `server/modules/heroes/experience.ts`, taking `heroes.levelStep`, `heroes.maxLevel`, `heroes.pointsPerLevel` from the caller
+- [x] T022 [P] [US3] Show level and unassigned points in `client/features/heroes/selection-view-model.ts` and the level in `client/features/hud/hud-view-model.ts`, with cases in their tests
 
 **Checkpoint**: US1 to US3 work.
 

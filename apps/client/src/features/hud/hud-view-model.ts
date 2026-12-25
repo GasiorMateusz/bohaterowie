@@ -94,7 +94,8 @@ export interface HeroSlotModel {
   key: HeroId
   name: string
   detail: string
-  /** Null for a hero that is off the board. */
+  /** Both are null for a hero that is off the board. */
+  level: string | null
   experience: string | null
   isActive: boolean
   isSelected: boolean
@@ -131,6 +132,7 @@ export function describeBottomHud(
         available: 'For hire',
         defeated: 'Defeated',
       }[hero.status],
+      level: hero.status === 'active' ? `Level ${hero.level}` : null,
       experience: hero.status === 'active' ? `${hero.experience} XP` : null,
       isActive: hero.status === 'active',
       isSelected: selection?.kind === 'hero' && selection.heroId === hero.id,

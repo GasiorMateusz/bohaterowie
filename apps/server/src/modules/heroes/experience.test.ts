@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { awardExperience, createHero } from './index.js'
 
 const hero = createHero('hero-1', 'player-1')
+/** The approved values: docs/08 section 1.5. */
+const rules = { levelStep: 50, maxLevel: 200, pointsPerLevel: 2 }
 
 describe('awardExperience', () => {
   it.each([
@@ -10,14 +12,54 @@ describe('awardExperience', () => {
     ['nothing lost', 0, 120, 0],
     ['a fraction rounded down', 9, 120, 10],
   ])('gives %s: %i lost at %i%% is %i', (_case, lost, percent, gained) => {
-    expect(awardExperience(hero, lost, percent).experience).toBe(gained)
+    expect(awardExperience(hero, lost, percent, rules).experience).toBe(gained)
   })
 
   it('adds to the existing total and changes nothing else', () => {
-    const veteran = { ...hero, experience: 100 }
-    expect(awardExperience(veteran, 50, 120)).toEqual({
+    const veteran = { ...hero, experience: 50, level: 2 }
+    expect(awardExperience(veteran, 50, 120, rules)).toEqual({
       ...veteran,
-      experience: 160,
+      experience: 110,
+    })
+  })
+})
+
+describe('levels', () => {
+  // At 100% the experience gained equals the hit points lost.
+  const gain = (from: typeof hero, experience: number) =>
+    awardExperience(from, experience, 100, rules)
+
+  it.each([
+    [49, 1, 0],
+    [50, 2, 2],
+    [149, 2, 2],
+    [150, 3, 4],
+    [2_250, 10, 18],
+    [995_000, 200, 398],
+  ])(
+    'puts %i experience at level %i with %i points',
+    (experience, level, statPoints) => {
+      expect(gain(hero, experience)).toMatchObject({ level, statPoints })
+    },
+  )
+
+  it('adds points only for the levels that are new', () => {
+    const second = gain(hero, 50)
+    const spent = { ...second, statPoints: 0, damageBonus: 2 }
+    expect(gain(spent, 100)).toMatchObject({ level: 3, statPoints: 2 })
+  })
+
+  it('stops at level 200 while experience keeps growing', () => {
+    const top = gain(hero, 2_000_000)
+    expect(top).toMatchObject({
+      level: 200,
+      statPoints: 398,
+      experience: 2_000_000,
+    })
+    expect(gain(top, 500_000)).toMatchObject({
+      level: 200,
+      statPoints: 398,
+      experience: 2_500_000,
     })
   })
 })

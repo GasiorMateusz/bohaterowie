@@ -71,7 +71,9 @@ function describeHero(
     `Movement: ${hero.movementRemaining} of ${rules.movementPerTurn}`,
     `Army: ${describeArmy(hero.army)}`,
     ...(items === 0 ? [] : [`Items: ${items}`]),
+    `Level: ${hero.level}`,
     `Experience: ${hero.experience}`,
+    ...(hero.statPoints === 0 ? [] : [`Unassigned points: ${hero.statPoints}`]),
   ]
   if (hero.activePath !== null) {
     lines.push(`On its way: ${count(hero.activePath.length, 'step')} left.`)

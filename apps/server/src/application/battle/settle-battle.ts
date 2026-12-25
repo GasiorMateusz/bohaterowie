@@ -70,9 +70,15 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   let next: GameState = { ...state, battle: null }
   next = keepSide(next, attackerHeroId, attackerLeft)
   next = keepDefender(next, battle.defender, defenderLeft)
-  next = reward(next, attackerHeroId, lost, percentFor('attacker'))
+  next = reward(next, attackerHeroId, lost, percentFor('attacker'), rules)
   if (battle.defender.kind === 'hero') {
-    next = reward(next, battle.defender.heroId, lost, percentFor('defender'))
+    next = reward(
+      next,
+      battle.defender.heroId,
+      lost,
+      percentFor('defender'),
+      rules,
+    )
   }
 
   // Before the winner advances, so that the tile it left counts as free.
@@ -137,10 +143,14 @@ function reward(
   heroId: HeroId,
   lost: number,
   percent: number,
+  rules: MatchRules,
 ): GameState {
   const hero = requireHero(state, heroId)
   return hero.status === 'active'
-    ? updateHero(state, awardExperience(hero, lost, percent))
+    ? updateHero(
+        state,
+        awardExperience(hero, lost, percent, rules.balance.heroes),
+      )
     : state
 }
 

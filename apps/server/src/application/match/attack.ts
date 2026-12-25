@@ -181,9 +181,10 @@ function attackHero(
             { ...defender, army: result.defender, activePath: null },
             result.hitPointsLost,
             result.percent.defender,
+            rules.balance.heroes,
           ),
         )
-  return settleAttacker(defended, attacker, result)
+  return settleAttacker(defended, attacker, result, rules)
 }
 
 function attackObject(
@@ -229,12 +230,13 @@ function attackGuard(
     const weakened: Guarded =
       object.kind === 'camp' ? { ...object, guard } : { ...object, army: guard }
     const world = replaceObject(state.world, objectId, weakened)
-    return settleAttacker({ ...state, world }, attacker, result)
+    return settleAttacker({ ...state, world }, attacker, result, rules)
   }
   const cleared = settleAttacker(
     { ...state, world: removeObject(state.world, objectId) },
     attacker,
     result,
+    rules,
   )
   return { ...cleared, state: reward(cleared.state, attacker.id, object) }
 }
@@ -268,7 +270,7 @@ function attackGarrison(
     rules,
   )
   const defended = updateTown(state, { ...town, garrison: result.defender })
-  return settleAttacker(defended, attacker, result)
+  return settleAttacker(defended, attacker, result, rules)
 }
 
 function contender({ ownerId, position, army }: Hero): Contender {
@@ -282,6 +284,7 @@ function settleAttacker(
   state: GameState,
   attacker: Hero,
   { winner, attacker: army, hitPointsLost, percent, messages }: FightResult,
+  rules: MatchRules,
 ): Stage {
   return {
     state:
@@ -293,6 +296,7 @@ function settleAttacker(
               { ...attacker, army },
               hitPointsLost,
               percent.attacker,
+              rules.balance.heroes,
             ),
           ),
     messages,
