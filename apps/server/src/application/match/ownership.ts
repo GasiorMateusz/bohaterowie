@@ -28,7 +28,10 @@ export function ownTown(
   return town.id === townId ? accept(town) : notYours()
 }
 
-/** Every command except `turn.ready` needs a turn that is still open. */
+/**
+ * Commands that act on the turn need it to be open. `turn.ready` checks by
+ * itself, and level points can be spent at any time.
+ */
 export function checkTurnIsOpen(
   state: GameState,
   playerId: PlayerId,

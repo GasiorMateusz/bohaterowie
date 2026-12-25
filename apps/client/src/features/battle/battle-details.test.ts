@@ -40,6 +40,8 @@ function stack(overrides: Partial<BattleStackView> = {}): BattleStackView {
     count: 3,
     health: 23,
     position: { x: 3, y: 1 },
+    damage: 2,
+    defense: 1,
     hasActed: false,
     isDefending: false,
     ...overrides,
@@ -71,6 +73,12 @@ describe('describing the details of a unit', () => {
       'Health left': '23',
       'Health per unit': '10',
     })
+  })
+
+  it('shows the damage and defense that the hero bonus gives the stack', () => {
+    const boosted = stack({ damage: 7, defense: 4 })
+    const rows = rowsOf(describeUnitDetails(boosted, 'attacker', balanceOf))
+    expect(rows).toMatchObject({ Damage: '7', Defense: '4' })
   })
 
   it('shows the battle stats of the unit type', () => {

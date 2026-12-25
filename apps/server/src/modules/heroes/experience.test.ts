@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { awardExperience, createHero } from './index.js'
+import { assignPoints, awardExperience, createHero } from './index.js'
 
 const hero = createHero('hero-1', 'player-1')
 /** The approved values: docs/08 section 1.5. */
@@ -60,6 +60,29 @@ describe('levels', () => {
       level: 200,
       statPoints: 398,
       experience: 2_500_000,
+    })
+  })
+})
+
+describe('assignPoints', () => {
+  const rich = { ...hero, level: 3, statPoints: 4, damageBonus: 1 }
+
+  it('moves points into damage and defense for good', () => {
+    expect(assignPoints(rich, 1, 2)).toEqual({
+      ok: true,
+      value: { ...rich, statPoints: 1, damageBonus: 2, defenseBonus: 2 },
+    })
+  })
+
+  it.each([
+    ['more than the hero has', 3, 2],
+    ['no point at all', 0, 0],
+    ['a negative amount', 2, -1],
+    ['a fraction', 0.5, 0],
+  ])('refuses %s', (_case, damage, defense) => {
+    expect(assignPoints(rich, damage, defense)).toMatchObject({
+      ok: false,
+      violation: { code: 'ILLEGAL_ACTION' },
     })
   })
 })

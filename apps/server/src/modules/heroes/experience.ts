@@ -1,4 +1,5 @@
 import type { Hero } from '@heroes/shared'
+import { accept, reject, type Result } from '../../kernel/index.js'
 
 export interface LevelRules {
   /** Level n needs levelStep * n * (n - 1) / 2 experience in total. */
@@ -29,4 +30,28 @@ export function awardExperience(
   }
   const statPoints = hero.statPoints + pointsPerLevel * (level - hero.level)
   return { ...hero, experience, level, statPoints }
+}
+
+/** Spends unassigned points for good. */
+export function assignPoints(
+  hero: Hero,
+  damage: number,
+  defense: number,
+): Result<Hero> {
+  const spent = damage + defense
+  const isAmount = (value: number) => Number.isInteger(value) && value >= 0
+  if (
+    !isAmount(damage) ||
+    !isAmount(defense) ||
+    spent < 1 ||
+    spent > hero.statPoints
+  ) {
+    return reject('ILLEGAL_ACTION', 'You cannot assign that many points')
+  }
+  return accept({
+    ...hero,
+    statPoints: hero.statPoints - spent,
+    damageBonus: hero.damageBonus + damage,
+    defenseBonus: hero.defenseBonus + defense,
+  })
 }

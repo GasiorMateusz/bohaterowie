@@ -24,6 +24,8 @@ function stack(
     id,
     side,
     unitTypeId: 'militia',
+    damage: 2,
+    defense: 1,
     count: 4,
     health: 10,
     position,
@@ -33,7 +35,7 @@ function stack(
 }
 
 /** A 6 by 6 field: our militia `A` may walk to (2,1) and (3,1); `B` is an enemy. */
-function battle(): BattleView {
+function battle(overrides: Partial<BattleView> = {}): BattleView {
   return {
     battleId: 'battle-1',
     round: 3,
@@ -41,6 +43,7 @@ function battle(): BattleView {
     status: 'active',
     viewerSide: 'attacker',
     log: [],
+    heroLevels: {},
     battlefield: { size: 6, impassable: [] },
     stacks: [
       stack('A', 'attacker', { x: 1, y: 1 }),
@@ -57,6 +60,7 @@ function battle(): BattleView {
         targets: [],
       },
     },
+    ...overrides,
   }
 }
 
@@ -116,6 +120,19 @@ describe('the battle bar', () => {
       modelOf({ ...noBattleSelection, stackId: 'A' }),
     )
     expect(bar.canRetreat).toBe(true)
+  })
+
+  it.each([
+    [
+      'both heroes',
+      { attacker: 4, defender: 2 },
+      'Your hero: level 4 · Enemy hero: level 2',
+    ],
+    ['no enemy hero', { attacker: 4 }, 'Your hero: level 4'],
+    ['no own hero', { defender: 2 }, 'Enemy hero: level 2'],
+  ])('shows the levels of %s', (_case, heroLevels, text) => {
+    const model = modelOf(noBattleSelection, battle({ heroLevels }))
+    expect(describeBattleBar(model).levelsText).toBe(text)
   })
 
   it('says that a retreating hero keeps its units and moves back', () => {

@@ -45,8 +45,9 @@ export function describeUnitDetails(
   if (balance !== undefined) {
     rows.push(
       { label: 'Health per unit', value: String(balance.health) },
-      { label: 'Damage', value: String(balance.damageStrength) },
-      { label: 'Defense', value: String(balance.defense) },
+      // From the server: the hero's bonus is not in the balance.
+      { label: 'Damage', value: String(stack.damage) },
+      { label: 'Defense', value: String(stack.defense) },
       { label: 'Speed', value: String(balance.speed) },
       { label: 'Initiative', value: String(balance.initiative) },
       { label: 'Attack', value: describeAttack(balance) },

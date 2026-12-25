@@ -17,6 +17,9 @@ export interface BattleStackView {
   count: number
   health: number
   position: Coord
+  /** Per unit, with the hero bonus and without the Defend bonus. */
+  damage: number
+  defense: number
   hasActed: boolean
   isDefending: boolean
 }
@@ -56,6 +59,8 @@ export interface BattleView {
     impassable: Coord[]
   }
   stacks: BattleStackView[]
+  /** Both heroes' levels; no entry for a garrison. */
+  heroLevels: Partial<Record<BattleSide, number>>
   /** Stack ids the viewer may command now. */
   canAct: string[]
   /** Opponent stacks that have not acted this round. */

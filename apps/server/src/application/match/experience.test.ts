@@ -110,3 +110,35 @@ describe('experience from formula fights', () => {
     ])
   })
 })
+
+describe('level points in formula fights', () => {
+  // 10 militia and 3 archers have strength 16; the guard has 6.
+  const guarded = (state: GameState, count: number): GameState => {
+    const objects = Object.fromEntries(
+      Object.entries(state.world.objects).map(([id, object]) => [
+        id,
+        object.kind === 'neutral'
+          ? { ...object, army: createArmy({ militia: count }) }
+          : object,
+      ]),
+    )
+    return { ...state, world: { ...state.world, objects } }
+  }
+  const fight = (damageBonus: number, defenseBonus: number) => {
+    const start = withHero(
+      guarded(againstGuard('N', createArmy({ militia: 10 })), 11),
+      'a1',
+      { damageBonus, defenseBonus },
+    )
+    return attack(start, [6, 6]).state.heroes.a1
+  }
+
+  it('loses without points against a stronger guard', () => {
+    expect(fight(0, 0)?.status).toBe('defeated')
+  })
+
+  it('wins when 10 points add 20% to its strength', () => {
+    // 10 × 120 = 1200 against 11 × 100 = 1100.
+    expect(fight(4, 6)?.status).toBe('active')
+  })
+})

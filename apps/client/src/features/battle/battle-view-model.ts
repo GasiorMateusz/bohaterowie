@@ -40,6 +40,7 @@ export interface BattleModel {
   status: BattleView['status']
   result: BattleView['result'] | null
   viewerSide: BattleView['viewerSide']
+  heroLevels: BattleView['heroLevels']
   actableStackIds: readonly string[]
   pendingOpponentStackIds: readonly string[]
   selected: BattleStackView | null
@@ -229,6 +230,7 @@ export function describeBattle(
     status: battle.status,
     result: battle.result ?? null,
     viewerSide: battle.viewerSide,
+    heroLevels: battle.heroLevels,
     actableStackIds: battle.canAct,
     pendingOpponentStackIds: battle.pendingOpponentStackIds,
     selected,

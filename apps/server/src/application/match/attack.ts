@@ -221,7 +221,7 @@ function attackGuard(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: null, position, army, hasHero: false },
+    { playerId: null, position, army, assignedPoints: null },
     rules,
   )
   if (result.winner !== 'attacker') {
@@ -266,18 +266,25 @@ function attackGarrison(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: ownerId, position, army: garrison, hasHero: false },
+    { playerId: ownerId, position, army: garrison, assignedPoints: null },
     rules,
   )
   const defended = updateTown(state, { ...town, garrison: result.defender })
   return settleAttacker(defended, attacker, result, rules)
 }
 
-function contender({ ownerId, position, army }: Hero): Contender {
+function contender({
+  ownerId,
+  position,
+  army,
+  damageBonus,
+  defenseBonus,
+}: Hero): Contender {
   if (position === null) {
     throw new Error('A hero that is not on the board cannot fight')
   }
-  return { playerId: ownerId, position, army, hasHero: true }
+  const assignedPoints = damageBonus + defenseBonus
+  return { playerId: ownerId, position, army, assignedPoints }
 }
 
 function settleAttacker(

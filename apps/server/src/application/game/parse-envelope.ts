@@ -105,6 +105,16 @@ function readCommand(
         ? { type: 'hero.buyBack', townId, heroId }
         : undefined
     }
+    case 'hero.assignPoints': {
+      const heroId = readId(fields.heroId)
+      const damage = readCount(fields.damage)
+      const defense = readCount(fields.defense)
+      return heroId !== undefined &&
+        damage !== undefined &&
+        defense !== undefined
+        ? { type: 'hero.assignPoints', heroId, damage, defense }
+        : undefined
+    }
     case 'battle.act': {
       const battleId = readId(fields.battleId)
       const stackId = readId(fields.stackId)

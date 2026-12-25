@@ -58,7 +58,8 @@ export function projectBattle(
       size: battle.battlefield.size,
       impassable: battle.battlefield.impassable.map(toCoord),
     },
-    stacks: battle.stacks.map((stack) => toStackView(stack)),
+    stacks: battle.stacks.map((stack) => toStackView(stack, profiles)),
+    heroLevels: battle.heroLevels,
     log: battle.log,
     canAct: ownActable.map((stack) => stack.id),
     pendingOpponentStackIds: battle.stacks
@@ -102,7 +103,12 @@ function legalOptions(
   return { moves: reachable.map(toCoord), targets }
 }
 
-function toStackView(stack: BattleStack): BattleStackView {
+function toStackView(
+  stack: BattleStack,
+  profiles: Readonly<Record<string, UnitCombatProfile>>,
+): BattleStackView {
+  const profile = profiles[stack.unitTypeId]
+  if (!profile) throw new Error(`No combat profile for ${stack.unitTypeId}`)
   return {
     id: stack.id,
     side: stack.side,
@@ -110,6 +116,8 @@ function toStackView(stack: BattleStack): BattleStackView {
     count: stack.count,
     health: stack.health,
     position: toCoord(stack.position),
+    damage: profile.damageStrength + stack.damageBonus,
+    defense: profile.defense + stack.defenseBonus,
     hasActed: stack.hasActed,
     isDefending: stack.isDefending,
   }

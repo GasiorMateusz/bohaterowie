@@ -1,4 +1,4 @@
-import type { Army, Coord, HeroId, UnitStack } from '@heroes/shared'
+import type { Army, Coord, Hero, HeroId, UnitStack } from '@heroes/shared'
 import {
   accept,
   createRandom,
@@ -31,6 +31,8 @@ interface Side {
   playerId: string
   army: Army
   defender: BattleDefender
+  /** Undefined for a garrison. */
+  hero: Hero | undefined
 }
 
 /**
@@ -84,6 +86,7 @@ export function startBattle(
       attackerStacks,
       field.start.attacker,
       profiles,
+      attacker,
     ),
     ...placeSide(
       battleId,
@@ -91,6 +94,7 @@ export function startBattle(
       defenderStacks,
       field.start.defender,
       profiles,
+      defender.hero,
     ),
   ]
   const started = startSchedule(stacks, profiles)
@@ -103,6 +107,10 @@ export function startBattle(
     schedule: started.schedule,
     rngState: random.state(),
     retreatBlocked: retreatBlocked(state, attacker.position, target),
+    heroLevels: {
+      attacker: attacker.level,
+      ...(defender.hero ? { defender: defender.hero.level } : {}),
+    },
   })
   // Neither hero may keep walking while the battle runs.
   const stopped =
@@ -143,6 +151,7 @@ function placeSide(
   units: readonly UnitStack[],
   starts: readonly HexCoord[],
   profiles: Readonly<Record<string, UnitCombatProfile>>,
+  hero: Hero | undefined,
 ): BattleStack[] {
   return units.map((unit, index) => {
     const start = starts[index]
@@ -158,6 +167,8 @@ function placeSide(
       count: unit.count,
       position: start,
       profile,
+      damageBonus: hero?.damageBonus ?? 0,
+      defenseBonus: hero?.defenseBonus ?? 0,
     })
   })
 }
@@ -173,6 +184,7 @@ function sideOfTarget(state: GameState, target: BattleTarget): Side {
     return {
       playerId: hero.ownerId,
       army: hero.army,
+      hero,
       defender: { kind: 'hero', playerId: hero.ownerId, heroId: hero.id },
     }
   }
@@ -180,6 +192,7 @@ function sideOfTarget(state: GameState, target: BattleTarget): Side {
   return {
     playerId: town.ownerId,
     army: town.garrison,
+    hero: undefined,
     defender: { kind: 'town', playerId: town.ownerId, townId: town.id },
   }
 }

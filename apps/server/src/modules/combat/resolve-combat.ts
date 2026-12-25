@@ -39,9 +39,13 @@ export function resolveCombat(
   attacker: Army,
   defender: Army,
   rules: CombatRules,
+  /** Multiplies the strength of each side; only the ratio matters. */
+  scale: { attacker: number; defender: number } = { attacker: 1, defender: 1 },
 ): CombatResult {
-  const attackerStrength = armyStrength(attacker, rules.unitStrength)
-  const defenderStrength = armyStrength(defender, rules.unitStrength)
+  const attackerStrength =
+    scale.attacker * armyStrength(attacker, rules.unitStrength)
+  const defenderStrength =
+    scale.defender * armyStrength(defender, rules.unitStrength)
 
   if (attackerStrength === defenderStrength) {
     const drawLoss = (count: number) =>

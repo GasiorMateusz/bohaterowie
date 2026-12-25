@@ -21,8 +21,11 @@ export interface Contender {
   playerId: PlayerId | null
   position: Coord
   army: Army
-  /** A garrison and neutral units have no hero, so they earn no experience. */
-  hasHero: boolean
+  /**
+   * The level points that the hero has assigned. Null without a hero: a
+   * garrison and neutral units earn no experience and get no bonus.
+   */
+  assignedPoints: number | null
 }
 
 export interface FightResult {
@@ -50,10 +53,15 @@ export function fight(
   const unitStrength = Object.fromEntries(
     Object.entries(units).map(([id, { strength }]) => [id, strength]),
   )
-  const result = resolveCombat(attacker.army, defender.army, {
-    ...combat,
-    unitStrength,
-  })
+  // Both sides are scaled from 100, so the loss ratio stays exact.
+  const scaleOf = ({ assignedPoints }: Contender) =>
+    100 + heroes.formulaBonusPercent * (assignedPoints ?? 0)
+  const result = resolveCombat(
+    attacker.army,
+    defender.army,
+    { ...combat, unitStrength },
+    { attacker: scaleOf(attacker), defender: scaleOf(defender) },
+  )
   // Only neutral units and camp guards belong to no player.
   const guardBonus =
     defender.playerId === null && result.winner === 'attacker'
@@ -77,7 +85,7 @@ export function fight(
     defender: percentFor('defender'),
   }
   const experienceOf = (contender: Contender): number | undefined => {
-    if (!contender.hasHero) return undefined
+    if (contender.assignedPoints === null) return undefined
     const side = contender === attacker ? 'attacker' : 'defender'
     return experienceFor(hitPointsLost, percent[side])
   }

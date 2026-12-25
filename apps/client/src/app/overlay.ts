@@ -54,8 +54,24 @@ export function mountOverlay(
   const mapNotices = createNotices(controls)
   const selection = createSelectionPanel({
     run(action) {
-      if (action.kind === 'openTown') ui.openTown()
-      else ui.openExchange(action.heroId, action.target)
+      switch (action.kind) {
+        case 'openTown':
+          ui.openTown()
+          break
+        case 'exchange':
+          ui.openExchange(action.heroId, action.target)
+          break
+        case 'assignPoints': {
+          const { heroId, damage, defense } = action
+          controls.send({
+            type: 'hero.assignPoints',
+            heroId,
+            damage,
+            defense,
+          })
+          break
+        }
+      }
     },
     close: () => ui.clearSelection(),
   })

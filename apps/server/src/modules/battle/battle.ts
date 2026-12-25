@@ -54,6 +54,8 @@ export interface Battle {
   routeOrder: string[]
   /** Sides whose hero stands in a town, so they cannot retreat. */
   retreatBlocked: BattleSide[]
+  /** Hero levels at the start; no entry for a garrison. */
+  heroLevels: Partial<Record<BattleSide, number>>
   /** Every event so far, oldest first. */
   log: BattleEvent[]
   rngState: string
@@ -73,6 +75,7 @@ export function createBattle(options: {
   /** RNG state after the battlefield was generated. */
   rngState: string
   retreatBlocked?: BattleSide[]
+  heroLevels?: Partial<Record<BattleSide, number>>
 }): Battle {
   return {
     id: options.id,
@@ -86,6 +89,7 @@ export function createBattle(options: {
     result: null,
     routeOrder: [],
     retreatBlocked: options.retreatBlocked ?? [],
+    heroLevels: options.heroLevels ?? {},
     log: [],
     rngState: options.rngState,
   }
