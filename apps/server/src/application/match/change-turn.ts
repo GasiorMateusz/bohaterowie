@@ -27,6 +27,7 @@ export function changeTurnWhenDone(
       return {
         ...state,
         turns: change.state,
+        trails: {},
         players: mapValues(state.players, (player) => ({
           ...player,
           resources: gain(player.resources, balance.dailyIncome),

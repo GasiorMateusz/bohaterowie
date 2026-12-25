@@ -82,6 +82,7 @@ export function createMatch(
     routeOrder: [],
     battle: null,
     battleQueue: [],
+    trails: {},
     result: null,
   }
 }

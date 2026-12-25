@@ -177,6 +177,7 @@ function createState(
     routeOrder: [],
     battle: null,
     battleQueue: [],
+    trails: {},
     result: null,
   }
 }

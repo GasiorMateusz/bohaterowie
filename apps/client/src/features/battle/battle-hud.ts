@@ -67,7 +67,7 @@ function hintOf(model: BattleModel): string {
     case 'defend':
       return 'Defend until the next activation.'
     case 'retreat':
-      return 'Retreat: the battle ends and your hero is defeated.'
+      return 'Retreat: the battle ends. Your hero keeps its units and moves back.'
   }
 }
 

@@ -118,6 +118,16 @@ describe('the battle bar', () => {
     expect(bar.canRetreat).toBe(true)
   })
 
+  it('says that a retreating hero keeps its units and moves back', () => {
+    const selection = chooseBattleAction(
+      { ...noBattleSelection, stackId: 'A' },
+      'retreat',
+    )
+    expect(describeBattleBar(modelOf(selection)).hint).toBe(
+      'Retreat: the battle ends. Your hero keeps its units and moves back.',
+    )
+  })
+
   it('names the chosen move and lets the player confirm or cancel it', () => {
     const chosen = tapBattle(
       battle(),

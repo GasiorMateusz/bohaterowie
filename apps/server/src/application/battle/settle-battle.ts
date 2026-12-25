@@ -14,13 +14,15 @@ import {
   experienceFor,
   toArmy,
 } from '../../modules/heroes/index.js'
-import { objectAt } from '../../modules/world/index.js'
+import { coordKey, objectAt } from '../../modules/world/index.js'
 import { enterTile } from '../match/consequences.js'
 import {
   endMatch,
+  heroPositions,
   loseHero,
   requireHero,
   requireTown,
+  retreatHero,
   updateHero,
   updateTown,
   type GameState,
@@ -34,8 +36,8 @@ import { combatProfiles } from './combat-profiles.js'
 
 /**
  * Settles a finished battle (data-model.md "Settlement result"). Survivors go
- * back to their hero or garrison, wounded ones healed. A wiped hero is removed.
- * The winning attacker takes the tile; a town falls to the attacker that beats
+ * back to their hero or garrison, wounded ones healed. A wiped hero is removed,
+ * and a retreating hero moves back. The winning attacker takes a free tile; a town falls to the attacker that beats
  * its garrison. A hero that wins on a town tile starts the garrison fight next.
  */
 export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
@@ -50,10 +52,12 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
 
   const lost = hitPointsLost(battle, [attackerBefore, defenderBefore], rules)
   const { winner } = battle.result
+  const retreated = retreatingSide(battle)
   const percentFor = (side: BattleSide) => {
-    const { drawPercent, winPercent } = rules.balance.heroes
+    const { drawPercent, winPercent, retreatPercent } = rules.balance.heroes
     if (winner === null) return drawPercent
-    return winner === side ? winPercent : 0
+    if (winner === side) return winPercent
+    return retreated === side ? retreatPercent : 0
   }
   const experience = {
     attacker: experienceFor(lost, percentFor('attacker')),
@@ -69,6 +73,13 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   next = reward(next, attackerHeroId, lost, percentFor('attacker'))
   if (battle.defender.kind === 'hero') {
     next = reward(next, battle.defender.heroId, lost, percentFor('defender'))
+  }
+
+  // Before the winner advances, so that the tile it left counts as free.
+  if (retreated === 'attacker') {
+    next = retreatHero(next, attackerHeroId, retreated, rules)
+  } else if (retreated === 'defender' && battle.defender.kind === 'hero') {
+    next = retreatHero(next, battle.defender.heroId, retreated, rules)
   }
 
   if (battle.result.winner === 'attacker') {
@@ -102,7 +113,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
 
 /**
  * The health of all units before the battle minus what the stacks still have.
- * Partial damage counts; overkill and a retreating side's survivors do not.
+ * Partial damage counts; overkill and surviving units do not.
  */
 function hitPointsLost(
   battle: Battle,
@@ -133,7 +144,7 @@ function reward(
     : state
 }
 
-/** A retreat leaves the retreating side with no units. */
+/** The side that gave up the battle and so lost it; null without a retreat. */
 function retreatingSide(battle: Battle): BattleSide | null {
   const result = battle.result
   if (result?.reason !== 'retreat' || result.winner === null) return null
@@ -141,7 +152,6 @@ function retreatingSide(battle: Battle): BattleSide | null {
 }
 
 function survivors(battle: Battle, side: BattleSide): Army {
-  if (retreatingSide(battle) === side) return toArmy([])
   return toArmy(
     battle.stacks
       .filter((stack) => stack.side === side && stack.count > 0)
@@ -195,6 +205,8 @@ function conquer(
   }
   const tile = requireHero(before, defender.heroId).position
   if (tile === null) throw new Error('A defending hero must stand on the board')
+  // A retreating defender that found no way out still holds the tile.
+  if (heroPositions(next).has(coordKey(tile))) return next
   const onTown = objectAt(before.world, tile)?.value
   if (
     onTown?.kind === 'town' &&

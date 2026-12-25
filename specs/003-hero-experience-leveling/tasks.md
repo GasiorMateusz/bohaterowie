@@ -45,13 +45,13 @@
 
 **Depends on**: US1.
 
-- [ ] T013 [US2] Write tests in `server/application/match/retreat.test.ts` (research.md section 6): attacker walks its trail back by entry cost up to `heroes.retreatMovement`; defender or empty trail takes one random direction, up to 4 steps, same result for the same RNG state; stops before map edge, impassable tile, hero or map object; no legal step stays; remaining movement unchanged; trail cleared at turn change and on hero defeat
-- [ ] T014 [US2] Add `trails: Record<HeroId, Coord[]>` to `GameState` in `server/application/match/game-state.ts`, initialise it in `create-match.ts` and test fixtures, record the left tile in `enter-tile.ts`, clear it in `change-turn.ts` and `lose-hero.ts`
-- [ ] T015 [US2] Implement `retreatHero(state, heroId, side, rules)` in `server/application/match/retreat.ts`, using and writing back `state.rngState`, exploring from each tile passed; export it from `server/application/match/consequences.ts`
-- [ ] T016 [US2] Write tests in `server/application/battle/battle-flow.test.ts`: retreat keeps survivors and gives the loser `floor(lost × 0.8)`; retreat with 0 lost gives 0; annihilated loser gets 0; winning attacker takes the tile only if free; a queued attack on a hero that moved away is dropped as `notAdjacent`; update the old expectations that a retreating hero is defeated
-- [ ] T017 [US2] In `server/application/battle/settle-battle.ts`, keep the retreating side's survivors, award `heroes.retreatPercent`, move the retreating hero before `conquer`, and skip entering an occupied tile
-- [ ] T018 [US2] Check `server/application/match/conservation.test.ts`, `server/tests/integration/battle.test.ts` and `server/tests/integration/support/play-battles.ts` against the new retreat result and update what assumes a removed hero
-- [ ] T019 [P] [US2] Update the retreat confirmation hint in `client/features/battle/battle-hud.ts` to say the hero keeps its units and moves back, with a case in `client/features/battle/battle-hud.test.ts`
+- [x] T013 [US2] Write tests in `server/application/match/retreat.test.ts` (research.md section 6): attacker walks its trail back by entry cost up to `heroes.retreatMovement`; defender or empty trail takes one random direction, up to 4 steps, same result for the same RNG state; stops before map edge, impassable tile, hero or map object; no legal step stays; remaining movement unchanged; trail cleared at turn change and on hero defeat
+- [x] T014 [US2] Add `trails: Record<HeroId, Coord[]>` to `GameState` in `server/application/match/game-state.ts`, initialise it in `create-match.ts` and test fixtures, record the left tile in `enter-tile.ts`, clear it in `change-turn.ts` and `lose-hero.ts`
+- [x] T015 [US2] Implement `retreatHero(state, heroId, side, rules)` in `server/application/match/retreat.ts`, using and writing back `state.rngState`, exploring from each tile passed; export it from `server/application/match/consequences.ts`
+- [x] T016 [US2] Write tests in `server/application/battle/battle-flow.test.ts`: retreat keeps survivors and gives the loser `floor(lost × 0.8)`; retreat with 0 lost gives 0; annihilated loser gets 0; winning attacker takes the tile only if free; a queued attack on a hero that moved away is dropped as `notAdjacent`; update the old expectations that a retreating hero is defeated
+- [x] T017 [US2] In `server/application/battle/settle-battle.ts`, keep the retreating side's survivors, award `heroes.retreatPercent`, move the retreating hero before `conquer`, and skip entering an occupied tile
+- [x] T018 [US2] Check `server/application/match/conservation.test.ts`, `server/tests/integration/battle.test.ts` and `server/tests/integration/support/play-battles.ts` against the new retreat result and update what assumes a removed hero
+- [x] T019 [P] [US2] Update the retreat confirmation hint in `client/features/battle/battle-hud.ts` to say the hero keeps its units and moves back, with a case in `client/features/battle/battle-hud.test.ts`
 
 **Checkpoint**: US1 and US2 work.
 
