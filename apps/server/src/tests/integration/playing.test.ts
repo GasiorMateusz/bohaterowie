@@ -1,5 +1,5 @@
 import type {
-  CombatResolvedMessage,
+  BattleEndedMessage,
   Coord,
   TileView,
   VisibleEnemyView,
@@ -14,6 +14,7 @@ import {
 import { defaultBalance } from '../../config/balance.js'
 import { drawMatch, path, withMilitia } from '../support/match-fixture.js'
 import { eventually } from './support/eventually.js'
+import { playBattlesOverWire } from './support/play-battles.js'
 import { joinGame, startMatch, type TestClient } from './support/test-client.js'
 import { startServerWith, type TestServer } from './support/test-server.js'
 
@@ -38,10 +39,17 @@ function enemiesOf(client: TestClient): VisibleEnemyView[] {
   return JSON.parse(client.view?.visibleEnemies ?? '[]')
 }
 
-function combatOf(client: TestClient, index: number): CombatResolvedMessage {
-  const message = client.messages[index]
-  if (message?.type !== 'combat.resolved') {
-    throw new Error(`Message ${index} does not report a fight`)
+/** Messages that report outcomes; stale-view refusals are not outcomes. */
+function outcomesOf(client: TestClient) {
+  return client.messages.filter(
+    (message) => message.type !== 'command.rejected',
+  )
+}
+
+function endedOf(client: TestClient, index: number): BattleEndedMessage {
+  const message = outcomesOf(client)[index]
+  if (message?.type !== 'battle.ended') {
+    throw new Error(`Message ${index} does not end a battle`)
   }
   return message
 }
@@ -55,13 +63,20 @@ async function step(owner: TestClient, target: Coord): Promise<void> {
   })
 }
 
+/** Sends a route; a command decided on a view that has moved on is sent again. */
 async function order(owner: TestClient, route: Coord[]): Promise<void> {
   const { id } = heroOf(owner)
-  owner.send({ type: 'hero.move', heroId: id, path: route })
-  await eventually(
-    'the route is accepted',
-    () => heroOf(owner).activePath?.length === route.length,
-  )
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const requestId = owner.send({ type: 'hero.move', heroId: id, path: route })
+    await eventually(
+      'the route is accepted or refused',
+      () =>
+        heroOf(owner).activePath?.length === route.length ||
+        owner.rejections(requestId).length > 0,
+    )
+    if (heroOf(owner).activePath?.length === route.length) return
+  }
+  throw new Error('The route was refused again and again')
 }
 
 /** A route over open tiles without objects, never back to a used tile. */
@@ -209,7 +224,7 @@ it('shows a hero to the opponent as soon as it comes into sight', async () => {
 /** What the client already shows at the moment when each message arrives. */
 function recordViewsAtMessages(client: TestClient) {
   const views: { hero: unknown; result: string | undefined }[] = []
-  for (const type of ['combat.resolved', 'match.ended']) {
+  for (const type of ['battle.ended', 'match.ended']) {
     client.room.onMessage(type, () => {
       const [hero] = client.ownPlayer.heroes
       views.push({
@@ -240,27 +255,36 @@ it('reports a hero fight and a capture to both players', async () => {
   const viewsOfSecond = recordViewsAtMessages(second)
   const messagesArrive = (count: number) =>
     eventually(`both players have ${count} messages`, () =>
-      [first, second].every(({ messages }) => messages.length === count),
+      [first, second].every((client) => outcomesOf(client).length === count),
     )
 
   await order(first, path([3, 3]))
-  await step(first, { x: 3, y: 3 })
+  // The step onto the enemy hero starts the battle; the hero does not move.
+  server.clock.advance(defaultBalance.stepIntervalMs)
+  await eventually('the battle starts', () => Boolean(first.view?.battle))
+  await playBattlesOverWire(server, [first, second])
   await messagesArrive(1)
-  // 40 * 0.8 * 10 / 40 = 8 of the winner, and everything of the loser.
-  const own = [{ unitTypeId: 'militia', count: 8 }]
-  const enemy = [{ unitTypeId: 'militia', count: 10 }]
-  const { combatId } = combatOf(first, 0)
+  // The attacker loses one militia; the ten defenders all fall.
+  const { battleId } = endedOf(first, 0)
   const fight = {
-    type: 'combat.resolved',
-    combatId,
-    winnerId,
-    continuation: 'stopped',
+    type: 'battle.ended',
+    battleId,
+    winner: 'attacker',
+    reason: 'annihilation',
   }
-  expect(first.messages).toEqual([
-    { ...fight, outcome: 'win', ownLosses: own, enemyLosses: enemy },
+  expect(outcomesOf(first)).toEqual([
+    {
+      ...fight,
+      ownLosses: [{ unitTypeId: 'militia', count: 1 }],
+      enemyLosses: [{ unitTypeId: 'militia', count: 10 }],
+    },
   ])
-  expect(second.messages).toEqual([
-    { ...fight, outcome: 'loss', ownLosses: enemy, enemyLosses: own },
+  expect(outcomesOf(second)).toEqual([
+    {
+      ...fight,
+      ownLosses: [{ unitTypeId: 'militia', count: 10 }],
+      enemyLosses: [{ unitTypeId: 'militia', count: 1 }],
+    },
   ])
   await eventually(
     'the loser sees its hero defeated',
@@ -272,39 +296,44 @@ it('reports a hero fight and a capture to both players', async () => {
 
   await order(first, path([4, 4], [5, 5]))
   await step(first, { x: 4, y: 4 })
-  await step(first, { x: 5, y: 5 })
+  // The step onto the town starts the battle with its garrison.
+  server.clock.advance(defaultBalance.stepIntervalMs)
+  await eventually('the siege starts', () => Boolean(first.view?.battle))
+  await playBattlesOverWire(server, [first, second])
   await messagesArrive(3)
   const garrison = [
-    { unitTypeId: 'militia', count: 5 },
     { unitTypeId: 'archer', count: 2 },
+    { unitTypeId: 'militia', count: 5 },
   ]
-  // The owner of the town has no hero left that could see the attacker.
-  expect(combatOf(second, 1)).toEqual({
-    type: 'combat.resolved',
-    combatId: combatOf(first, 1).combatId,
-    outcome: 'loss',
-    winnerId,
-    ownLosses: garrison,
-    continuation: 'stopped',
-  })
-  expect(combatOf(first, 1)).toMatchObject({
-    outcome: 'win',
-    winnerId,
+  // The attacker lost nothing; the garrison is reported to both players.
+  const siege = endedOf(first, 1)
+  expect(siege).toEqual({
+    type: 'battle.ended',
+    battleId: siege.battleId,
+    winner: 'attacker',
+    reason: 'annihilation',
+    ownLosses: [],
     enemyLosses: garrison,
+  })
+  expect(endedOf(second, 1)).toEqual({
+    ...siege,
+    ownLosses: garrison,
+    enemyLosses: [],
   })
   const ended = { type: 'match.ended', result: { winnerId, reason: 'town' } }
   for (const client of [first, second]) {
-    expect(client.messages[2]).toEqual(ended)
+    expect(outcomesOf(client)[2]).toEqual(ended)
     expect(JSON.parse(client.view?.result ?? '')).toEqual(ended.result)
   }
 
-  // Each message follows the state that it is about. The winner of the second
-  // fight has lost floor(32 * 0.8 * 9 / 32) = 7 more.
+  // The attacker keeps the 39 militia that survived the first fight, and the
+  // siege costs it nothing. The siege and the match end come from one
+  // transition, so the view already holds the result when the siege arrives.
   const result = JSON.stringify(ended.result)
   expect(viewsOfFirst).toEqual([
-    { hero: ['active', 32], result: '' },
-    { hero: ['active', 25], result },
-    { hero: ['active', 25], result },
+    { hero: ['active', 39], result: '' },
+    { hero: ['active', 39], result },
+    { hero: ['active', 39], result },
   ])
   expect(viewsOfSecond).toEqual([
     { hero: ['defeated', undefined], result: '' },

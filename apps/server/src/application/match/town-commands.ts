@@ -1,8 +1,9 @@
 import type { PlayerId } from '@heroes/shared'
-import { accept, type Result } from '../../kernel/index.js'
+import { accept, reject, type Result } from '../../kernel/index.js'
 import { hireHero, recruit } from '../../modules/settlement/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules } from './match-types.js'
+import { lockedHeroIds, lockedTownIds } from '../battle/index.js'
 import { checkTurnIsOpen, ownHero, ownTown } from './ownership.js'
 import {
   heroesOf,
@@ -23,6 +24,9 @@ export function recruitUnits(
   if (!town.ok) return town
   const turn = checkTurnIsOpen(state, playerId)
   if (!turn.ok) return turn
+  if (lockedTownIds(state).has(townId)) {
+    return reject('ILLEGAL_ACTION', 'This town is under siege')
+  }
 
   const player = requirePlayer(state, playerId)
   const bought = recruit(town.value, player.resources, order, balance.units)
@@ -49,6 +53,9 @@ export function hire(
   if (!owned.ok) return owned
   const turn = checkTurnIsOpen(state, playerId)
   if (!turn.ok) return turn
+  if (lockedTownIds(state).has(townId) || lockedHeroIds(state).has(heroId)) {
+    return reject('ILLEGAL_ACTION', 'This town or hero is in a battle')
+  }
 
   const { balance } = rules
   const player = requirePlayer(state, playerId)

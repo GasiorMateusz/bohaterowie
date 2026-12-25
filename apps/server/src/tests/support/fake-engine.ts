@@ -158,7 +158,7 @@ function createState(
     matchId,
     phase: 'active',
     mapSeed: 1,
-    rngState: '',
+    rngState: '00000001',
     world: { size: mapSize, tiles: [], objects: {} },
     turns: startTurns(playerIds),
     players: {

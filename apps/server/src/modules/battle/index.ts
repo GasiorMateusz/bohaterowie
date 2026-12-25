@@ -6,6 +6,7 @@ export {
   type HexCoord,
 } from './hex-geometry.js'
 export { isPassable, type Battlefield } from './battlefield.js'
+export { occupiedBy } from './battle-state.js'
 export {
   generateBattlefield,
   type GeneratedBattlefield,

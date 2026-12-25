@@ -7,6 +7,7 @@ import {
   testRules as rules,
   withMilitia,
 } from '../../tests/support/match-fixture.js'
+import { playBattles } from '../../tests/support/battle-play.js'
 import {
   advance,
   move,
@@ -14,14 +15,28 @@ import {
   ready,
   tick,
 } from '../../tests/support/play-match.js'
+import { createArmy } from '../../modules/heroes/index.js'
 import { endByDisconnect, projectPlayer, type GameState } from './index.js'
 
 const map = ['A.......', ...Array<string>(6).fill('........'), '.......B']
 /** a1 and b1 stand in front of the enemy town and are strong enough. */
-const start = withMilitia(
-  drawMatch({ map, heroes: { a1: [6, 6], b1: [1, 1], b2: [3, 5] } }),
-  { a1: 50, b1: 50 },
+// The towns have no garrison, so that a capture ends the match at once.
+const start = withEmptyGarrisons(
+  withMilitia(
+    drawMatch({ map, heroes: { a1: [6, 6], b1: [1, 1], b2: [3, 5] } }),
+    { a1: 50, b1: 50 },
+  ),
 )
+
+function withEmptyGarrisons(state: GameState): GameState {
+  const towns = Object.fromEntries(
+    Object.entries(state.towns).map(([id, town]) => [
+      id,
+      { ...town, garrison: createArmy({}) },
+    ]),
+  )
+  return deepFreeze({ ...state, towns })
+}
 
 function inLastTurn(state: GameState): GameState {
   const turns = { ...state.turns, turn: rules.balance.turnLimit, week: 3 }
@@ -91,12 +106,14 @@ describe('the turn limit', () => {
     )
     const waiting = nextTurn(move(field, 'a1', path([5, 4])))
     expect(waiting.phase).toBe('active')
-    const { state, messages } = tick(waiting)
+    // The fight is a battle; the turn ends only when it has been played out.
+    const { state, messages } = playBattles(tick(waiting).state)
     expect(messages).toHaveLength(2)
     expect(state.result).toEqual({
       winnerId: 'a',
       reason: 'turn_limit',
-      scoreByPlayer: { a: 40, b: 37 },
+      // Battle losses differ from the old formula: a keeps one more unit.
+      scoreByPlayer: { a: 41, b: 37 },
     })
   })
 })
@@ -119,7 +136,8 @@ describe('the first end condition', () => {
       position: start.heroes[second]?.position,
       movementRemaining: 8,
     })
-    expect(messages).toHaveLength(2)
+    // No garrison, so the capture is no fight and no report.
+    expect(messages).toEqual([])
   })
 
   it('stops the heroes that would move later in the same step', () => {

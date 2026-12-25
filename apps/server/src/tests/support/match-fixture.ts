@@ -85,7 +85,7 @@ export function drawMatch({
     matchId: 'match',
     phase: 'active',
     mapSeed: 0,
-    rngState: '',
+    rngState: '00000001',
     world,
     turns: startTurns(playerIds),
     players: Object.fromEntries(players.map((player) => [player.id, player])),

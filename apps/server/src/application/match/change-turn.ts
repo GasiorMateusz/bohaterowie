@@ -1,4 +1,5 @@
 import { gain } from '../../modules/economy/index.js'
+import { isBattleBusy } from '../battle/index.js'
 import { renewMovement } from '../../modules/heroes/index.js'
 import { growRecruits } from '../../modules/settlement/index.js'
 import { changeTurn } from '../../modules/turns/index.js'
@@ -17,7 +18,8 @@ export function changeTurnWhenDone(
   { balance }: MatchRules,
 ): GameState {
   if (state.phase === 'ended') return state
-  const change = changeTurn(state.turns, state.routeOrder.length > 0, balance)
+  const busy = state.routeOrder.length > 0 || isBattleBusy(state)
+  const change = changeTurn(state.turns, busy, balance)
   switch (change.kind) {
     case 'waiting':
       return state

@@ -4,6 +4,7 @@ import { exchange, type ExchangeSide } from '../../modules/heroes/index.js'
 import { distance } from '../../modules/world/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules } from './match-types.js'
+import { lockedHeroIds, lockedTownIds } from '../battle/index.js'
 import { checkTurnIsOpen, ownHero, ownTown } from './ownership.js'
 import { updateHero, updateTown } from './state-access.js'
 
@@ -21,6 +22,9 @@ export function exchangeArmies(
   if (!target.ok) return target
   const turn = checkTurnIsOpen(state, playerId)
   if (!turn.ok) return turn
+  if (isInBattle(state, source.value) || isInBattle(state, target.value)) {
+    return reject('ILLEGAL_ACTION', 'An army in a battle cannot be exchanged')
+  }
   const meeting = checkMeeting(source.value, target.value)
   if (!meeting.ok) return meeting
 
@@ -93,4 +97,10 @@ function updateParticipant(
         inventory: inventory ?? participant.hero.inventory,
       })
     : updateTown(state, { ...participant.town, garrison: army })
+}
+
+function isInBattle(state: GameState, side: Participant): boolean {
+  return side.kind === 'hero'
+    ? lockedHeroIds(state).has(side.hero.id)
+    : lockedTownIds(state).has(side.town.id)
 }

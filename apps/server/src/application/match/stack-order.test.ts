@@ -5,6 +5,7 @@ import {
   path,
   testRules as rules,
 } from '../../tests/support/match-fixture.js'
+import { playBattles } from '../../tests/support/battle-play.js'
 import { advance, execute, move, tick } from '../../tests/support/play-match.js'
 import { projectPlayer, type GameState } from './index.js'
 
@@ -71,12 +72,18 @@ it('hides an earlier exchange in the losses of a fight', () => {
     map,
     heroes: { a1: [5, 5], a2: [4, 5], b1: [6, 6] },
   })
+  // The fight is a battle, so its report comes when the battle has been played out.
   const messagesToB = (state: GameState) =>
-    tick(move(state, 'b1', path([5, 5]))).messages.filter(
+    playBattles(tick(move(state, 'b1', path([5, 5]))).state).messages.filter(
       ({ playerId }) => playerId === 'b',
     )
   const quiet = messagesToB(start)
-  expect(quiet[0]?.message.enemyLosses).toHaveLength(2)
+  expect(quiet[0]?.message).toMatchObject({ type: 'battle.ended' })
+  expect(quiet[0]?.message).toMatchObject({ enemyLosses: expect.any(Array) })
+  expect(
+    quiet[0]?.message.type === 'battle.ended' &&
+      quiet[0].message.enemyLosses.length,
+  ).toBeGreaterThan(0)
   const busy = messagesToB(giveAndTakeBack(start, hero('a1'), hero('a2'), 10))
   expect(JSON.stringify(busy)).toBe(JSON.stringify(quiet))
 })

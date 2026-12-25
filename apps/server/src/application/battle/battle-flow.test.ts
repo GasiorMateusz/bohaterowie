@@ -141,8 +141,8 @@ describe('battle application', () => {
     })
     expect(forA?.message).toMatchObject({
       enemyLosses: [
-        { unitTypeId: 'militia', count: 10 },
         { unitTypeId: 'archer', count: 3 },
+        { unitTypeId: 'militia', count: 10 },
       ],
     })
   })

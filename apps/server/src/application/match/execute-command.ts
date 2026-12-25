@@ -1,5 +1,6 @@
 import type { PlayerId } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
+import { actInBattle } from '../battle/index.js'
 import { markReady } from '../../modules/turns/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
 import { endBySurrender } from './end-match.js'
@@ -16,6 +17,15 @@ export function executeCommand(
   command: MatchCommand,
   rules: MatchRules,
 ): Result<MatchUpdate> {
+  if (command.type === 'battle.act') {
+    const update = actInBattle(state, playerId, command, rules)
+    return update.ok
+      ? accept({
+          state: changeTurnWhenDone(update.value.state, rules),
+          messages: update.value.messages,
+        })
+      : update
+  }
   const next = apply(state, playerId, command, rules)
   return next.ok ? accept({ state: next.value, messages: [] }) : next
 }
@@ -40,8 +50,7 @@ function apply(
     case 'hero.buyBack':
       return hire(state, playerId, command, rules)
     case 'battle.act':
-      // Battles are wired in a later step of the tactical combat plan.
-      return reject('INVALID_PHASE', 'No battle is running')
+      return reject('INVALID_PHASE', 'Battle commands are handled separately')
   }
 }
 

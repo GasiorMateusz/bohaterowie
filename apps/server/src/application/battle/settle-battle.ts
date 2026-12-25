@@ -179,9 +179,15 @@ function message(
 
 /** Units lost between two armies, by type, for types that lost any. */
 function losses(before: Army, after: Army): UnitStack[] {
-  return before.stacks.flatMap(({ unitTypeId, count }) => {
-    const left =
-      after.stacks.find((stack) => stack.unitTypeId === unitTypeId)?.count ?? 0
-    return count > left ? [{ unitTypeId, count: count - left }] : []
-  })
+  // Sorted by unit type, so that the report does not depend on army order.
+  return before.stacks
+    .flatMap(({ unitTypeId, count }) => {
+      const left =
+        after.stacks.find((stack) => stack.unitTypeId === unitTypeId)?.count ??
+        0
+      return count > left ? [{ unitTypeId, count: count - left }] : []
+    })
+    .sort((a, b) =>
+      a.unitTypeId < b.unitTypeId ? -1 : a.unitTypeId > b.unitTypeId ? 1 : 0,
+    )
 }

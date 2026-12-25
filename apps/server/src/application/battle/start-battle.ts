@@ -1,4 +1,4 @@
-import type { Army, HeroId } from '@heroes/shared'
+import type { Army, HeroId, UnitStack } from '@heroes/shared'
 import {
   accept,
   createRandom,
@@ -20,7 +20,7 @@ import type {
   GameState,
   MatchRules,
 } from '../match/consequences.js'
-import { requireHero, requireTown } from '../match/consequences.js'
+import { requireHero, requireTown, updateHero } from '../match/consequences.js'
 import { combatProfiles } from './combat-profiles.js'
 
 /** One side of a battle as it stands before it starts. */
@@ -58,11 +58,15 @@ export function startBattle(
   }
 
   const random = createRandom(seed)
+  // Stacks are placed in a fixed order, so the layout does not depend on the
+  // order in which an army happened to collect its units.
+  const attackerStacks = canonicalStacks(attacker.army)
+  const defenderStacks = canonicalStacks(defender.army)
   const field = generateBattlefield(
     {
       size: rules.balance.battle.battlefieldSize,
-      attackerCount: attacker.army.stacks.length,
-      defenderCount: defender.army.stacks.length,
+      attackerCount: attackerStacks.length,
+      defenderCount: defenderStacks.length,
     },
     random,
   )
@@ -72,14 +76,14 @@ export function startBattle(
     ...placeSide(
       battleId,
       'attacker',
-      attacker.army,
+      attackerStacks,
       field.start.attacker,
       profiles,
     ),
     ...placeSide(
       battleId,
       'defender',
-      defender.army,
+      defenderStacks,
       field.start.defender,
       profiles,
     ),
@@ -94,17 +98,26 @@ export function startBattle(
     schedule: started.schedule,
     rngState: random.state(),
   })
-  return accept({ ...state, battle, rngState: random.state() })
+  // Neither hero may keep walking while the battle runs.
+  const stopped =
+    target.kind === 'hero' ? stopRoute(state, target.heroId) : state
+  return accept({ ...stopped, battle, rngState: random.state() })
+}
+
+function canonicalStacks(army: Army): UnitStack[] {
+  return [...army.stacks].sort((a, b) =>
+    a.unitTypeId < b.unitTypeId ? -1 : a.unitTypeId > b.unitTypeId ? 1 : 0,
+  )
 }
 
 function placeSide(
   battleId: string,
   side: 'attacker' | 'defender',
-  army: Army,
+  units: readonly UnitStack[],
   starts: readonly HexCoord[],
   profiles: Readonly<Record<string, UnitCombatProfile>>,
 ): BattleStack[] {
-  return army.stacks.map((unit, index) => {
+  return units.map((unit, index) => {
     const start = starts[index]
     if (start === undefined) {
       throw new Error('Not enough start hexes for the armies')
@@ -120,6 +133,11 @@ function placeSide(
       profile,
     })
   })
+}
+
+function stopRoute(state: GameState, heroId: HeroId): GameState {
+  const hero = requireHero(state, heroId)
+  return updateHero(state, { ...hero, activePath: null })
 }
 
 function sideOfTarget(state: GameState, target: BattleTarget): Side {
