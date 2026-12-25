@@ -1,6 +1,10 @@
 import type Phaser from 'phaser'
 import { tileCenter, tileSize } from './camera-framing.js'
-import { markerTextureKeys, tileTextureKeys } from './map-assets.js'
+import {
+  markerTextureKeys,
+  tileTextureKeys,
+  pickTileVariant,
+} from './map-assets.js'
 import type { OverlayDrawing, RouteDrawing } from './overlay-drawing.js'
 import type {
   MapDrawing,
@@ -117,8 +121,11 @@ export class MapRenderer {
       const left = coord.x * tileSize
       const top = coord.y * tileSize
       const side = tileSize - tileGap
-      const textureKey = tileTextureKeys[look]
-      if (this.#hasTexture(textureKey)) {
+      const textureKey = pickTileVariant(
+        tileTextureKeys(look).filter((key) => this.#hasTexture(key)),
+        coord,
+      )
+      if (textureKey !== undefined) {
         const image = this.#scene.add
           .image(left, top, textureKey)
           .setOrigin(0)
