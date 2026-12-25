@@ -7,7 +7,11 @@ import type {
   TownId,
 } from '@heroes/shared'
 import { gain } from '../../modules/economy/index.js'
-import { addUnits, countUnits } from '../../modules/heroes/index.js'
+import {
+  addUnits,
+  awardExperience,
+  countUnits,
+} from '../../modules/heroes/index.js'
 import {
   coordKey,
   movementCostAt,
@@ -171,11 +175,14 @@ function attackHero(
   const defended =
     result.winner === 'attacker'
       ? loseHero(state, defender)
-      : updateHero(state, {
-          ...defender,
-          army: result.defender,
-          activePath: null,
-        })
+      : updateHero(
+          state,
+          awardExperience(
+            { ...defender, army: result.defender, activePath: null },
+            result.hitPointsLost,
+            result.percent.defender,
+          ),
+        )
   return settleAttacker(defended, attacker, result)
 }
 
@@ -213,7 +220,7 @@ function attackGuard(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: null, position, army },
+    { playerId: null, position, army, hasHero: false },
     rules,
   )
   if (result.winner !== 'attacker') {
@@ -257,7 +264,7 @@ function attackGarrison(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: ownerId, position, army: garrison },
+    { playerId: ownerId, position, army: garrison, hasHero: false },
     rules,
   )
   const defended = updateTown(state, { ...town, garrison: result.defender })
@@ -268,19 +275,26 @@ function contender({ ownerId, position, army }: Hero): Contender {
   if (position === null) {
     throw new Error('A hero that is not on the board cannot fight')
   }
-  return { playerId: ownerId, position, army }
+  return { playerId: ownerId, position, army, hasHero: true }
 }
 
 function settleAttacker(
   state: GameState,
   attacker: Hero,
-  { winner, attacker: army, messages }: FightResult,
+  { winner, attacker: army, hitPointsLost, percent, messages }: FightResult,
 ): Stage {
   return {
     state:
       winner === 'defender'
         ? loseHero(state, attacker)
-        : updateHero(state, { ...attacker, army }),
+        : updateHero(
+            state,
+            awardExperience(
+              { ...attacker, army },
+              hitPointsLost,
+              percent.attacker,
+            ),
+          ),
     messages,
     isWon: winner === 'attacker',
   }

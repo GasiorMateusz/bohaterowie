@@ -98,14 +98,16 @@ function createHeroSlot(press: (heroId: HeroId) => void) {
   let heroId: HeroId = ''
   const name = createElement('span', { className: 'slot__name' })
   const detail = createElement('span', { className: 'slot__detail' })
+  const experience = createElement('span', { className: 'slot__detail' })
   const element = createButton('', () => press(heroId), 'slot')
-  element.append(name, detail)
+  element.append(name, detail, experience)
   return {
     element,
     update(model: HeroSlotModel) {
       heroId = model.key
       setText(name, model.name)
       setText(detail, model.detail)
+      setOptionalText(experience, model.experience)
       element.classList.toggle('is-inactive', !model.isActive)
       element.setAttribute('aria-pressed', String(model.isSelected))
     },

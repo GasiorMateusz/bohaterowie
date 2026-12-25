@@ -5,9 +5,11 @@ import type {
   PlayerId,
 } from '@heroes/shared'
 import {
+  armyStrength,
   resolveCombat,
   type CombatSideResult,
 } from '../../modules/combat/index.js'
+import { experienceFor } from '../../modules/heroes/index.js'
 import { coordKey } from '../../modules/world/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules, PrivateMessage } from './match-types.js'
@@ -19,6 +21,8 @@ export interface Contender {
   playerId: PlayerId | null
   position: Coord
   army: Army
+  /** A garrison and neutral units have no hero, so they earn no experience. */
+  hasHero: boolean
 }
 
 export interface FightResult {
@@ -26,6 +30,9 @@ export interface FightResult {
   /** The surviving units. */
   attacker: Army
   defender: Army
+  /** What the heroes earn from: the hit points lost and each side's share. */
+  hitPointsLost: number
+  percent: { attacker: number; defender: number }
   messages: PrivateMessage[]
 }
 
@@ -39,13 +46,41 @@ export function fight(
   defender: Contender,
   rules: MatchRules,
 ): FightResult {
-  const { units, combat } = rules.balance
+  const { units, combat, heroes } = rules.balance
+  const unitStrength = Object.fromEntries(
+    Object.entries(units).map(([id, { strength }]) => [id, strength]),
+  )
   const result = resolveCombat(attacker.army, defender.army, {
     ...combat,
-    unitStrength: Object.fromEntries(
-      Object.entries(units).map(([id, { strength }]) => [id, strength]),
-    ),
+    unitStrength,
   })
+  // Only neutral units and camp guards belong to no player.
+  const guardBonus =
+    defender.playerId === null && result.winner === 'attacker'
+      ? heroes.guardHealthPerStrength *
+        armyStrength(defender.army, unitStrength)
+      : 0
+  const hitPointsLost = [
+    ...result.attacker.losses,
+    ...result.defender.losses,
+  ].reduce((total, { unitTypeId, count }) => {
+    const unit = units[unitTypeId]
+    if (!unit) throw new Error(`Unknown unit type "${unitTypeId}" in a fight`)
+    return total + count * unit.battle.health
+  }, guardBonus)
+  const percentFor = (side: 'attacker' | 'defender') => {
+    if (result.winner === 'draw') return heroes.drawPercent
+    return result.winner === side ? heroes.winPercent : 0
+  }
+  const percent = {
+    attacker: percentFor('attacker'),
+    defender: percentFor('defender'),
+  }
+  const experienceOf = (contender: Contender): number | undefined => {
+    if (!contender.hasHero) return undefined
+    const side = contender === attacker ? 'attacker' : 'defender'
+    return experienceFor(hitPointsLost, percent[side])
+  }
   const winner = { attacker, defender, draw: null }[result.winner]
   const combatId = rules.createId()
 
@@ -56,15 +91,23 @@ export function fight(
     enemyResult: CombatSideResult,
   ): PrivateMessage[] => {
     if (own.playerId === null) return []
-    const visible = visibleTo(state, own.playerId, rules)
+    const isEnemyVisible = visibleTo(state, own.playerId, rules).has(
+      coordKey(enemy.position),
+    )
+    const ownExperience = experienceOf(own)
+    const enemyExperience = experienceOf(enemy)
     const message: CombatResolvedMessage = {
       type: 'combat.resolved',
       combatId,
       outcome: winner === null ? 'draw' : winner === own ? 'win' : 'loss',
       winnerId: winner?.playerId ?? null,
       ownLosses: orderStacks(ownResult.losses, rules),
-      ...(visible.has(coordKey(enemy.position))
+      ...(isEnemyVisible
         ? { enemyLosses: orderStacks(enemyResult.losses, rules) }
+        : {}),
+      ...(ownExperience === undefined ? {} : { ownExperience }),
+      ...(isEnemyVisible && enemyExperience !== undefined
+        ? { enemyExperience }
         : {}),
       continuation: 'stopped',
     }
@@ -75,6 +118,8 @@ export function fight(
     winner: result.winner,
     attacker: result.attacker.army,
     defender: result.defender.army,
+    hitPointsLost,
+    percent,
     messages: [
       ...report(attacker, defender, result.attacker, result.defender),
       ...report(defender, attacker, result.defender, result.attacker),

@@ -184,6 +184,8 @@ describe('the battle result', () => {
       reason: null,
       ownLosses: '1 Militia',
       enemyLosses: '3 Archer',
+      ownExperience: null,
+      enemyExperience: null,
     })
   })
 
@@ -201,6 +203,8 @@ describe('the battle result', () => {
       reason: 'The round limit was reached.',
       ownLosses: 'None',
       enemyLosses: 'None',
+      ownExperience: null,
+      enemyExperience: null,
     })
   })
 })

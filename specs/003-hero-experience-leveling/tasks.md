@@ -25,15 +25,15 @@
 
 **Independent test**: Win a fight with a known number of lost hit points and see `floor(lost × 1.2)` in the hero panel and the result.
 
-- [ ] T004 [US1] Write tests in `server/modules/heroes/experience.test.ts` for `awardExperience`: win 50 → 60, draw 50 → 50, 0 lost → 0, fractions round down, adds to the existing total
-- [ ] T005 [US1] Implement `awardExperience(hero, hitPointsLost, percent)` in `server/modules/heroes/experience.ts` (research.md sections 1, 2) and export it from `server/modules/heroes/index.ts`
-- [ ] T006 [US1] Add `ownExperience?` and `enemyExperience?` to `CombatResolvedMessage` and `BattleEndedMessage` in `shared/server-to-client/messages.ts` per `contracts/protocol.md`
-- [ ] T007 [US1] Write formula-fight tests in `server/application/match/experience.test.ts`: neutral and camp win including `heroes.guardHealthPerStrength` × starting strength, no guard bonus when the guard survives, draw, defending hero wins, garrison fight awards only the attacker, two-stage attack awards twice, `enemyExperience` absent when the enemy tile is not visible
-- [ ] T008 [US1] Award experience for formula fights (research.md sections 3, 4): compute lost unit health and each side's award in `server/application/match/fight.ts`, apply it to the surviving heroes in `server/application/match/attack.ts` (`attackHero`, `attackGuard`, `attackGarrison`, `settleAttacker`), and add the message fields
-- [ ] T009 [US1] Write tactical tests in `server/application/battle/battle-flow.test.ts`: the winner counts partial damage and both sides' losses, overkill excluded; round-limit draw gives 100% to both; a garrison gets no award; both players receive both values
-- [ ] T010 [US1] In `server/application/battle/settle-battle.ts`, compute lost hit points as `count × unit health` before the battle minus remaining stack health, award the winner or both in a draw, and fill `ownExperience`/`enemyExperience` in `battle.ended`
-- [ ] T011 [P] [US1] Show the experience gained in `client/features/battle/combat-view-model.ts`, `client/features/battle/combat-modal.ts` and `client/features/battle/battle-result-modal.ts`, with cases in `combat-view-model.test.ts` and `battle-result-modal.test.ts` (absent values show nothing)
-- [ ] T012 [P] [US1] Show the hero's experience in `client/features/heroes/selection-view-model.ts` and in the hero slot of `client/features/hud/hud-view-model.ts` and `client/features/hud/hud.ts` (SC-006: visible without opening the panel), with cases in their tests
+- [x] T004 [US1] Write tests in `server/modules/heroes/experience.test.ts` for `awardExperience`: win 50 → 60, draw 50 → 50, 0 lost → 0, fractions round down, adds to the existing total
+- [x] T005 [US1] Implement `awardExperience(hero, hitPointsLost, percent)` in `server/modules/heroes/experience.ts` (research.md sections 1, 2) and export it from `server/modules/heroes/index.ts`
+- [x] T006 [US1] Add `ownExperience?` and `enemyExperience?` to `CombatResolvedMessage` and `BattleEndedMessage` in `shared/server-to-client/messages.ts` per `contracts/protocol.md`
+- [x] T007 [US1] Write formula-fight tests in `server/application/match/experience.test.ts`: neutral and camp win including `heroes.guardHealthPerStrength` × starting strength, no guard bonus when the guard survives, draw, defending hero wins, garrison fight awards only the attacker, two-stage attack awards twice, `enemyExperience` absent when the enemy tile is not visible
+- [x] T008 [US1] Award experience for formula fights (research.md sections 3, 4): compute lost unit health and each side's award in `server/application/match/fight.ts`, apply it to the surviving heroes in `server/application/match/attack.ts` (`attackHero`, `attackGuard`, `attackGarrison`, `settleAttacker`), and add the message fields
+- [x] T009 [US1] Write tactical tests in `server/application/battle/battle-flow.test.ts`: the winner counts partial damage and both sides' losses, overkill excluded; round-limit draw gives 100% to both; a garrison gets no award; both players receive both values
+- [x] T010 [US1] In `server/application/battle/settle-battle.ts`, compute lost hit points as `count × unit health` before the battle minus remaining stack health, award the winner or both in a draw, and fill `ownExperience`/`enemyExperience` in `battle.ended`
+- [x] T011 [P] [US1] Show the experience gained in `client/features/battle/combat-view-model.ts`, `client/features/battle/combat-modal.ts` and `client/features/battle/battle-result-modal.ts`, with cases in `combat-view-model.test.ts` and `battle-result-modal.test.ts` (absent values show nothing)
+- [x] T012 [P] [US1] Show the hero's experience in `client/features/heroes/selection-view-model.ts` and in the hero slot of `client/features/hud/hud-view-model.ts` and `client/features/hud/hud.ts` (SC-006: visible without opening the panel), with cases in their tests
 
 **Checkpoint**: US1 works on its own.
 

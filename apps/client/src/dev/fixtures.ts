@@ -321,6 +321,7 @@ function combat(
     ...(outcome === 'win'
       ? { enemyLosses: [{ unitTypeId: 'militia', count: 10 }] }
       : {}),
+    ownExperience: outcome === 'win' ? 180 : 0,
     continuation: 'stopped',
   }
 }

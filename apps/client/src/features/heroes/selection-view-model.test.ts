@@ -21,9 +21,24 @@ describe('describeSelection', () => {
   it('describes an own hero', () => {
     expect(show({ kind: 'hero', heroId: 'hero-1' })).toMatchObject({
       title: 'Hero 1',
-      lines: ['Movement: 5 of 8', 'Army: 10 Militia, 3 Archer'],
+      lines: [
+        'Movement: 5 of 8',
+        'Army: 10 Militia, 3 Archer',
+        'Experience: 0',
+      ],
       actions: [],
     })
+  })
+
+  it('shows the experience that a hero has earned', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      experience: 180,
+    }
+    const view = createFixtureView({ ownPlayer: { heroes: [hero] } })
+    expect(
+      show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines,
+    ).toContain('Experience: 180')
   })
 
   it('shows the route the server priced, and that a route is being asked for', () => {

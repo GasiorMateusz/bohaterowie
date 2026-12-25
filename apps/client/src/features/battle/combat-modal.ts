@@ -2,6 +2,7 @@ import {
   createButton,
   createElement,
   createTextList,
+  setOptionalText,
   setText,
 } from '../../ui/index.js'
 import type { CombatModel } from './combat-view-model.js'
@@ -20,9 +21,12 @@ export function createCombatModal(close: () => void): CombatModal {
   const updateOwnLosses = createTextList(ownLosses, 'li')
   const enemyLosses = createElement('ul')
   const updateEnemyLosses = createTextList(enemyLosses, 'li')
+  const ownExperience = createElement('p')
+  const enemyExperience = createElement('p')
   const enemy = createElement('div', {}, [
     createElement('h3', { text: 'Enemy losses' }),
     enemyLosses,
+    enemyExperience,
   ])
   const button = createButton('', close, 'button button--primary')
   const element = createElement(
@@ -36,6 +40,7 @@ export function createCombatModal(close: () => void): CombatModal {
           createElement('div', {}, [
             createElement('h3', { text: 'Your losses' }),
             ownLosses,
+            ownExperience,
           ]),
           enemy,
         ]),
@@ -56,6 +61,8 @@ export function createCombatModal(close: () => void): CombatModal {
       updateOwnLosses(model.ownLosses)
       enemy.hidden = model.enemyLosses === null
       updateEnemyLosses(model.enemyLosses ?? [])
+      setOptionalText(ownExperience, model.ownExperience)
+      setOptionalText(enemyExperience, model.enemyExperience)
       setText(button, model.button)
     },
   }

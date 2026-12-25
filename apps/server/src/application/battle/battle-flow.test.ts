@@ -524,3 +524,95 @@ describe('retreating', () => {
     )
   })
 })
+
+describe('experience from a tactical battle', () => {
+  // Each side starts with 10 militia and 3 archers: 124 hit points.
+  function finished(
+    state: GameState,
+    winner: 'attacker' | 'defender' | null,
+    remaining: Partial<Record<string, number>>,
+  ) {
+    const battle = state.battle
+    if (!battle) throw new Error('no battle')
+    const stacks = battle.stacks.flatMap((stack) => {
+      const health = remaining[`${stack.side} ${stack.unitTypeId}`]
+      return health === undefined ? [] : [{ ...stack, health }]
+    })
+    const result = {
+      winner,
+      reason: winner === null ? 'roundLimit' : 'annihilation',
+    } as const
+    const status = winner === null ? 'draw' : 'won'
+    return settleBattle(
+      { ...state, battle: { ...battle, stacks, status, result } },
+      shortRules,
+    )
+  }
+
+  function experienceIn(
+    messages: ReturnType<typeof settleBattle>['messages'],
+    playerId: string,
+  ) {
+    const message = messages.find((m) => m.playerId === playerId)?.message
+    if (message?.type !== 'battle.ended') throw new Error('no battle.ended')
+    const { ownExperience, enemyExperience } = message
+    return { ownExperience, enemyExperience }
+  }
+
+  it('gives the winner 120% of both sides, partial damage included', () => {
+    // 5 damage on one militia, and all 124 hit points of the defender.
+    const { state, messages } = finished(startFight(), 'attacker', {
+      'attacker militia': 95,
+      'attacker archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(154)
+    expect(experienceIn(messages, 'a')).toEqual({
+      ownExperience: 154,
+      enemyExperience: 0,
+    })
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: 0,
+      enemyExperience: 154,
+    })
+  })
+
+  it('gives both heroes of a draw 100%', () => {
+    const { state, messages } = finished(startFight(), null, {
+      'attacker militia': 80,
+      'attacker archer': 24,
+      'defender militia': 70,
+      'defender archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(50)
+    expect(state.heroes.b1?.experience).toBe(50)
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: 50,
+      enemyExperience: 50,
+    })
+  })
+
+  it('gives a garrison nothing and tells its owner the attacker gain', () => {
+    const started = startBattle(
+      drawMatch({ map, heroes: { a1: [4, 5], b1: [0, 3] } }),
+      'a1',
+      { kind: 'town', townId: 'town-b' },
+      shortRules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    // The garrison of 5 militia and 2 archers has 66 hit points.
+    const { state, messages } = finished(started.value, 'attacker', {
+      'attacker militia': 100,
+      'attacker archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(79)
+    expect(state.heroes.b1?.experience).toBe(0)
+    expect(experienceIn(messages, 'a')).toEqual({
+      ownExperience: 79,
+      enemyExperience: undefined,
+    })
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: undefined,
+      enemyExperience: 79,
+    })
+  })
+})

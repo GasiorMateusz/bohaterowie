@@ -41,6 +41,10 @@ export interface CombatResolvedMessage {
   ownLosses: UnitStack[]
   /** Present only when the recipient could see the opposing army. */
   enemyLosses?: UnitStack[]
+  /** Absent when the recipient has no hero in the fight. */
+  ownExperience?: number
+  /** Present only with `enemyLosses` and when the opposing side has a hero. */
+  enemyExperience?: number
   continuation: 'stopped'
 }
 
@@ -65,4 +69,7 @@ export interface BattleEndedMessage {
   reason: 'annihilation' | 'roundLimit' | 'retreat'
   ownLosses: { unitTypeId: string; count: number }[]
   enemyLosses: { unitTypeId: string; count: number }[]
+  /** Each is absent for a side without a hero. */
+  ownExperience?: number
+  enemyExperience?: number
 }

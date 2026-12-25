@@ -9,7 +9,11 @@ import {
   type BattleDefender,
   type BattleSide,
 } from '../../modules/battle/index.js'
-import { toArmy } from '../../modules/heroes/index.js'
+import {
+  awardExperience,
+  experienceFor,
+  toArmy,
+} from '../../modules/heroes/index.js'
 import { objectAt } from '../../modules/world/index.js'
 import { enterTile } from '../match/consequences.js'
 import {
@@ -26,6 +30,7 @@ import {
   type WaitingBattle,
 } from '../match/consequences.js'
 import { queueBattleFirst } from './battle-queue.js'
+import { combatProfiles } from './combat-profiles.js'
 
 /**
  * Settles a finished battle (data-model.md "Settlement result"). Survivors go
@@ -43,9 +48,28 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   const attackerLeft = survivors(battle, 'attacker')
   const defenderLeft = survivors(battle, 'defender')
 
+  const lost = hitPointsLost(battle, [attackerBefore, defenderBefore], rules)
+  const { winner } = battle.result
+  const percentFor = (side: BattleSide) => {
+    const { drawPercent, winPercent } = rules.balance.heroes
+    if (winner === null) return drawPercent
+    return winner === side ? winPercent : 0
+  }
+  const experience = {
+    attacker: experienceFor(lost, percentFor('attacker')),
+    defender:
+      battle.defender.kind === 'hero'
+        ? experienceFor(lost, percentFor('defender'))
+        : undefined,
+  }
+
   let next: GameState = { ...state, battle: null }
   next = keepSide(next, attackerHeroId, attackerLeft)
   next = keepDefender(next, battle.defender, defenderLeft)
+  next = reward(next, attackerHeroId, lost, percentFor('attacker'))
+  if (battle.defender.kind === 'hero') {
+    next = reward(next, battle.defender.heroId, lost, percentFor('defender'))
+  }
 
   if (battle.result.winner === 'attacker') {
     next = conquer(next, state, battle.defender, attackerHeroId, rules)
@@ -61,6 +85,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         attackerLeft,
         defenderBefore,
         defenderLeft,
+        experience,
       ),
       message(
         battle,
@@ -69,9 +94,43 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         defenderLeft,
         attackerBefore,
         attackerLeft,
+        experience,
       ),
     ],
   }
+}
+
+/**
+ * The health of all units before the battle minus what the stacks still have.
+ * Partial damage counts; overkill and a retreating side's survivors do not.
+ */
+function hitPointsLost(
+  battle: Battle,
+  armiesBefore: Army[],
+  rules: MatchRules,
+): number {
+  const profiles = combatProfiles(rules.balance)
+  const before = armiesBefore
+    .flatMap(({ stacks }) => stacks)
+    .reduce((total, { unitTypeId, count }) => {
+      const profile = profiles[unitTypeId]
+      if (!profile) throw new Error(`Unknown unit type "${unitTypeId}"`)
+      return total + count * profile.unitHealth
+    }, 0)
+  return battle.stacks.reduce((left, { health }) => left - health, before)
+}
+
+/** Only a hero that survived the battle has somewhere to keep experience. */
+function reward(
+  state: GameState,
+  heroId: HeroId,
+  lost: number,
+  percent: number,
+): GameState {
+  const hero = requireHero(state, heroId)
+  return hero.status === 'active'
+    ? updateHero(state, awardExperience(hero, lost, percent))
+    : state
 }
 
 /** A retreat leaves the retreating side with no units. */
@@ -172,6 +231,7 @@ function message(
   ownLeft: Army,
   enemyBefore: Army,
   enemyLeft: Army,
+  experience: Record<BattleSide, number | undefined>,
 ): PrivateMessage {
   const playerId =
     side === 'attacker' ? battle.attacker.playerId : battle.defender.playerId
@@ -183,6 +243,10 @@ function message(
     ownLosses: losses(ownBefore, ownLeft),
     enemyLosses: losses(enemyBefore, enemyLeft),
   }
+  const own = experience[side]
+  const enemy = experience[side === 'attacker' ? 'defender' : 'attacker']
+  if (own !== undefined) body.ownExperience = own
+  if (enemy !== undefined) body.enemyExperience = enemy
   return { playerId, message: body }
 }
 

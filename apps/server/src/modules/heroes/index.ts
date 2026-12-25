@@ -1,5 +1,6 @@
 export { addUnits, countUnits, createArmy, toArmy } from './army.js'
 export { exchange, type ExchangeSide } from './exchange.js'
+export { awardExperience, experienceFor } from './experience.js'
 export {
   activateHero,
   createHero,

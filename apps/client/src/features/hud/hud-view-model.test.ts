@@ -101,6 +101,21 @@ describe('describeBottomHud', () => {
     ])
   })
 
+  it('shows the experience of a hero on the board without opening it', () => {
+    const { ownPlayer } = view
+    const [first, second] = ownPlayer.heroes
+    if (!first || !second) throw new Error('the fixture needs two heroes')
+    const heroes = [
+      { ...first, experience: 180 },
+      { ...second, status: 'defeated' as const, position: null },
+    ]
+    const changed = { ...view, ownPlayer: { ...ownPlayer, heroes } }
+    expect(bottom(inMatch(changed)).heroes).toMatchObject([
+      { experience: '180 XP' },
+      { experience: null },
+    ])
+  })
+
   it('leads through the end of a turn', () => {
     expect(bottom(inMatch(view)).ready).toEqual({
       label: 'Ready',
