@@ -7,10 +7,10 @@
 
 The original generator is closed source. Nothing here comes from its code.
 
-| Label  | Source                                                                                                  | What it tells us                                  |
-| ------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| **H3** | Community documentation of the template format (Heroes 3 wiki, Horn of the Abyss site)                   | Behaviour seen from outside, including HotA extensions |
-| **VCMI** | Source code of VCMI, an open-source reimplementation of the Heroes III engine                          | An exact algorithm, but not necessarily the original one |
+| Label    | Source                                                                                 | What it tells us                                         |
+| -------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| **H3**   | Community documentation of the template format (Heroes 3 wiki, Horn of the Abyss site) | Behaviour seen from outside, including HotA extensions   |
+| **VCMI** | Source code of VCMI, an open-source reimplementation of the Heroes III engine          | An exact algorithm, but not necessarily the original one |
 
 The two template editor pages were only partly readable word for word (about the first 40%). Facts marked
 _(unverified)_ come from an automatic summary of the unread part. A 2025 thesis on template-based
@@ -42,11 +42,11 @@ A zone (H3) is one self-contained piece of land with a single terrain type. Its 
 
 A connection (H3) has a value that decides the guard strength, plus a type:
 
-| Type         | Behaviour                                                                |
-| ------------ | ------------------------------------------------------------------------ |
-| Standard     | A passage, usually guarded. Too low a value gives no monster             |
-| Wide         | Never guarded; on land the two zones share an open border                |
-| Border Guard | Needs keys from tents instead of a fight                                 |
+| Type         | Behaviour                                                                 |
+| ------------ | ------------------------------------------------------------------------- |
+| Standard     | A passage, usually guarded. Too low a value gives no monster              |
+| Wide         | Never guarded; on land the two zones share an open border                 |
+| Border Guard | Needs keys from tents instead of a fight                                  |
 | Fictive      | No passage at all; only pulls the two zones closer together in the layout |
 
 Sources: [Template Editor, Heroes 3 wiki](https://heroes.thelazy.net/index.php/Template_Editor),
@@ -153,15 +153,15 @@ Each of these is a failure to **check the finished map**. Our generator should v
 The current generator scatters obstacles (15%) and objects over a 20 × 20 map, splits objects evenly
 between two halves, and retries until everything is reachable.
 
-| Heroes III idea                   | For us                                                                      |
-| --------------------------------- | --------------------------------------------------------------------------- |
-| Template of zones and connections | Adopt. It is the core of the feature                                        |
+| Heroes III idea                   | For us                                                                              |
+| --------------------------------- | ----------------------------------------------------------------------------------- |
+| Template of zones and connections | Adopt. It is the core of the feature                                                |
 | Force-based layout                | Not needed for a few zones; fixed relative positions with random borders are enough |
-| Irregular borders                 | Adopt in a simple form: weighted nearest-centre assignment with jitter      |
-| Guard value formula               | Not needed; we have 3 unit types, so a strength range per connection is enough |
-| Reserve paths, then add obstacles | Adopt                                                                       |
-| Treasure value budgets            | Skip for now; fixed object counts per zone                                  |
-| Teleports, underground, water     | Skip                                                                        |
+| Irregular borders                 | Adopt in a simple form: weighted nearest-centre assignment with jitter              |
+| Guard value formula               | Not needed; we have 3 unit types, so a strength range per connection is enough      |
+| Reserve paths, then add obstacles | Adopt                                                                               |
+| Treasure value budgets            | Skip for now; fixed object counts per zone                                          |
+| Teleports, underground, water     | Skip                                                                                |
 
 Points specific to our rules:
 

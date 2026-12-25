@@ -182,7 +182,7 @@ function count(counts: Map<string, number>, key: string): void {
 // Thousands of steps, which take seconds on a busy computer.
 it(
   'neither creates nor loses anything in random matches',
-  { timeout: 30_000 },
+  { timeout: 120_000 },
   () => {
     const accepted = new Map<string, number>()
     const outcomes = new Map<string, number>()

@@ -13,7 +13,7 @@ const ROUND_PAUSE_MS = 50
 /**
  * Plays every running battle through the wire until none is left. Each client
  * commands only its own stacks, using nothing but its own battle view. The
- * clock advances one step per round so routes walk on.
+ * clock advances only while no command can be given.
  */
 export async function playBattlesOverWire(
   server: TestServer<MatchEngine>,
@@ -37,9 +37,13 @@ export async function playBattlesOverWire(
         stackId,
         action: planAction(next.battle, stackId),
       })
+      await delay(ROUND_PAUSE_MS)
+    } else {
+      // Only the tick can change the view now, so the wait below also proves
+      // that the room used this advance. An advance next to a command would
+      // stay pending and move a hero right after the caller's next route.
+      server.clock.advance(defaultBalance.stepIntervalMs)
     }
-    await delay(ROUND_PAUSE_MS)
-    server.clock.advance(defaultBalance.stepIntervalMs)
     // Every client must see the change: a command is stale for a client
     // that still shows the old version.
     await eventually('the battle moves on', () =>

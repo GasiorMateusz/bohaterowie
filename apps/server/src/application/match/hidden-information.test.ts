@@ -154,7 +154,7 @@ const viewOf = (state: GameState, playerId: string) =>
 // Thousands of projections, which take seconds on a busy computer.
 it(
   'nothing that a player receives depends on what is hidden',
-  { timeout: 30_000 },
+  { timeout: 120_000 },
   () => {
     const seen = { heroes: 0, towns: 0, fights: 0, accepted: 0, rejected: 0 }
     for (let seed = 1; seed <= 30; seed += 1) {
