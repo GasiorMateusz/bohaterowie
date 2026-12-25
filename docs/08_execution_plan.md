@@ -2,12 +2,12 @@
 
 **Purpose:** turn `05_implementation_plan.md` into ordered work packages that an orchestrating agent can delegate and verify.  
 **Used by:** `09_implementation_agent_prompt.md`.  
-**Status:** the project owner approved the decisions in sections 1.1 and 1.2 on 2026-12-24. Section 1.3 is pending owner approval.  
+**Status:** the project owner approved the decisions in sections 1.1 and 1.2 on 2026-12-24, and the battle values in section 1.3 on 2026-12-25.  
 **Precedence:** the decisions in section 1 come first, then document 05, then document 06. Document 05 already includes the decisions; the balance values are only here.
 
 ## 1. Decisions
 
-Sections 1.1 and 1.2 are approved; section 1.3 is pending. The rows marked **protocol** affect the contracts, which document 05 already reflects.
+All sections are approved. The rows marked **protocol** affect the contracts, which document 05 already reflects.
 
 ### 1.1 Rules
 
@@ -70,7 +70,7 @@ All values live in one validated server configuration. They are a starting point
 
 Source: `specs/001-tactical-combat/spec.md`. These rules replace automatic resolution for fights between players. Camps and neutral groups keep the combat formula in section 1.2.
 
-**Not yet approved.** The battle unit values and battle settings below are proposals. The owner has not approved them (`plan.md` open decision 1, task T044). The merge is blocked until they are approved. The values live in the `battle` block of `apps/server/src/config/balance.ts`.
+**Approved by the project owner.** The battle unit values and battle settings below were approved (`plan.md` open decision 1, task T044). The values live in the `battle` block of `apps/server/src/config/balance.ts`.
 
 | Unit    | Attack | Health | Damage | Defense | Speed | Initiative | Range |
 | ------- | ------ | ------ | ------ | ------- | ----- | ---------- | ----- |

@@ -116,7 +116,6 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 
 **Tactical battles**
 
-- [ ] Owner approval of the battle unit values and settings (plan.md open decision 1, tasks T044). The merge is blocked until then.
 - [ ] Two-phone quickstart and the SC-002, SC-003 and SC-006 checks (tasks T043). Not run in this environment.
 
 ## Known problems
