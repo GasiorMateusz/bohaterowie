@@ -250,7 +250,7 @@ describe('tapping with a selected hero', () => {
       [1, -1],
       [5, 1],
       [1, 4],
-    ]) {
+    ] as const) {
       const { interaction, plan, command } = tap(heroSelected, x, y)
       expect(plan).toBeNull()
       expect(command).toBeNull()
