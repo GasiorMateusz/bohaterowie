@@ -33,7 +33,7 @@ Winner 120 %, draw (including the round limit) 100 %, retreating loser 80 %, oth
 
 - **Trail**: `GameState.trails[heroId]` holds the tiles the hero has left this turn, oldest first. It is cleared at turn change and when the hero leaves the board. It stays on the server.
 - **Attacker**: walks the trail backwards while the summed entry cost is at most 4.
-- **Defender, or an attacker with an empty trail**: one random direction among those of the 8 whose first tile is free, up to 4 steps, using the match random sequence. A defender did not move to the battle, even if it moved earlier in the turn.
+- **Defender, or an attacker with an empty trail**: one random direction of 8, drawn again up to 3 times while its first tile is not free, up to 4 steps, using the match random sequence. A defender did not move to the battle, even if it moved earlier in the turn.
 - **Stops**: map edge, impassable tile, a hero, or any map object. A hero with no legal step stays where it is.
 - **Cost**: the retreat does not spend the hero's remaining movement.
 - **Order**: move the retreating hero first. A winning attacker enters the defender's tile only if it is now free.

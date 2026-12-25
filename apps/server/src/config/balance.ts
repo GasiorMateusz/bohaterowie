@@ -53,6 +53,8 @@ export interface HeroBalance {
   /** Army strength per assigned point in formula fights. */
   formulaBonusPercent: number
   retreatMovement: number
+  /** Extra draws when a random retreat direction allows no step. */
+  retreatRerolls: number
   /** Extra lost hit points per strength of a defeated neutral or camp guard. */
   guardHealthPerStrength: number
 }
@@ -193,6 +195,7 @@ export const defaultBalance: BalanceConfig = {
     retreatPercent: 80,
     formulaBonusPercent: 2,
     retreatMovement: 4,
+    retreatRerolls: 3,
     guardHealthPerStrength: 10,
   },
   map: {

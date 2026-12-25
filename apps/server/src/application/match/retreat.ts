@@ -51,17 +51,19 @@ function walkBack(
 function flee(state: GameState, heroId: HeroId, rules: MatchRules): GameState {
   const start = requireHero(state, heroId).position
   if (start === null) return state
-  // Only a direction whose first step is free can get the hero away.
-  const open = directions.filter(
-    ({ x, y }) =>
-      freeStepCost(state, heroId, { x: start.x + x, y: start.y + y }) !== null,
-  )
-  if (open.length === 0) {
-    return { ...state, trails: { ...state.trails, [heroId]: [] } }
-  }
   const random = createRandom(parseRandomState(state.rngState))
-  const direction = open[random.integer(0, open.length - 1)]
-  if (direction === undefined) throw new Error('No retreat direction')
+  const draw = (): Coord => {
+    const direction = directions[random.integer(0, directions.length - 1)]
+    if (direction === undefined) throw new Error('No retreat direction')
+    return direction
+  }
+  // A direction that allows no step is drawn again, a limited number of times.
+  let direction = draw()
+  for (let left = rules.balance.heroes.retreatRerolls; left > 0; left -= 1) {
+    const first = { x: start.x + direction.x, y: start.y + direction.y }
+    if (freeStepCost(state, heroId, first) !== null) break
+    direction = draw()
+  }
   // The old trail no longer leads to where the hero will stand.
   let current: GameState = {
     ...state,

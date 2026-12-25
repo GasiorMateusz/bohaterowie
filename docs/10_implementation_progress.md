@@ -151,5 +151,5 @@ Run in two tabs of the built-in browser, with the real client and match engine o
 **Behavior to know about**
 
 - One tap assigns a point for good; there is no confirmation.
-- The random retreat direction is chosen among the free ones. A hero stays only when all 8 neighbours are blocked.
+- A random retreat direction is drawn at most 4 times. A hero with few free neighbours can still stay: with one, in about 59% of retreats.
 - The owner of a town may get no `enemyExperience` for the attacker, as `contracts/protocol.md` describes. This is stricter than FR-014.

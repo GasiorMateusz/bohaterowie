@@ -126,6 +126,7 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('heroes.retreatPercent', heroes.retreatPercent, 0)
   integer('heroes.formulaBonusPercent', heroes.formulaBonusPercent, 0)
   integer('heroes.retreatMovement', heroes.retreatMovement, 0)
+  integer('heroes.retreatRerolls', heroes.retreatRerolls, 0)
   integer('heroes.guardHealthPerStrength', heroes.guardHealthPerStrength, 0)
 
   const { map } = balance

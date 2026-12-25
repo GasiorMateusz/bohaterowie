@@ -9,6 +9,7 @@ import {
   withHero,
 } from '../../tests/support/match-fixture.js'
 import { advance, move, nextTurn } from '../../tests/support/play-match.js'
+import { createRandom, parseRandomState } from '../../kernel/index.js'
 import { loseHero, retreatHero } from './consequences.js'
 import type { GameState } from './game-state.js'
 
@@ -147,17 +148,22 @@ describe('a retreat in a random direction', () => {
     }
   })
 
-  it('always moves a hero that has at least one free neighbour', () => {
-    // Every neighbour is blocked but the one to the east.
+  it('draws a blocked direction again, up to 3 times', () => {
+    // Every neighbour is blocked but the one to the east, the fifth direction.
     const walls = Object.fromEntries(
       ['6,6', '7,6', '8,6', '6,7', '6,8', '7,8', '8,8'].map((tile) => [
         tile,
         '#',
       ]),
     )
-    for (const end of ends(match([7, 7], [], walls))) {
-      expect(end).toEqual({ x: 11, y: 7 })
-    }
+    const start = match([7, 7], [], walls)
+    const expected = seeds.map((seed) => {
+      const random = createRandom(parseRandomState(seed))
+      const draws = Array.from({ length: 4 }, () => random.integer(0, 7))
+      return draws.includes(4) ? { x: 11, y: 7 } : { x: 7, y: 7 }
+    })
+    expect(ends(start)).toEqual(expected)
+    expect(new Set(expected.map(({ x }) => x)).size).toBe(2)
   })
 
   it('leaves a hero without a legal step where it stands', () => {

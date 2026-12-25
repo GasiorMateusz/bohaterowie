@@ -26,6 +26,7 @@ Defeat and retreat both keep all five. Defeat takes the army, items, position an
 | `retreatPercent`         | 80    |
 | `formulaBonusPercent`    | 2     |
 | `retreatMovement`        | 4     |
+| `retreatRerolls`         | 3     | Extra draws when a random retreat direction allows no step |
 | `guardHealthPerStrength` | 10    |
 
 All are non-negative integers; `levelStep` and `maxLevel` are at least 1.
