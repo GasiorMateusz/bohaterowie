@@ -305,20 +305,21 @@ it('reports a hero fight and a capture to both players', async () => {
     { unitTypeId: 'archer', count: 2 },
     { unitTypeId: 'militia', count: 5 },
   ]
-  // The attacker lost nothing; the garrison is reported to both players.
+  // The attacker loses one militia to the garrison's fire; the garrison is
+  // reported to both players.
   const siege = endedOf(first, 1)
   expect(siege).toEqual({
     type: 'battle.ended',
     battleId: siege.battleId,
     winner: 'attacker',
     reason: 'annihilation',
-    ownLosses: [],
+    ownLosses: [{ unitTypeId: 'militia', count: 1 }],
     enemyLosses: garrison,
   })
   expect(endedOf(second, 1)).toEqual({
     ...siege,
     ownLosses: garrison,
-    enemyLosses: [],
+    enemyLosses: [{ unitTypeId: 'militia', count: 1 }],
   })
   const ended = { type: 'match.ended', result: { winnerId, reason: 'town' } }
   for (const client of [first, second]) {
@@ -327,13 +328,13 @@ it('reports a hero fight and a capture to both players', async () => {
   }
 
   // The attacker keeps the 39 militia that survived the first fight, and the
-  // siege costs it nothing. The siege and the match end come from one
+  // siege costs it one more. The siege and the match end come from one
   // transition, so the view already holds the result when the siege arrives.
   const result = JSON.stringify(ended.result)
   expect(viewsOfFirst).toEqual([
     { hero: ['active', 39], result: '' },
-    { hero: ['active', 39], result },
-    { hero: ['active', 39], result },
+    { hero: ['active', 38], result },
+    { hero: ['active', 38], result },
   ])
   expect(viewsOfSecond).toEqual([
     { hero: ['defeated', undefined], result: '' },

@@ -62,14 +62,21 @@ export function startBattle(
   // order in which an army happened to collect its units.
   const attackerStacks = canonicalStacks(attacker.army)
   const defenderStacks = canonicalStacks(defender.army)
-  const field = generateBattlefield(
+  const generated = generateBattlefield(
     {
       size: rules.balance.battle.battlefieldSize,
       attackerCount: attackerStacks.length,
       defenderCount: defenderStacks.length,
+      obstaclePercent: rules.balance.battle.obstaclePercent,
+      maxAttempts: rules.balance.battle.maxGenerationAttempts,
     },
     random,
   )
+  // Nothing is written back on failure, so the match stays as it was.
+  if (!generated.ok) {
+    return reject(generated.violation.code, generated.violation.message)
+  }
+  const field = generated.value
   const battleId = rules.createId()
   const profiles = combatProfiles(rules.balance)
   const stacks = [

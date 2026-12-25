@@ -1,11 +1,22 @@
-import type { Coord } from '@heroes/shared'
+import type { Coord, UnitTypeId } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
-import { defaultBalance } from '../../config/balance.js'
+import {
+  defaultBalance,
+  type BalanceConfig,
+  type UnitBalance,
+  type UnitBattleBalance,
+} from '../../config/balance.js'
+import { createRandom } from '../../kernel/index.js'
 import type { GameState, MatchRules } from '../match/consequences.js'
 import { drawMatch, testRules } from '../../tests/support/match-fixture.js'
 import { actInBattle } from './act-in-battle.js'
 import { combatProfiles } from './combat-profiles.js'
-import { actableStacks } from '../../modules/battle/index.js'
+import {
+  actableStacks,
+  isPassable,
+  strikeDamage,
+  type BattleStack,
+} from '../../modules/battle/index.js'
 import { queueBattle, lockedHeroIds, startNextBattle } from './battle-queue.js'
 import { settleBattle } from './settle-battle.js'
 import { startBattle } from './start-battle.js'
@@ -213,3 +224,169 @@ function moveHero(
     heroes: { ...state.heroes, [heroId]: { ...hero, position } },
   }
 }
+
+type BattleState = NonNullable<GameState['battle']>
+type Hex = { q: number; r: number }
+
+const directions: Hex[] = [
+  { q: 1, r: 0 },
+  { q: 1, r: -1 },
+  { q: 0, r: -1 },
+  { q: -1, r: 0 },
+  { q: -1, r: 1 },
+  { q: 0, r: 1 },
+]
+
+/** Rules whose balance differs from the default in one value. */
+function withBalance(
+  change: (balance: BalanceConfig) => BalanceConfig,
+): MatchRules {
+  return { ...testRules, balance: change(defaultBalance) }
+}
+
+function withUnitBattle(
+  unitTypeId: UnitTypeId,
+  change: (battle: UnitBattleBalance) => UnitBattleBalance,
+): MatchRules {
+  return withBalance((balance) => {
+    const unit = balance.units[unitTypeId]
+    if (!unit) throw new Error(`no unit ${unitTypeId}`)
+    const updated: UnitBalance = { ...unit, battle: change(unit.battle) }
+    return {
+      ...balance,
+      units: { ...balance.units, [unitTypeId]: updated },
+    }
+  })
+}
+
+function startUnder(rules: MatchRules): GameState {
+  const started = startBattle(
+    fightState(),
+    'a1',
+    { kind: 'hero', heroId: 'b1' },
+    rules,
+  )
+  if (!started.ok) throw new Error(started.violation.message)
+  return started.value
+}
+
+function attackerStack(
+  battle: BattleState,
+  unitTypeId: UnitTypeId,
+): BattleStack {
+  const stack = battle.stacks.find(
+    (other) => other.side === 'attacker' && other.unitTypeId === unitTypeId,
+  )
+  if (!stack) throw new Error(`no attacking ${unitTypeId}`)
+  return stack
+}
+
+/** A straight path of open hexes of `length` steps from the stack. */
+function openLine(
+  battle: BattleState,
+  stack: BattleStack,
+  length: number,
+): Hex[] {
+  const taken = battle.stacks.map((other) => other.position)
+  for (const direction of directions) {
+    const path = Array.from({ length }, (_, index) => ({
+      q: stack.position.q + direction.q * (index + 1),
+      r: stack.position.r + direction.r * (index + 1),
+    }))
+    const open = path.every(
+      (hex) =>
+        isPassable(battle.battlefield, hex) &&
+        !taken.some((other) => other.q === hex.q && other.r === hex.r),
+    )
+    if (open) return path
+  }
+  throw new Error('No open straight line from the stack')
+}
+
+describe('balance values change battles without code changes', () => {
+  it('limits a stack to the speed its balance gives it', () => {
+    const slow = withUnitBattle('archer', (battle) => ({ ...battle, speed: 1 }))
+    const slowState = startUnder(slow)
+    const battle = slowState.battle
+    if (!battle) throw new Error('no battle')
+    const archer = attackerStack(battle, 'archer')
+    // Commands carry wire coordinates: x is q and y is r.
+    const path = openLine(battle, archer, 2).map((hex) => ({
+      x: hex.q,
+      y: hex.r,
+    }))
+    const command = {
+      battleId: battle.id,
+      stackId: archer.id,
+      action: { kind: 'move' as const, path },
+    }
+    const rejected = actInBattle(slowState, 'a', command, slow)
+    expect(rejected.ok).toBe(false)
+    if (rejected.ok) return
+
+    const accepted = actInBattle(startUnder(testRules), 'a', command, testRules)
+    expect(accepted.ok).toBe(true)
+  })
+
+  it('starts the schedule at the initiative level its balance gives', () => {
+    const eager = withUnitBattle('militia', (battle) => ({
+      ...battle,
+      initiative: 5,
+    }))
+    const battle = startUnder(eager).battle
+    if (!battle) throw new Error('no battle')
+    expect(battle.level).toBe(5)
+    const acting = actableStacks(
+      battle.stacks,
+      combatProfiles(eager.balance),
+      5,
+    )
+    expect(acting.map((stack) => stack.unitTypeId).sort()).toEqual([
+      'militia',
+      'militia',
+    ])
+  })
+
+  it('places the battle on the battlefield size its balance gives', () => {
+    const wide = withBalance((balance) => ({
+      ...balance,
+      battle: { ...balance.battle, battlefieldSize: 12 },
+    }))
+    const battle = startUnder(wide).battle
+    if (!battle) throw new Error('no battle')
+    expect(battle.battlefield.size).toBe(12)
+    for (const stack of battle.stacks) {
+      expect(stack.position.q).toBe(stack.side === 'attacker' ? 0 : 11)
+    }
+  })
+
+  it('applies the Defend bonus from the balance to a defending stack', () => {
+    const battle = startUnder(testRules).battle
+    if (!battle) throw new Error('no battle')
+    const profiles = combatProfiles(testRules.balance)
+    const knight = profiles.knight
+    const militia = profiles.militia
+    if (!knight || !militia) throw new Error('no unit profiles')
+    const attacker = { ...attackerStack(battle, 'militia'), count: 1 }
+    const defender = battle.stacks.find((stack) => stack.side === 'defender')
+    if (!defender) throw new Error('no defender')
+    // No misses or criticals, so the damage is the plain formula.
+    const strike = (bonus: number, isDefending: boolean) =>
+      strikeDamage(
+        attacker,
+        knight,
+        { ...defender, isDefending },
+        militia,
+        {
+          defendBonus: bonus,
+          missPercent: 0,
+          criticalPercent: 0,
+          criticalDamagePercent: 100,
+        },
+        createRandom(1),
+      )
+    expect(strike(1, false)).toBe(7)
+    expect(strike(1, true)).toBe(6)
+    expect(strike(3, true)).toBe(4)
+  })
+})

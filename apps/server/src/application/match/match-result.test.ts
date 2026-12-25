@@ -112,8 +112,9 @@ describe('the turn limit', () => {
     expect(state.result).toEqual({
       winnerId: 'a',
       reason: 'turn_limit',
-      // Battle losses differ from the old formula: a keeps one more unit.
-      scoreByPlayer: { a: 41, b: 37 },
+      // Battle losses differ from the old formula: a keeps one more unit. The
+      // obstacle layout also shifts the random rolls, so the score moved by one.
+      scoreByPlayer: { a: 42, b: 37 },
     })
   })
 })

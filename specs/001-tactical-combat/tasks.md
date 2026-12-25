@@ -125,9 +125,9 @@ These apply to every task below. Where they add to data-model.md, T041 writes th
 
 **Independent Test**: Compare obstacle layouts of several battles; change a unit's speed and initiative and restart the server
 
-- [ ] T037 [US4] Extend `apps/server/src/modules/battle/generate-battlefield.test.ts`: over 1,000 seeds every field has a path between the side columns and no stack on an impassable hex (SC-004); same seed gives the same field; exhausted attempts give an explicit error.
-- [ ] T038 [US4] In `apps/server/src/modules/battle/generate-battlefield.ts`, place `battle.obstaclePercent` impassable hexes, check the path with the passability rules of `movement.ts`, retry up to `battle.maxGenerationAttempts`, then fail explicitly (research.md §2); make `application/battle/start-battle.ts` surface that failure without changing state. Depends on T037.
-- [ ] T039 [US4] Add a test to `apps/server/src/application/battle/battle-flow.test.ts` that non-default speed, initiative, battlefield size and defend bonus change battle behavior with no code change (SC-005), and make `apps/client/src/features/battle/hex-layout.ts` fit any configured size. Depends on T038.
+- [x] T037 [US4] Extend `apps/server/src/modules/battle/generate-battlefield.test.ts`: over 1,000 seeds every field has a path between the side columns and no stack on an impassable hex (SC-004); same seed gives the same field; exhausted attempts give an explicit error.
+- [x] T038 [US4] In `apps/server/src/modules/battle/generate-battlefield.ts`, place `battle.obstaclePercent` impassable hexes, check the path with the passability rules of `movement.ts`, retry up to `battle.maxGenerationAttempts`, then fail explicitly (research.md §2); make `application/battle/start-battle.ts` surface that failure without changing state. Depends on T037.
+- [x] T039 [US4] Add a test to `apps/server/src/application/battle/battle-flow.test.ts` that non-default speed, initiative, battlefield size and defend bonus change battle behavior with no code change (SC-005), and make `apps/client/src/features/battle/hex-layout.ts` fit any configured size. Depends on T038.
 
 **Checkpoint**: All user stories work
 
