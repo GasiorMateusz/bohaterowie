@@ -36,7 +36,7 @@ export interface BattleEndedMessage {
   type: 'battle.ended'
   battleId: string
   winner: 'attacker' | 'defender' | null
-  reason: 'annihilation' | 'roundLimit'
+  reason: 'annihilation' | 'roundLimit' | 'retreat'
   ownLosses: { unitTypeId: string; count: number }[]
   enemyLosses: { unitTypeId: string; count: number }[]
 }

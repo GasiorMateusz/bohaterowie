@@ -8,6 +8,7 @@ export type BattleAction =
   | { kind: 'shoot'; targetStackId: string }
   | { kind: 'wait' }
   | { kind: 'defend' }
+  | { kind: 'retreat' }
 
 export interface BattleStackView {
   id: string
@@ -42,6 +43,6 @@ export interface BattleView {
   /** Set when status is won or draw. */
   result?: {
     winner: BattleSide | null
-    reason: 'annihilation' | 'roundLimit'
+    reason: 'annihilation' | 'roundLimit' | 'retreat'
   }
 }

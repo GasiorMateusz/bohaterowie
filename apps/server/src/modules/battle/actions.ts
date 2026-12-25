@@ -26,6 +26,7 @@ export type StackAction =
   | { kind: 'shoot'; targetStackId: string }
   | { kind: 'wait' }
   | { kind: 'defend' }
+  | { kind: 'retreat' }
 
 export interface StackCommand {
   stackId: string
@@ -68,6 +69,12 @@ export function act(
   const action = command.action
 
   switch (action.kind) {
+    case 'retreat':
+      // A garrison has no hero to take away, so only the attacker or a defending hero may retreat.
+      if (side === 'defender' && battle.defender.kind === 'town') {
+        return reject('ILLEGAL_ACTION', 'A town garrison cannot retreat')
+      }
+      return accept(retreat(setActed(battle, stack), side))
     case 'wait':
       return accept(finish(setActed(battle, stack), profiles, rules))
     case 'defend':
@@ -176,6 +183,19 @@ export function act(
       )
       return accept(finish(shot, profiles, rules))
     }
+  }
+}
+
+/** The side that retreats loses the battle at once; the other side wins. */
+function retreat(battle: Battle, side: BattleSide): Battle {
+  return {
+    ...battle,
+    status: 'won',
+    result: {
+      winner: side === 'attacker' ? 'defender' : 'attacker',
+      reason: 'retreat',
+    },
+    routeOrder: [],
   }
 }
 

@@ -22,6 +22,7 @@ type BattleAction =
   | { kind: 'shoot'; targetStackId: string }
   | { kind: 'wait' }
   | { kind: 'defend' }
+  | { kind: 'retreat' }
 ```
 
 - `path` starts with the first step, not the current position, matching `hero.move`.
@@ -36,6 +37,7 @@ type BattleAction =
 - A path step is blocked, leaves the battlefield, or exceeds speed.
 - A target is out of range or not adjacent to the path end.
 - A ranged stack tries to move and shoot in one activation.
+- `retreat` uses one activation of a stack of either side. The battle ends at once: the other side wins with reason `retreat`, and the retreating side loses all its units. A hero that retreats is defeated as in any defeat. A defending hero that retreats from its town gives the town up without a garrison fight. A town garrison cannot retreat.
 
 ## Server → client
 
@@ -61,7 +63,7 @@ interface BattleView {
   // legal entries exist only for stack ids in canAct
   result?: {
     winner: 'attacker' | 'defender' | null
-    reason: 'annihilation' | 'roundLimit'
+    reason: 'annihilation' | 'roundLimit' | 'retreat'
   }
 }
 
@@ -90,7 +92,7 @@ interface BattleEndedMessage {
   type: 'battle.ended'
   battleId: string
   winner: 'attacker' | 'defender' | null
-  reason: 'annihilation' | 'roundLimit'
+  reason: 'annihilation' | 'roundLimit' | 'retreat'
   ownLosses: { unitTypeId: string; count: number }[]
   enemyLosses: { unitTypeId: string; count: number }[]
 }

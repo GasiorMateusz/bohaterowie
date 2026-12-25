@@ -160,7 +160,7 @@ function tapEnemy(
 /** Waiting and defending need no tap, only the Confirm of the chosen action. */
 export function chooseBattleAction(
   selection: BattleSelection,
-  kind: 'wait' | 'defend',
+  kind: 'wait' | 'defend' | 'retreat',
 ): BattleSelection {
   if (selection.stackId === null) return selection
   const draft: BattleAction = kind === 'wait' ? { kind: 'wait' } : { kind }

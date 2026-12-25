@@ -24,6 +24,7 @@ export interface BattleCommandInput {
     | { kind: 'shoot'; targetStackId: string }
     | { kind: 'wait' }
     | { kind: 'defend' }
+    | { kind: 'retreat' }
 }
 
 /** Every refusal of an unknown battle, stack, or foreign stack reads the same. */
@@ -114,5 +115,7 @@ function toDomainAction(action: BattleCommandInput['action']): StackAction {
       return { kind: 'wait' }
     case 'defend':
       return { kind: 'defend' }
+    case 'retreat':
+      return { kind: 'retreat' }
   }
 }

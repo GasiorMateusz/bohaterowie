@@ -390,3 +390,69 @@ describe('balance values change battles without code changes', () => {
     expect(strike(3, true)).toBe(4)
   })
 })
+
+describe('retreating', () => {
+  it('ends the battle for the other side and defeats the retreating hero', () => {
+    const state = startFight()
+    const battle = state.battle
+    if (!battle) throw new Error('no battle')
+    const stack = actableStacks(
+      battle.stacks,
+      combatProfiles(shortRules.balance),
+      battle.level,
+    ).find((candidate) => candidate.side === 'attacker')
+    if (!stack) throw new Error('no attacker can act')
+    const result = actInBattle(
+      state,
+      'a',
+      { battleId: battle.id, stackId: stack.id, action: { kind: 'retreat' } },
+      shortRules,
+    )
+    if (!result.ok) throw new Error(result.violation.message)
+    expect(result.value.state.battle).toBeNull()
+    expect(result.value.state.heroes.a1?.status).toBe('defeated')
+    expect(result.value.state.heroes.b1?.status).toBe('active')
+    expect(result.value.messages[0]?.message).toMatchObject({
+      type: 'battle.ended',
+      winner: 'defender',
+      reason: 'retreat',
+    })
+  })
+
+  it('gives up a town at once when its defending hero retreats', () => {
+    const state = {
+      ...drawMatch({ map, heroes: { a1: [2, 2], b1: [5, 5] } }),
+      rngState: '0000002a',
+    }
+    expect(state.towns['town-b']?.garrison.stacks.length).toBeGreaterThan(0)
+    const started = startBattle(
+      state,
+      'a1',
+      { kind: 'hero', heroId: 'b1' },
+      shortRules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    const battle = started.value.battle
+    if (!battle) throw new Error('no battle')
+    const stack = actableStacks(
+      battle.stacks,
+      combatProfiles(shortRules.balance),
+      battle.level,
+    ).find((candidate) => candidate.side === 'defender')
+    if (!stack) throw new Error('no defender can act')
+    const result = actInBattle(
+      started.value,
+      'b',
+      { battleId: battle.id, stackId: stack.id, action: { kind: 'retreat' } },
+      shortRules,
+    )
+    if (!result.ok) throw new Error(result.violation.message)
+    // The garrison is not fought: the town is captured and the match ends.
+    expect(result.value.state.battle).toBeNull()
+    expect(result.value.state.battleQueue).toEqual([])
+    expect(result.value.state.result).toEqual({
+      winnerId: 'a',
+      reason: 'town',
+    })
+  })
+})

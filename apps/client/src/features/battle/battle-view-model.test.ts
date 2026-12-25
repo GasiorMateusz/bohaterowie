@@ -291,6 +291,11 @@ describe('waiting and defending', () => {
     expect(chosen.draft).toEqual({ kind: 'defend' })
   })
 
+  it('chooses retreat for the selected stack', () => {
+    const chosen = chooseBattleAction({ ...start, stackId: 'A' }, 'retreat')
+    expect(chosen.draft).toEqual({ kind: 'retreat' })
+  })
+
   it('builds the defend command for Confirm', () => {
     const chosen = chooseBattleAction({ ...start, stackId: 'A' }, 'defend')
     const model = describeBattle(

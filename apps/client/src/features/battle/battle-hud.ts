@@ -18,6 +18,7 @@ export interface BattleBar {
   canCancel: boolean
   canWait: boolean
   canDefend: boolean
+  canRetreat: boolean
 }
 
 export function describeBattleBar(model: BattleModel): BattleBar {
@@ -30,6 +31,7 @@ export function describeBattleBar(model: BattleModel): BattleBar {
     canCancel: model.draft !== null || model.attackHexes.length > 0,
     canWait: model.selected !== null && model.status === 'active',
     canDefend: model.selected !== null && model.status === 'active',
+    canRetreat: model.selected !== null && model.status === 'active',
   }
 }
 
@@ -54,6 +56,8 @@ function hintOf(model: BattleModel): string {
       return 'Wait until the next level.'
     case 'defend':
       return 'Defend until the next activation.'
+    case 'retreat':
+      return 'Retreat: the battle ends and your hero is defeated.'
   }
 }
 
@@ -62,6 +66,7 @@ export interface BattleHudActions {
   cancel(): void
   wait(): void
   defend(): void
+  retreat(): void
 }
 
 export interface BattleHud {
@@ -86,6 +91,7 @@ export function createBattleHud(
   const cancel = createButton('Cancel', actions.cancel, 'button')
   const wait = createButton('Wait', actions.wait, 'button')
   const defend = createButton('Defend', actions.defend, 'button')
+  const retreat = createButton('Retreat', actions.retreat, 'button')
 
   const top = createElement(
     'div',
@@ -102,6 +108,7 @@ export function createBattleHud(
       createElement('div', { className: 'battle-bar__actions' }, [
         wait,
         defend,
+        retreat,
         cancel,
         confirm,
       ]),

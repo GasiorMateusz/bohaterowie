@@ -310,3 +310,65 @@ describe('wait and defend', () => {
     expect(result.value.routeOrder).toEqual(battle.routeOrder)
   })
 })
+
+describe('retreat', () => {
+  it('ends the battle at once for the other side', () => {
+    const battle = battleOf([
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+    ])
+    const result = act(
+      battle,
+      profiles,
+      ruleSet(),
+      'attacker',
+      { stackId: 'a', action: { kind: 'retreat' } },
+      scripted(),
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value).toMatchObject({
+      status: 'won',
+      result: { winner: 'defender', reason: 'retreat' },
+    })
+  })
+
+  it('lets the defending side retreat, so the attacker wins', () => {
+    const battle = battleOf([
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+    ])
+    const result = act(
+      battle,
+      profiles,
+      ruleSet(),
+      'defender',
+      { stackId: 'd', action: { kind: 'retreat' } },
+      scripted(),
+    )
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.value.result).toEqual({
+      winner: 'attacker',
+      reason: 'retreat',
+    })
+  })
+
+  it('refuses a retreat by a town garrison, which has no hero to take away', () => {
+    const battle: Battle = {
+      ...battleOf([
+        stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
+        stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      ]),
+      defender: { kind: 'town', playerId: 'b', townId: 'town-b' },
+    }
+    const refused = rejected(
+      battle,
+      { stackId: 'd', action: { kind: 'retreat' } },
+      'defender',
+    )
+    expect(refused.ok ? '' : refused.violation.message).toBe(
+      'A town garrison cannot retreat',
+    )
+  })
+})

@@ -15,10 +15,20 @@ export function describeBattleResult(
 ): BattleResultModel {
   return {
     title: titleOf(result.winner),
-    reason:
-      result.reason === 'roundLimit' ? 'The round limit was reached.' : null,
+    reason: reasonOf(result.reason),
     ownLosses: describeLosses(result.ownLosses),
     enemyLosses: describeLosses(result.enemyLosses),
+  }
+}
+
+function reasonOf(reason: BattleEndedMessage['reason']): string | null {
+  switch (reason) {
+    case 'roundLimit':
+      return 'The round limit was reached.'
+    case 'retreat':
+      return 'A hero retreated.'
+    case 'annihilation':
+      return null
   }
 }
 

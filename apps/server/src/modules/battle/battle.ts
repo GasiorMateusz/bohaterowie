@@ -16,7 +16,7 @@ export type BattleDefender =
 
 export interface BattleResult {
   winner: BattleSide | null
-  reason: 'annihilation' | 'roundLimit'
+  reason: 'annihilation' | 'roundLimit' | 'retreat'
 }
 
 /** The aggregate of one running battle. Never sent to a client as is. */

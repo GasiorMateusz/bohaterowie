@@ -48,7 +48,10 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   next = keepDefender(next, battle.defender, defenderLeft)
 
   if (battle.result.winner === 'attacker') {
-    next = conquer(next, state, battle.defender, attackerHeroId, rules)
+    next = conquer(next, state, battle.defender, attackerHeroId, rules, {
+      // A hero that retreats from its town gives the town up without a fight.
+      garrisonFights: battle.result.reason !== 'retreat',
+    })
   }
 
   return {
@@ -74,7 +77,15 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   }
 }
 
+/** A retreat leaves the retreating side with no units. */
+function retreatingSide(battle: Battle): BattleSide | null {
+  const result = battle.result
+  if (result?.reason !== 'retreat' || result.winner === null) return null
+  return result.winner === 'attacker' ? 'defender' : 'attacker'
+}
+
 function survivors(battle: Battle, side: BattleSide): Army {
+  if (retreatingSide(battle) === side) return toArmy([])
   return toArmy(
     battle.stacks
       .filter((stack) => stack.side === side && stack.count > 0)
@@ -116,6 +127,7 @@ function conquer(
   defender: BattleDefender,
   attackerHeroId: HeroId,
   rules: MatchRules,
+  options: { garrisonFights: boolean },
 ): GameState {
   const attacker = requireHero(next, attackerHeroId)
   if (defender.kind === 'town') {
@@ -130,6 +142,7 @@ function conquer(
   if (tile === null) throw new Error('A defending hero must stand on the board')
   const onTown = objectAt(before.world, tile)?.value
   if (
+    options.garrisonFights &&
     onTown?.kind === 'town' &&
     requireTown(next, onTown.townId).garrison.stacks.length > 0
   ) {

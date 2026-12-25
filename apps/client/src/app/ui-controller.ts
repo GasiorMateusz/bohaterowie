@@ -271,7 +271,7 @@ export class UiController {
     this.#tapBattle(battleTapAt(battle, coord))
   }
 
-  chooseBattleAction(kind: 'wait' | 'defend'): void {
+  chooseBattleAction(kind: 'wait' | 'defend' | 'retreat'): void {
     const { battle } = this.#store.getState()
     this.#change({ battle: chooseBattleAction(battle, kind) })
   }

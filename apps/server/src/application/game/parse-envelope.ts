@@ -140,6 +140,8 @@ function readBattleAction(
       return { kind: 'wait' }
     case 'defend':
       return { kind: 'defend' }
+    case 'retreat':
+      return { kind: 'retreat' }
     default:
       return undefined
   }

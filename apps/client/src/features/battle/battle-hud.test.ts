@@ -107,6 +107,14 @@ describe('the battle bar', () => {
     const bar = describeBattleBar(modelOf(noBattleSelection))
     expect(bar.canWait).toBe(false)
     expect(bar.canDefend).toBe(false)
+    expect(bar.canRetreat).toBe(false)
+  })
+
+  it('offers Retreat once a stack is selected', () => {
+    const bar = describeBattleBar(
+      modelOf({ ...noBattleSelection, stackId: 'A' }),
+    )
+    expect(bar.canRetreat).toBe(true)
   })
 
   it('names the chosen move and lets the player confirm or cancel it', () => {
