@@ -1,4 +1,4 @@
-import type { BattleEndedMessage, BattleView } from '@heroes/shared'
+import type { BattleEndedMessage } from '@heroes/shared'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, expect, it } from 'vitest'
@@ -7,9 +7,18 @@ import {
   type MatchEngine,
 } from '../../application/game/index.js'
 import { defaultBalance } from '../../config/balance.js'
-import { drawMatch, path, withMilitia } from '../support/match-fixture.js'
+import {
+  drawMatch,
+  path,
+  withHero,
+  withMilitia,
+} from '../support/match-fixture.js'
 import { eventually } from './support/eventually.js'
-import { playBattlesOverWire } from './support/play-battles.js'
+import {
+  battleOf,
+  planAction,
+  playBattlesOverWire,
+} from './support/play-battles.js'
 import { joinGame, startMatch, type TestClient } from './support/test-client.js'
 import { startServerWith, type TestServer } from './support/test-server.js'
 
@@ -22,11 +31,6 @@ const realEngine = createMatchEngine({
   createSeed: () => 7,
 })
 
-function battleOf(client: TestClient): BattleView | undefined {
-  const json = client.view?.battle
-  return json ? (JSON.parse(json) as BattleView) : undefined
-}
-
 function endedOf(client: TestClient): BattleEndedMessage[] {
   return client.messages.filter(
     (message): message is BattleEndedMessage => message.type === 'battle.ended',
@@ -34,17 +38,23 @@ function endedOf(client: TestClient): BattleEndedMessage[] {
 }
 
 /** Starts a hero fight of 40 militia against 10 and waits for both views. */
-async function startBattle(): Promise<[TestClient, TestClient]> {
+async function startBattle(
+  attackerExperience = 0,
+): Promise<[TestClient, TestClient]> {
   server = await startServerWith({
     ...realEngine,
     start: (playerIds) =>
-      withMilitia(
-        drawMatch({
-          map: ['A.....', '......', '......', '......', '......', '.....B'],
-          heroes: { a1: [2, 2], b1: [3, 3] },
-          playerIds,
-        }),
-        { a1: 40, b1: 10 },
+      withHero(
+        withMilitia(
+          drawMatch({
+            map: ['A.....', '......', '......', '......', '......', '.....B'],
+            heroes: { a1: [2, 2], b1: [3, 3] },
+            playerIds,
+          }),
+          { a1: 40, b1: 10 },
+        ),
+        'a1',
+        { experience: attackerExperience },
       ),
   })
   const [first, second] = await startMatch(server.port)
@@ -183,4 +193,94 @@ it('gives a reconnecting player the same round, level and stacks', async () => {
     () => endedOf(returned).length === 1 && endedOf(second).length === 1,
   )
   expect(endedOf(returned)[0]?.battleId).toBe(before.battleId)
+})
+
+/** Plays until both sides have lost health and the attacker may act again. */
+async function fightUntilDamaged(
+  attacker: TestClient,
+  defender: TestClient,
+): Promise<void> {
+  // 40 and 10 militia of 10 hit points each.
+  const healthOf = (side: string) =>
+    (battleOf(attacker)?.stacks ?? [])
+      .filter((stack) => stack.side === side)
+      .reduce((sum, stack) => sum + stack.health, 0)
+  const isDamaged = () =>
+    healthOf('attacker') < 400 && healthOf('defender') < 100
+  for (let action = 0; action < 20; action += 1) {
+    if (isDamaged() && battleOf(attacker)?.canAct.length) return
+    const client = battleOf(attacker)?.canAct.length ? attacker : defender
+    const battle = battleOf(client)
+    const stackId = battle?.canAct[0]
+    if (battle === undefined || stackId === undefined) {
+      server.clock.advance(defaultBalance.stepIntervalMs)
+      await delay(20)
+      continue
+    }
+    const versions = [attacker, defender].map((c) => c.view?.viewVersion)
+    client.send({
+      type: 'battle.act',
+      battleId: battle.battleId,
+      stackId,
+      action: planAction(battle, stackId),
+    })
+    await eventually('both see the action', () =>
+      [attacker, defender].every(
+        (c, index) => c.view?.viewVersion !== versions[index],
+      ),
+    )
+  }
+  throw new Error('The stacks never damaged each other')
+}
+
+it('gives a retreating hero experience and lets the player spend the points', async () => {
+  // 40 experience: the retreat is enough to reach level 2.
+  const [first, second] = await startBattle(40)
+  await fightUntilDamaged(first, second)
+  const battle = battleOf(first)
+  const stackId = battle?.canAct[0]
+  if (battle === undefined || stackId === undefined) {
+    throw new Error('The attacker has no stack to command')
+  }
+  first.send({
+    type: 'battle.act',
+    battleId: battle.battleId,
+    stackId,
+    action: { kind: 'retreat' },
+  })
+  await eventually(
+    'both players receive the battle result',
+    () => endedOf(first).length === 1 && endedOf(second).length === 1,
+  )
+  const gained = endedOf(first)[0]?.ownExperience ?? 0
+  expect(gained).toBeGreaterThanOrEqual(10)
+  expect(endedOf(second)[0]?.enemyExperience).toBe(gained)
+
+  await eventually(
+    'the hero reaches level 2 and stays on the board',
+    () => first.ownPlayer.heroes[0]?.statPoints === 2,
+  )
+  const hero = first.ownPlayer.heroes[0]
+  expect(hero).toMatchObject({
+    status: 'active',
+    level: 2,
+    experience: 40 + gained,
+  })
+  if (hero === undefined) throw new Error('The attacker has no hero')
+
+  const requestId = first.send({
+    type: 'hero.assignPoints',
+    heroId: hero.id,
+    damage: 1,
+    defense: 1,
+  })
+  await eventually(
+    'the points are spent',
+    () => first.ownPlayer.heroes[0]?.statPoints === 0,
+  )
+  expect(first.ownPlayer.heroes[0]).toMatchObject({
+    damageBonus: 1,
+    defenseBonus: 1,
+  })
+  expect(first.rejections(requestId)).toEqual([])
 })

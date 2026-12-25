@@ -92,7 +92,7 @@
 
 ## Phase 7: Polish
 
-- [ ] T033 Add one integration case in `server/tests/integration/battle.test.ts`: retreat, experience in `battle.ended`, then `hero.assignPoints` over the network
+- [x] T033 Add one integration case in `server/tests/integration/battle.test.ts`: retreat, experience in `battle.ended`, then `hero.assignPoints` over the network
 - [ ] T034 Run `npm run check` and `npm run build`, then the manual steps in `specs/003-hero-experience-leveling/quickstart.md`; record the results in `docs/10_implementation_progress.md`
 
 ## Dependencies & Execution Order

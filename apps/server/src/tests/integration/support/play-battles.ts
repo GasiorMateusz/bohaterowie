@@ -68,7 +68,7 @@ function refusalsAreStale(clients: readonly TestClient[]): void {
   }
 }
 
-function battleOf(client: TestClient): BattleView | undefined {
+export function battleOf(client: TestClient): BattleView | undefined {
   const json = client.view?.battle
   return json ? (JSON.parse(json) as BattleView) : undefined
 }
@@ -77,7 +77,7 @@ function battleOf(client: TestClient): BattleView | undefined {
  * Test policy, not game rules: archers shoot what is in range, every other
  * stack walks to the nearest enemy and attacks it.
  */
-function planAction(battle: BattleView, stackId: string): BattleAction {
+export function planAction(battle: BattleView, stackId: string): BattleAction {
   const stack = battle.stacks.find((candidate) => candidate.id === stackId)
   const legal = battle.legal[stackId]
   if (stack === undefined || legal === undefined) return { kind: 'wait' }
