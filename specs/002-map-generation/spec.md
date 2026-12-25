@@ -12,6 +12,16 @@
 
 **Changes to the approved POC**: This feature replaces scattered obstacles and the split of objects into two map halves with zones, barriers and guarded passages. It changes the obstacle share (about 15%), town placement (opposite 5 × 5 corners) and the reachability rule in section 1.2 of `docs/08_execution_plan.md`, and adds passage guard strength as a new balance value. Terrain now affects movement cost, which changes the rule that every step costs one movement point (document 05) and how decisions D4, D5 and D8 apply. The map size stays 20 × 20 by default and becomes configurable.
 
+## Clarifications
+
+### Session 2026-12-25
+
+- Q: Should the project owner be able to change only the values of the built-in zone layout, or also its shape (number of zones and which zones connect)? → A: Values only; the ring layout is fixed in code, and configuration changes sizes, biomes, movement costs and guard strength ranges.
+- Q: When a player asks what a route will cost, should the server calculate the cheapest route and its total cost and send it back, or send the cost of each discovered tile for the client to add up? → A: The server calculates the cheapest known route and its total cost on request and sends them back; the client only displays the result.
+- Q: If guard strengths are random per passage, should the two start zones still be guaranteed equal guard strengths? → A: Yes; one strength is drawn per map from the configured range and applied to every passage on that map (FR-006).
+- Q: How many starting seeds should the server try before it refuses to start a match? → A: 100 seeds (configured limit).
+- Q: Does the 25–35% obstacle figure cover barrier tiles together with obstacles inside zones, or only the inner obstacles? → A: Barriers and inner obstacles together cover 25–35% of the map.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Play on a map divided into zones (Priority: P1)
@@ -83,7 +93,7 @@ Some biomes slow heroes down. A player sees what a route costs and chooses betwe
 
 ### User Story 5 - Tell biomes apart and change the layout (Priority: P5)
 
-Each zone has its own biome, so players can see where one zone ends and another begins. The project owner can change the layout and its values in the configuration.
+Each zone has its own biome, so players can see where one zone ends and another begins. The project owner can change the layout values in the configuration.
 
 **Why this priority**: This adds variety and eases balancing, once the maps themselves work.
 
@@ -100,7 +110,7 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - Barriers that touch only at a corner must not leave a diagonal way through.
 - A passage must not sit where it touches a third zone or where a hero could slip past its guard.
 - An obstacle or object must never cut off part of a zone.
-- A seed that cannot produce a valid map is replaced by the next one; after the configured number of seeds, the match does not start and an explicit error is reported.
+- A seed that cannot produce a valid map is replaced by the next one; after 100 seeds (a configured limit), the match does not start and an explicit error is reported.
 - A hero that draws against a passage guard stays outside, and the guard keeps its losses.
 - A hero dropping items next to a passage must not end up with items that cannot be reached.
 - A hero with points left but too few for the next step stops its route; the remaining points are lost when the turn ends.
@@ -115,17 +125,17 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - **FR-003**: Every map tile MUST belong to one zone or to a barrier, and each zone MUST be one connected area.
 - **FR-004**: Barriers MUST leave no way between zones other than the passages, including diagonal steps.
 - **FR-005**: Each connection MUST produce exactly one passage, one tile wide, occupied by a guard.
-- **FR-006**: Passage guards MUST follow the existing neutral group rules, with strength taken from the connection's configured range.
+- **FR-006**: Passage guards MUST follow the existing neutral group rules. Each map draws one guard strength from the configured range of the connections, and every passage on that map gets this same strength, so both start zones face equal passage guards (FR-008).
 - **FR-007**: Every object and both towns MUST be reachable once guards are beaten; every start zone object MUST be reachable from its town without beating a passage guard.
 - **FR-008**: The two start zones MUST have equal object counts, equal reward totals and equal passage guard strengths, and sizes within 10% of each other.
 - **FR-009**: Zone shapes, passage positions and object positions MUST vary with the seed, and the same seed and configuration MUST give the same map.
 - **FR-010**: The server MUST check every finished map against FR-003 to FR-008 and MUST NOT use a map that fails.
 - **FR-011**: Each zone MUST have a biome that decides how its ground and obstacles look and what it costs to enter its tiles.
 - **FR-012**: The map size MUST be configurable from 20 × 20 to 32 × 32, with 20 × 20 as the default. One layout MUST work at every supported size.
-- **FR-013**: The layout, map size, guard strengths and biome movement costs MUST be values in the single validated server configuration.
+- **FR-013**: The layout values (zone sizes, biomes, guard strength ranges), map size, biome movement costs and the seed limit (100) MUST be values in the single validated server configuration. The zone count and the connections between zones are fixed by the built-in layout and MUST NOT be configurable.
 - **FR-014**: A player MUST NOT receive any information about tiles, zones or guards they have not discovered, and the seed MUST NOT be sent to players.
 - **FR-015**: A step MUST cost the movement cost of the tile entered, the same for orthogonal and diagonal steps. A step MUST NOT happen if the hero has fewer points than it costs.
-- **FR-016**: Players MUST see the movement cost of discovered terrain and of a proposed route before confirming it, and the proposed route MUST be the cheapest one over what they know.
+- **FR-016**: Players MUST see the movement cost of discovered terrain and of a proposed route before confirming it, and the proposed route MUST be the cheapest one over what they know. The server calculates the proposed route and its cost on request; the client only displays them.
 - **FR-017**: Accepting or rejecting a route MUST NOT depend on the cost of undiscovered tiles.
 - **FR-018**: Both start zones MUST use the same biome.
 
@@ -148,7 +158,7 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - **SC-003**: With the default configuration, at least 999 of 1,000 starting seeds yield a map within the seed limit.
 - **SC-004**: A match starts within 1 second of both players being ready.
 - **SC-005**: In a playtest, a player can break through a first passage between turn 2 and turn 6.
-- **SC-006**: The project owner can change the layout, map size and movement costs without changing game rules.
+- **SC-006**: The project owner can change the layout values, map size and movement costs without changing game rules.
 - **SC-007**: In a phone test, the points a hero spends on a route over discovered tiles always match the cost shown in the preview.
 
 ## Assumptions
@@ -162,5 +172,5 @@ Each zone has its own biome, so players can see where one zone ends and another 
 - Proposed biomes and costs, to be tuned in playtests: grassland (both start zones) 1, forest 1, swamp 2; passages 1. The two neutral zones use forest and swamp, so one route is harder than the other for both players.
 - Movement points per turn stay at 8, and the turn limit stays at 15, at every map size. Larger maps are supported but not balanced.
 - Object totals do not grow with the map size.
-- Showing costs may need new information in the player view; planning decides this, and any protocol change needs the project owner's agreement.
+- Showing a proposed route's cost needs a route-preview request and response in the protocol; the project owner agreed to this (see Clarifications).
 - Fog of War and combat rules do not change. Passage guards are resolved automatically, also under the tactical combat feature (001).
