@@ -135,8 +135,8 @@ These apply to every task below. Where they add to data-model.md, T041 writes th
 
 ## Phase 7: Polish & Cross-Cutting Concerns
 
-- [ ] T040 [P] Update `docs/08_execution_plan.md` (D8, D10, D15, the combat formula now applies to neutral fights only, battle values and protocol), `docs/05_implementation_plan.md` (scope, contracts, UI) and `docs/10_implementation_progress.md`.
-- [ ] T041 [P] Add decisions 1–3 of this file to `specs/001-tactical-combat/data-model.md` and `research.md`.
+- [x] T040 [P] Update `docs/08_execution_plan.md` (D8, D10, D15, the combat formula now applies to neutral fights only, battle values and protocol), `docs/05_implementation_plan.md` (scope, contracts, UI) and `docs/10_implementation_progress.md`.
+- [x] T041 [P] Add decisions 1–3 of this file to `specs/001-tactical-combat/data-model.md` and `research.md`.
 - [ ] T042 Run `npm run check` and `npm run build` from the repository root and fix failures in this feature.
 - [ ] T043 Run the steps in `specs/001-tactical-combat/quickstart.md` on two phones, including the 1-second (SC-002), 5-minute (SC-003) and "who still has to act" (SC-006) checks; record the results in `docs/10_implementation_progress.md`.
 - [ ] T044 Get the project owner's approval of the battle unit values (plan.md open decision 1) and record it in `docs/08_execution_plan.md`; merge is blocked until then.

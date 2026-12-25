@@ -38,6 +38,8 @@ None of these changes the rules, the protocol, or the scope.
 - The resume token travels as the Colyseus reconnection token in the join handshake (`client.reconnectionToken` on the server, `room.reconnectionToken` as `roomId:token` on the client). It needs no extra message. Colyseus' own reconnection is not used.
 - The contract does not tell a client its seat before a match starts. The lobby shows both seats without marking which is "you", and tracks its own readiness from its own commands.
 - A combat id is random, because a sequential id would reveal hidden battles.
+- A battle between players draws its obstacle layout and its rolls from the match's random sequence. Obstacle layouts are retried up to `battle.maxGenerationAttempts`; a refusal changes nothing.
+- Only one battle runs at a time. A further attack waits in `battleQueue` and starts when the running battle ends (FR-002a).
 
 **Rules the documents leave open**
 
@@ -112,8 +114,15 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 - [ ] Reconnect banner, "Continue here", end texts, resetting the recruit count, closing the exchange form, clearing an old rejection.
 - [ ] In a browser: pointer capture, `pointercancel`, `touch-action`, the moving pinch centre, and the camera staying where the player left it.
 
+**Tactical battles**
+
+- [ ] Owner approval of the battle unit values and settings (plan.md open decision 1, tasks T044). The merge is blocked until then.
+- [ ] Two-phone quickstart and the SC-002, SC-003 and SC-006 checks (tasks T043). Not run in this environment.
+
 ## Known problems
 
+- A queued battle that can no longer start (its attacker or target is gone, or no obstacle layout fits) is dropped without a message to the players (`application/battle/battle-queue.ts`).
+- `isStillValid` in `battle-queue.ts` does not check that the target still has units, although its doc comment says it does.
 - When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.
 - On the development computer, Chrome often waits several seconds for a WebSocket on the computer's own LAN address, with the built version as well as with Vite. `127.0.0.1` and other clients are not affected. The probable cause is the traffic filter of G DATA Internet Security; this is not proven.

@@ -111,3 +111,11 @@ Shape and rules are in [contracts/battle-protocol.md](contracts/battle-protocol.
 - `canAct`: stack ids the viewer may command now.
 - `pendingOpponentStackIds`: opponent stack ids that have not acted this round (FR-023).
 - `legal`: for each actable stack, its reachable hexes and legal target stack ids. Computed on the server, so the client never decides legality.
+
+## Decisions that fill gaps in the design documents
+
+These apply to every task in `tasks.md`.
+
+1. **Battlefield shape.** Axial cells with `0 ≤ q < size` and `0 ≤ r < size` (a rhombus), flat-top. On the wire `x` is `q` and `y` is `r`, so coordinates are never negative. The attacker zone is column `q = 0`; the defender zone is column `q = size - 1`.
+2. **Step-by-step battle movement (FR-014a).** Needs state that the tables above do not list: `BattleStack.route` (`{ path, stepsLeft, targetStackId? } | null`), `Battle.routeOrder` (stack ids in command-acceptance order) and `Battle.rngState`. A level cannot close while a route is running.
+3. **Strike back once per round (FR-011a).** Needs `BattleStack.hasStruckBack`, reset with `hasActed`.

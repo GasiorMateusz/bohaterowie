@@ -95,3 +95,11 @@ Validation runs at startup and rejects invalid values with the field path in the
 **Rationale**: one unit type has one set of parameters, and all values are in one validated object (FR-026). Keeping existing `strength` untouched preserves neutral fights.
 
 **Alternatives considered**: a separate `battleUnits` table. Rejected: two sources of truth for one unit type.
+
+## Decisions that fill gaps in the design documents
+
+These apply to every task in `tasks.md`.
+
+1. **Battlefield shape.** Axial cells with `0 ≤ q < size` and `0 ≤ r < size` (a rhombus), flat-top. On the wire `x` is `q` and `y` is `r`, so coordinates are never negative. The attacker zone is column `q = 0`; the defender zone is column `q = size - 1`.
+2. **Step-by-step battle movement (FR-014a).** Needs state that the tables above do not list: `BattleStack.route` (`{ path, stepsLeft, targetStackId? } | null`), `Battle.routeOrder` (stack ids in command-acceptance order) and `Battle.rngState`. A level cannot close while a route is running.
+3. **Strike back once per round (FR-011a).** Needs `BattleStack.hasStruckBack`, reset with `hasActed`.
