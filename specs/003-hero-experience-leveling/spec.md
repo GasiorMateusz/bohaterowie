@@ -12,7 +12,7 @@
 
 ### Session 2026-12-25
 
-- Q: How should a hero earn experience from fights against neutral groups, camp guards and town garrisons? → A: All fights count, using the health of units actually lost; a defeated neutral group or camp guard also counts as 10 hit points per point of its strength.
+- Q: How should a hero earn experience from fights against neutral groups, camp guards and town garrisons? → A: All fights count, using the health of units actually lost; a defeated neutral group or camp guard also counts as 10 hit points per point of its strength, on top of its units (confirmed by the project owner, knowing this roughly doubles the experience for defeated guards).
 - Q: Which unit values can a player raise with the hero's level points? → A: Damage and defense only; 1 point = +1.
 - Q: What can a player learn about the opponent's hero level and point bonuses? → A: During a battle only, both players see each other's hero level and boosted unit damage and defense.
 - Q: When does a player assign the 2 points from a level-up? → A: Any time outside a battle; unassigned points are saved and have no effect; assigned points are permanent.
