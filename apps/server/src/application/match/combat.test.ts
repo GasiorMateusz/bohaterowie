@@ -56,6 +56,10 @@ function messagesTo(update: MatchUpdate, playerId: string) {
   return update.messages
     .filter((message) => message.playerId === playerId)
     .map(({ message }) => message)
+    .filter(
+      (message): message is CombatResolvedMessage =>
+        message.type === 'combat.resolved',
+    )
 }
 
 const outcomesOf = (messages: CombatResolvedMessage[]) =>
@@ -517,7 +521,11 @@ describe('an attack on a town', () => {
     const start = move(siege(10, 5, 3), 'a1', path([13, 13]))
     const { messages } = tick(start, counting)
     expect(
-      messages.map(({ playerId, message }) => [playerId, message.combatId]),
+      messages.flatMap(({ playerId, message }) =>
+        message.type === 'combat.resolved'
+          ? [[playerId, message.combatId]]
+          : [],
+      ),
     ).toEqual([
       ['a', 'fight-1'],
       ['b', 'fight-1'],

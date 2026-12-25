@@ -26,6 +26,7 @@ export const PlayerViewSchema = schema(
     ownPlayer: t.string(),
     visibleEnemies: t.string(),
     result: t.string(),
+    battle: t.string(),
   },
   'PlayerViewSchema',
 )

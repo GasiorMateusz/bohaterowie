@@ -99,6 +99,8 @@ export function drawMatch({
       ),
     ),
     routeOrder: [],
+    battle: null,
+    battleQueue: [],
     result: null,
   })
 }

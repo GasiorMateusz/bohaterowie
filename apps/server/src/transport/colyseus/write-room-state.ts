@@ -40,6 +40,7 @@ export function writePlayerView(
   target.ownPlayer = view.ownPlayer
   target.visibleEnemies = view.visibleEnemies
   target.result = view.result
+  target.battle = view.battle
   view.tiles.forEach((tile, index) => {
     if (target.tiles[index] !== tile) target.tiles[index] = tile
   })

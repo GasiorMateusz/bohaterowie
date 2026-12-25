@@ -16,6 +16,8 @@ export interface SerializedPlayerView {
   visibleEnemies: string
   /** An empty string until the match ends. */
   result: string
+  /** JSON-encoded BattleView; an empty string without a battle. */
+  battle: string
 }
 
 /**
@@ -36,6 +38,7 @@ export function nextPlayerView(
     ownPlayer: JSON.stringify(projection.ownPlayer),
     visibleEnemies: JSON.stringify(projection.visibleEnemies),
     result: projection.result ? JSON.stringify(projection.result) : '',
+    battle: projection.battle ? JSON.stringify(projection.battle) : '',
   }
   return previous !== undefined && looksTheSame(previous, next)
     ? previous
@@ -54,6 +57,7 @@ function looksTheSame(
     a.ownPlayer === b.ownPlayer &&
     a.visibleEnemies === b.visibleEnemies &&
     a.result === b.result &&
+    a.battle === b.battle &&
     a.tiles.length === b.tiles.length &&
     a.tiles.every((tile, index) => tile === b.tiles[index])
   )

@@ -72,10 +72,13 @@ function growthAfter(state: GameState, unitTypeId: string): number {
 
 /** Losses as reported; those of neutral units are known from the attacker. */
 function lossesIn(messages: PrivateMessage[], unitTypeId: string): number {
+  const combat = messages.flatMap(({ message }) =>
+    message.type === 'combat.resolved' ? [message] : [],
+  )
   const reportsOf = (combatId: string) =>
-    messages.filter(({ message }) => message.combatId === combatId).length
-  return messages
-    .flatMap(({ message }) =>
+    combat.filter((message) => message.combatId === combatId).length
+  return combat
+    .flatMap((message) =>
       reportsOf(message.combatId) === 1
         ? [message.ownLosses, message.enemyLosses ?? []]
         : [message.ownLosses],
@@ -182,7 +185,9 @@ it(
           state = update.state
           checkStep(before, state, [], update.messages)
           for (const { message } of update.messages) {
-            count(outcomes, message.outcome)
+            if (message.type === 'combat.resolved') {
+              count(outcomes, message.outcome)
+            }
           }
           if (update.messages.length > 1) duels += 1
         } else {

@@ -1,5 +1,6 @@
 import type {
   ArmyEndpoint,
+  BattleAction,
   ClientCommand,
   ClientCommandEnvelope,
   Coord,
@@ -97,6 +98,48 @@ function readCommand(
         ? { type: 'hero.buyBack', townId, heroId }
         : undefined
     }
+    case 'battle.act': {
+      const battleId = readId(fields.battleId)
+      const stackId = readId(fields.stackId)
+      const action = readBattleAction(fields.action, maxPathLength)
+      return battleId !== undefined &&
+        stackId !== undefined &&
+        action !== undefined
+        ? { type: 'battle.act', battleId, stackId, action }
+        : undefined
+    }
+    default:
+      return undefined
+  }
+}
+
+function readBattleAction(
+  value: unknown,
+  maxPathLength: number,
+): BattleAction | undefined {
+  const fields = readFields(value)
+  switch (fields?.kind) {
+    case 'move': {
+      const path = readList(fields.path, maxPathLength, readCoord)
+      return path === undefined ? undefined : { kind: 'move', path }
+    }
+    case 'attack': {
+      const targetStackId = readId(fields.targetStackId)
+      const path = readList(fields.path, maxPathLength, readCoord)
+      return targetStackId !== undefined && path !== undefined
+        ? { kind: 'attack', targetStackId, path }
+        : undefined
+    }
+    case 'shoot': {
+      const targetStackId = readId(fields.targetStackId)
+      return targetStackId === undefined
+        ? undefined
+        : { kind: 'shoot', targetStackId }
+    }
+    case 'wait':
+      return { kind: 'wait' }
+    case 'defend':
+      return { kind: 'defend' }
     default:
       return undefined
   }

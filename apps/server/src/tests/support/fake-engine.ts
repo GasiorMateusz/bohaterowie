@@ -169,6 +169,8 @@ function createState(
     towns: {},
     items: {},
     routeOrder: [],
+    battle: null,
+    battleQueue: [],
     result: null,
   }
 }
