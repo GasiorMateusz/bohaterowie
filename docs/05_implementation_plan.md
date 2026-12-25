@@ -34,7 +34,7 @@ The POC should enable two players to play a short match on phones connected to t
 
 - Accounts, authentication, public matchmaking, multiple concurrent matches, and a persistent database.
 - TLS, public deployment, anti-cheat beyond server validation, and a native APK/AAB.
-- Tactical turn-based combat, stat bonuses from equipment, advanced graphics, animations, and audio.
+- Stat bonuses from equipment, advanced graphics, animations, and audio.
 - Event history/replay after reconnect; the client receives current state, not a reconstructed history.
 
 ### Completion criteria
