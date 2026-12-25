@@ -1,7 +1,8 @@
 import type {
+  BattleDropReason,
+  BattleEndedMessage,
   ClientCommand,
   ClientSynchronizedState,
-  BattleEndedMessage,
   CombatResolvedMessage,
   GameError,
   JoinRefusalCode,
@@ -49,6 +50,8 @@ export interface AppState {
   combatResults: readonly CombatResolvedMessage[]
   /** Battles with a result that the player has not dismissed yet, oldest first. */
   battleResults: readonly BattleEndedMessage[]
+  /** Why this player's queued attack did not start; cleared by the next command. */
+  battleDrop: BattleDropReason | null
 }
 
 export type AppEvent =
@@ -61,6 +64,7 @@ export type AppEvent =
   | { type: 'commandRejected'; error: GameError }
   | { type: 'combatResolved'; combat: CombatResolvedMessage }
   | { type: 'battleEnded'; battle: BattleEndedMessage }
+  | { type: 'battleDropped'; reason: BattleDropReason }
   | { type: 'matchEnded'; result: MatchResult | null }
   | { type: 'connectionLost' }
   | { type: 'replaced' }
@@ -77,6 +81,7 @@ export const initialAppState: AppState = {
   rejection: null,
   combatResults: [],
   battleResults: [],
+  battleDrop: null,
 }
 
 export function reduceAppState(state: AppState, event: AppEvent): AppState {
@@ -104,7 +109,12 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
     case 'synchronized':
       return synchronize(state, event.state)
     case 'commandSent':
-      return { ...state, pending: event.pending, rejection: null }
+      return {
+        ...state,
+        pending: event.pending,
+        rejection: null,
+        battleDrop: null,
+      }
     case 'commandRejected':
       return {
         ...state,
@@ -124,6 +134,8 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         ...state,
         battleResults: [...state.battleResults, event.battle],
       }
+    case 'battleDropped':
+      return { ...state, battleDrop: event.reason }
     case 'battleResultDismissed':
       return { ...state, battleResults: state.battleResults.slice(1) }
     case 'matchEnded':

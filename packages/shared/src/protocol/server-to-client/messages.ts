@@ -8,6 +8,7 @@ export type ServerMessage =
   | CombatResolvedMessage
   | MatchEndedMessage
   | BattleEndedMessage
+  | BattleDroppedMessage
 
 export interface CommandRejectedMessage {
   type: 'command.rejected'
@@ -30,6 +31,15 @@ export interface CombatResolvedMessage {
 export interface MatchEndedMessage {
   type: 'match.ended'
   result: MatchResult
+}
+
+/** Why a waiting attack did not start. Sent only to the player who queued it. */
+export type BattleDropReason =
+  'attackerGone' | 'targetGone' | 'targetEmpty' | 'notAdjacent' | 'noLayout'
+
+export interface BattleDroppedMessage {
+  type: 'battle.dropped'
+  reason: BattleDropReason
 }
 
 export interface BattleEndedMessage {

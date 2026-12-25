@@ -69,11 +69,12 @@ export function actInBattle(
     return { ok: true, value: { state: withBattle, messages: [] } }
   }
   const settled = settleBattle(withBattle, rules)
+  const next = startNextBattle(settled.state, rules)
   return {
     ok: true,
     value: {
-      state: startNextBattle(settled.state, rules),
-      messages: settled.messages,
+      state: next.state,
+      messages: [...settled.messages, ...next.messages],
     },
   }
 }

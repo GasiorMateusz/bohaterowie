@@ -126,6 +126,7 @@ function fightInBattle(
   }
   return queueBattle(state, {
     id: rules.createId(),
+    attackerPlayerId: attacker.ownerId,
     attackerHeroId: attacker.id,
     target,
   })

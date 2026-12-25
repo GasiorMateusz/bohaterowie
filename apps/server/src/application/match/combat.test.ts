@@ -235,6 +235,7 @@ describe('a fight between two heroes', () => {
       expect(state.battleQueue).toEqual([
         {
           id: 'created-id',
+          attackerPlayerId: 'a',
           attackerHeroId: 'a2',
           target: { kind: 'hero', heroId: 'b1' },
         },
@@ -269,7 +270,15 @@ describe('a fight between two heroes', () => {
         status: 'active',
         position: { x: 6, y: 5 },
       })
-      expect(messages).toHaveLength(2)
+      expect(messages).toHaveLength(3)
+      expect(
+        messages.filter(({ message }) => message.type === 'battle.dropped'),
+      ).toEqual([
+        {
+          playerId: 'a',
+          message: { type: 'battle.dropped', reason: 'targetGone' },
+        },
+      ])
     })
   })
 })

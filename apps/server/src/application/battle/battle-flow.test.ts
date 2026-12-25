@@ -1,4 +1,4 @@
-import type { Coord, UnitTypeId } from '@heroes/shared'
+import type { BattleDropReason, Coord, UnitTypeId } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import {
   defaultBalance,
@@ -163,6 +163,7 @@ describe('battle application', () => {
     const started = startFight()
     const queued = queueBattle(started, {
       id: 'w1',
+      attackerPlayerId: 'a',
       attackerHeroId: 'a1',
       target: { kind: 'hero', heroId: 'b1' },
     })
@@ -175,7 +176,7 @@ describe('battle application', () => {
       stacks: battle.stacks.filter((stack) => stack.side === 'attacker'),
     }
     const settled = settleBattle({ ...queued, battle: won }, shortRules).state
-    const next = startNextBattle(settled, shortRules)
+    const next = startNextBattle(settled, shortRules).state
     expect(next.battle).toBeNull()
     expect(next.battleQueue).toEqual([])
   })
@@ -184,19 +185,23 @@ describe('battle application', () => {
 describe('a waiting attack', () => {
   const waiting = {
     id: 'w1',
+    attackerPlayerId: 'a',
     attackerHeroId: 'a1',
     target: { kind: 'hero' as const, heroId: 'b1' },
   }
 
   it('starts when its attacker and target are still adjacent', () => {
-    const next = startNextBattle(queueBattle(fightState(), waiting), shortRules)
+    const next = startNextBattle(
+      queueBattle(fightState(), waiting),
+      shortRules,
+    ).state
     expect(next.battle).toMatchObject({ status: 'active' })
     expect(next.battleQueue).toEqual([])
   })
 
   it('is dropped when its attacker has left the board', () => {
     const state = queueBattle(moveHero(fightState(), 'a1', null), waiting)
-    const next = startNextBattle(state, shortRules)
+    const next = startNextBattle(state, shortRules).state
     expect(next.battle).toBeNull()
     expect(next.battleQueue).toEqual([])
   })
@@ -206,11 +211,80 @@ describe('a waiting attack', () => {
       moveHero(fightState(), 'b1', { x: 5, y: 5 }),
       waiting,
     )
-    const next = startNextBattle(state, shortRules)
+    const next = startNextBattle(state, shortRules).state
     expect(next.battle).toBeNull()
     expect(next.battleQueue).toEqual([])
   })
+
+  it('tells the attacker why the attack was dropped', () => {
+    const state = queueBattle(moveHero(fightState(), 'a1', null), waiting)
+    expect(startNextBattle(state, shortRules).messages).toEqual(
+      dropped('attackerGone'),
+    )
+  })
+
+  it('reports a target that has moved out of reach', () => {
+    const state = queueBattle(
+      moveHero(fightState(), 'b1', { x: 5, y: 5 }),
+      waiting,
+    )
+    expect(startNextBattle(state, shortRules).messages).toEqual(
+      dropped('notAdjacent'),
+    )
+  })
+
+  it('reports a target hero that is defeated', () => {
+    const state = fightState()
+    const hero = state.heroes.b1
+    if (!hero) throw new Error('no hero b1')
+    const defeated = {
+      ...state,
+      heroes: {
+        ...state.heroes,
+        b1: { ...hero, status: 'defeated' as const, position: null },
+      },
+    }
+    expect(
+      startNextBattle(queueBattle(defeated, waiting), shortRules).messages,
+    ).toEqual(dropped('targetGone'))
+  })
+
+  it('drops an attack on a target whose army is gone', () => {
+    const state = fightState()
+    const hero = state.heroes.b1
+    if (!hero) throw new Error('no hero b1')
+    const emptied = {
+      ...state,
+      heroes: {
+        ...state.heroes,
+        b1: { ...hero, army: { stacks: [] } },
+      },
+    }
+    const next = startNextBattle(queueBattle(emptied, waiting), shortRules)
+    expect(next.state.battle).toBeNull()
+    expect(next.messages).toEqual(dropped('targetEmpty'))
+  })
+
+  it('reports a layout that does not fit and leaves the match as it was', () => {
+    const noLayoutRules: MatchRules = {
+      ...shortRules,
+      balance: {
+        ...shortRules.balance,
+        battle: { ...shortRules.balance.battle, maxGenerationAttempts: 0 },
+      },
+    }
+    const state = queueBattle(fightState(), waiting)
+    const next = startNextBattle(state, noLayoutRules)
+    expect(next.messages).toEqual(dropped('noLayout'))
+    expect(next.state.battle).toBeNull()
+    expect(next.state.heroes).toEqual(state.heroes)
+    expect(next.state.rngState).toBe(state.rngState)
+  })
 })
+
+function dropped(reason: BattleDropReason) {
+  return [{ playerId: 'a', message: { type: 'battle.dropped', reason } }]
+}
 
 function moveHero(
   state: GameState,

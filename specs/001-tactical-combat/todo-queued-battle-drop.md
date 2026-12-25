@@ -1,6 +1,6 @@
 # Todo: tell the players when a queued battle is dropped
 
-**Status:** open. Found in review of `feat/tactical-combat` on 2026-12-25.
+**Status:** resolved 2026-12-25. The owner asked for the fix. Option 1 is implemented: the attacking player receives `battle.dropped` with a reason, and `isStillValid` (now `dropReason` in `battle-queue.ts`) checks that the target has units.
 
 ## Problem
 

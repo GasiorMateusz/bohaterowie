@@ -21,6 +21,8 @@ export type BattleTarget =
 /** An attack that waits until the running battle has ended. */
 export interface WaitingBattle {
   id: string
+  /** Kept apart from the hero, so a drop can still reach the player. */
+  attackerPlayerId: PlayerId
   attackerHeroId: HeroId
   target: BattleTarget
 }

@@ -98,6 +98,18 @@ interface BattleEndedMessage {
 }
 ```
 
+### Dropped attack message
+
+A queued attack that cannot start when the running battle ends is dropped. Only the player who queued it receives this message.
+
+```ts
+interface BattleDroppedMessage {
+  type: 'battle.dropped'
+  reason:
+    'attackerGone' | 'targetGone' | 'targetEmpty' | 'notAdjacent' | 'noLayout'
+}
+```
+
 ## Compatibility
 
 - Hero-vs-hero and hero-vs-garrison fights no longer emit `combat.resolved` for players. Neutral fights still emit it.

@@ -143,6 +143,7 @@ function conquer(
   ) {
     const waiting: WaitingBattle = {
       id: rules.createId(),
+      attackerPlayerId: attacker.ownerId,
       attackerHeroId,
       target: { kind: 'town', townId: onTown.townId },
     }

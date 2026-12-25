@@ -29,9 +29,10 @@ export function tickBattle(state: GameState, rules: MatchRules): MatchUpdate {
   const withBattle: GameState = { ...state, battle: updated }
   if (updated.status === 'active') return { state: withBattle, messages: [] }
   const settled = settleBattle(withBattle, rules)
+  const next = startNextBattle(settled.state, rules)
   return {
-    state: startNextBattle(settled.state, rules),
-    messages: settled.messages,
+    state: next.state,
+    messages: [...settled.messages, ...next.messages],
   }
 }
 

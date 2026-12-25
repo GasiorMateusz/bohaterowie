@@ -123,8 +123,6 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 
 ## Known problems
 
-- A queued battle that can no longer start (its attacker or target is gone, or no obstacle layout fits) is dropped without a message to the players (`application/battle/battle-queue.ts`). See `specs/001-tactical-combat/todo-queued-battle-drop.md`.
-- `isStillValid` in `battle-queue.ts` does not check that the target still has units, although its doc comment says it does.
 - When both players are ready and the turn does not change, a player can conclude that the opponent still has a moving hero. This follows from decision D13.
 - Two tabs of the same browser profile share the stored session, so testing with two players on one computer needs two profiles or a private window.
 - On the development computer, Chrome often waits several seconds for a WebSocket on the computer's own LAN address, with the built version as well as with Vite. `127.0.0.1` and other clients are not affected. The probable cause is the traffic filter of G DATA Internet Security; this is not proven.

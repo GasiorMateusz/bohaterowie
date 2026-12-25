@@ -531,4 +531,14 @@ describe('GameClient', () => {
     expect(state().battleResults).toEqual([battle('two')])
     expect(state().status.kind).toBe('match')
   })
+
+  it('shows why a queued attack was dropped until the next command', async () => {
+    const connection = await enterMatch()
+    connection.receiveMessage({
+      type: 'battle.dropped' as const,
+      reason: 'notAdjacent' as const,
+    })
+    expect(state().battleDrop).toBe('notAdjacent')
+    expect(state().status.kind).toBe('match')
+  })
 })

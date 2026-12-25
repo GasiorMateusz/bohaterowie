@@ -1,8 +1,18 @@
-import type { HeroId, TownId } from '@heroes/shared'
+import type {
+  Army,
+  BattleDropReason,
+  Coord,
+  HeroId,
+  TownId,
+} from '@heroes/shared'
+import { countUnits } from '../../modules/heroes/index.js'
 import { distance } from '../../modules/world/index.js'
 import type {
+  BattleTarget,
   GameState,
   MatchRules,
+  MatchUpdate,
+  PrivateMessage,
   WaitingBattle,
 } from '../match/consequences.js'
 import { startBattle } from './start-battle.js'
@@ -52,41 +62,79 @@ export function queueBattleFirst(
 }
 
 /**
- * Starts the first waiting attack that is still valid: the attacker and target
- * are on the board, still adjacent, and the target still has units. Invalid
- * entries are dropped. Does nothing while a battle runs.
+ * Starts the first waiting attack that is still valid. An attack that is not
+ * valid is dropped and its attacker is told why. Does nothing while a battle
+ * runs.
  */
 export function startNextBattle(
   state: GameState,
   rules: MatchRules,
-): GameState {
-  if (state.battle !== null) return state
+): MatchUpdate {
+  if (state.battle !== null) return { state, messages: [] }
   let current = state
+  const messages: PrivateMessage[] = []
   while (current.battleQueue.length > 0) {
     const [entry, ...rest] = current.battleQueue
     if (entry === undefined) break
     current = { ...current, battleQueue: rest }
-    if (!isStillValid(current, entry)) continue
+    const reason = dropReason(current, entry)
+    if (reason !== null) {
+      messages.push(dropped(entry, reason))
+      continue
+    }
     const started = startBattle(
       current,
       entry.attackerHeroId,
       entry.target,
       rules,
     )
-    if (started.ok) return started.value
+    if (started.ok) return { state: started.value, messages }
+    // A layout that does not fit is the only refusal left after the checks above.
+    if (started.violation.code !== 'INTERNAL_ERROR') {
+      throw new Error(started.violation.message)
+    }
+    messages.push(dropped(entry, 'noLayout'))
   }
-  return current
+  return { state: current, messages }
 }
 
-function isStillValid(state: GameState, entry: WaitingBattle): boolean {
+/** Why a waiting attack can no longer start, or null when it still can. */
+function dropReason(
+  state: GameState,
+  entry: WaitingBattle,
+): BattleDropReason | null {
   const attacker = state.heroes[entry.attackerHeroId]
   if (!attacker || attacker.status !== 'active' || attacker.position === null) {
-    return false
+    return 'attackerGone'
   }
-  const targetPosition =
-    entry.target.kind === 'hero'
-      ? (state.heroes[entry.target.heroId]?.position ?? null)
-      : (state.towns[entry.target.townId]?.position ?? null)
-  if (targetPosition === null) return false
-  return distance(attacker.position, targetPosition) === 1
+  const target = targetOf(state, entry.target)
+  if (target === null || target.position === null) return 'targetGone'
+  if (countUnits(target.army) === 0) return 'targetEmpty'
+  return distance(attacker.position, target.position) === 1
+    ? null
+    : 'notAdjacent'
+}
+
+function targetOf(
+  state: GameState,
+  target: BattleTarget,
+): { army: Army; position: Coord | null } | null {
+  if (target.kind === 'hero') {
+    const hero = state.heroes[target.heroId]
+    return hero?.status === 'active'
+      ? { army: hero.army, position: hero.position }
+      : null
+  }
+  const town = state.towns[target.townId]
+  return town ? { army: town.garrison, position: town.position } : null
+}
+
+function dropped(
+  entry: WaitingBattle,
+  reason: BattleDropReason,
+): PrivateMessage {
+  return {
+    playerId: entry.attackerPlayerId,
+    message: { type: 'battle.dropped', reason },
+  }
 }

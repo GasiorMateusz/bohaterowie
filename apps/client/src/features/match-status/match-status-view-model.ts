@@ -1,5 +1,19 @@
-import type { MatchResult, PlayerId } from '@heroes/shared'
+import type { BattleDropReason, MatchResult, PlayerId } from '@heroes/shared'
 import type { AppState } from '../../session/index.js'
+
+const droppedText: Record<BattleDropReason, string> = {
+  attackerGone: 'Your queued attack was dropped: the attacking hero is gone.',
+  targetGone: 'Your queued attack was dropped: the target is gone.',
+  targetEmpty: 'Your queued attack was dropped: the target has no units left.',
+  notAdjacent:
+    'Your queued attack was dropped: the target is no longer next to your hero.',
+  noLayout: 'Your queued attack was dropped: no battlefield fits both armies.',
+}
+
+/** Says why a queued attack of this player did not start. */
+export function describeBattleDrop({ battleDrop }: AppState): string | null {
+  return battleDrop === null ? null : droppedText[battleDrop]
+}
 
 /** Shown above the map without blocking it. */
 export function describeConnectionBanner({ status }: AppState): string | null {
