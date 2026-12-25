@@ -147,6 +147,19 @@ describe('a retreat in a random direction', () => {
     }
   })
 
+  it('always moves a hero that has at least one free neighbour', () => {
+    // Every neighbour is blocked but the one to the east.
+    const walls = Object.fromEntries(
+      ['6,6', '7,6', '8,6', '6,7', '6,8', '7,8', '8,8'].map((tile) => [
+        tile,
+        '#',
+      ]),
+    )
+    for (const end of ends(match([7, 7], [], walls))) {
+      expect(end).toEqual({ x: 11, y: 7 })
+    }
+  })
+
   it('leaves a hero without a legal step where it stands', () => {
     const walls = Object.fromEntries(
       [6, 7, 8].flatMap((x) =>

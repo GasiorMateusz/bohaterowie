@@ -143,7 +143,7 @@ Rules in short:
 - Every fight counts, both tactical and formula. The hit points lost are those of all units on both sides; the result is rounded down once per fight. A town garrison has no hero and earns nothing.
 - A defeated neutral group or camp guard adds its strength bonus on top of its lost units.
 - Each point adds 1 damage or 1 defense to every unit of the hero's army. Points are assigned outside a battle, cannot be taken back, and health, speed, initiative and range never change.
-- A retreating hero that has units keeps them and stays on the board. Before the next fight it moves back up to 4 movement points along its path, or, if it did not move to the battle, up to 4 steps in a random direction. It stops before the map edge, an impassable tile, a hero or a map object. The retreat does not spend movement.
+- A retreating hero that has units keeps them and stays on the board. Before the next fight it moves back up to 4 movement points along its path, or, if it did not move to the battle, up to 4 steps in a random direction whose first tile it can enter. It stops before the map edge, an impassable tile, a hero or a map object. The retreat does not spend movement.
 - A defeated hero keeps its experience, level and points, assigned and unassigned, and has them again when it is bought back. It earns nothing from the fight it lost.
 - A player sees their own hero's level, experience and points. The opponent sees hero levels and boosted damage and defense only during a battle between them; experience gained is shown to both participants.
 
