@@ -674,6 +674,11 @@ h2 {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
+}
+
+/* Presses on the board must reach the map container under the HUD. The bars
+   below opt back in; the general rule for overlay children would beat this. */
+#overlay > .battle-hud {
   pointer-events: none;
 }
 
