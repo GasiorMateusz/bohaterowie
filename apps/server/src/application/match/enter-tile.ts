@@ -17,8 +17,18 @@ export function enterTile(
   rules: MatchRules,
 ): GameState {
   const object = objectAt(state.world, target)
+  const left =
+    hero.position === null
+      ? state
+      : {
+          ...state,
+          trails: {
+            ...state.trails,
+            [hero.id]: [...(state.trails[hero.id] ?? []), hero.position],
+          },
+        }
   const arrived = exploreAround(
-    updateHero(state, {
+    updateHero(left, {
       ...hero,
       position: target,
       activePath: object === null ? hero.activePath : null,

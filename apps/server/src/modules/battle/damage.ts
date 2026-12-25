@@ -12,13 +12,14 @@ export interface StrikeRules {
   criticalDamagePercent: number
 }
 
-/** Defense in damage: the unit's defense plus the Defend bonus while defending. */
+/** The unit's defense, the hero bonus, and the Defend bonus while defending. */
 export function effectiveDefense(
   stack: BattleStack,
   profile: UnitCombatProfile,
   rules: StrikeRules,
 ): number {
-  return profile.defense + (stack.isDefending ? rules.defendBonus : 0)
+  const defend = stack.isDefending ? rules.defendBonus : 0
+  return profile.defense + stack.defenseBonus + defend
 }
 
 /**
@@ -37,7 +38,8 @@ export function strikeDamage(
     attacker.count *
     Math.max(
       1,
-      attackerProfile.damageStrength -
+      attackerProfile.damageStrength +
+        attacker.damageBonus -
         effectiveDefense(target, targetProfile, rules),
     )
   const roll = random.integer(1, 100)

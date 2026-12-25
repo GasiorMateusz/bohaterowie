@@ -17,6 +17,7 @@ import {
   strikeDamage,
   type BattleStack,
 } from '../../modules/battle/index.js'
+import { createArmy } from '../../modules/heroes/index.js'
 import { queueBattle, lockedHeroIds, startNextBattle } from './battle-queue.js'
 import { settleBattle } from './settle-battle.js'
 import { startBattle } from './start-battle.js'
@@ -466,7 +467,7 @@ describe('balance values change battles without code changes', () => {
 })
 
 describe('retreating', () => {
-  it('ends the battle for the other side and defeats the retreating hero', () => {
+  it('ends the battle for the other side and keeps the retreating hero', () => {
     const state = startFight()
     const battle = state.battle
     if (!battle) throw new Error('no battle')
@@ -484,7 +485,11 @@ describe('retreating', () => {
     )
     if (!result.ok) throw new Error(result.violation.message)
     expect(result.value.state.battle).toBeNull()
-    expect(result.value.state.heroes.a1?.status).toBe('defeated')
+    const { a1 } = result.value.state.heroes
+    expect(a1?.status).toBe('active')
+    expect(a1?.army).toEqual(createArmy({ archer: 3, militia: 10 }))
+    // Nothing was lost before the retreat.
+    expect(a1?.experience).toBe(0)
     expect(result.value.state.heroes.b1?.status).toBe('active')
     expect(result.value.messages[0]?.message).toMatchObject({
       type: 'battle.ended',
@@ -522,5 +527,177 @@ describe('retreating', () => {
     expect(refused.ok ? '' : refused.violation.message).toBe(
       'A hero in a town cannot retreat',
     )
+  })
+})
+
+// Each side starts with 10 militia and 3 archers: 124 hit points.
+function finished(
+  state: GameState,
+  winner: 'attacker' | 'defender' | null,
+  remaining: Partial<Record<string, number>>,
+  reason: 'annihilation' | 'retreat' = 'annihilation',
+) {
+  const battle = state.battle
+  if (!battle) throw new Error('no battle')
+  const stacks = battle.stacks.flatMap((stack) => {
+    const health = remaining[`${stack.side} ${stack.unitTypeId}`]
+    if (health === undefined) return []
+    const unitHealth = combatProfiles(shortRules.balance)[stack.unitTypeId]
+      ?.unitHealth
+    const count = Math.ceil(health / (unitHealth ?? Number.NaN))
+    return [{ ...stack, health, count }]
+  })
+  const result = {
+    winner,
+    reason: winner === null ? 'roundLimit' : reason,
+  } as const
+  const status = winner === null ? 'draw' : 'won'
+  return settleBattle(
+    { ...state, battle: { ...battle, stacks, status, result } },
+    shortRules,
+  )
+}
+
+function experienceIn(
+  messages: ReturnType<typeof settleBattle>['messages'],
+  playerId: string,
+) {
+  const message = messages.find((m) => m.playerId === playerId)?.message
+  if (message?.type !== 'battle.ended') throw new Error('no battle.ended')
+  const { ownExperience, enemyExperience } = message
+  return { ownExperience, enemyExperience }
+}
+
+describe('experience from a tactical battle', () => {
+  it('gives the winner 120% of both sides, partial damage included', () => {
+    // 5 damage on one militia, and all 124 hit points of the defender.
+    const { state, messages } = finished(startFight(), 'attacker', {
+      'attacker militia': 95,
+      'attacker archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(154)
+    expect(experienceIn(messages, 'a')).toEqual({
+      ownExperience: 154,
+      enemyExperience: 0,
+    })
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: 0,
+      enemyExperience: 154,
+    })
+  })
+
+  it('gives both heroes of a draw 100%', () => {
+    const { state, messages } = finished(startFight(), null, {
+      'attacker militia': 80,
+      'attacker archer': 24,
+      'defender militia': 70,
+      'defender archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(50)
+    expect(state.heroes.b1?.experience).toBe(50)
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: 50,
+      enemyExperience: 50,
+    })
+  })
+
+  it('gives a garrison nothing and tells its owner the attacker gain', () => {
+    const started = startBattle(
+      drawMatch({ map, heroes: { a1: [4, 5], b1: [0, 3] } }),
+      'a1',
+      { kind: 'town', townId: 'town-b' },
+      shortRules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    // The garrison of 5 militia and 2 archers has 66 hit points.
+    const { state, messages } = finished(started.value, 'attacker', {
+      'attacker militia': 100,
+      'attacker archer': 24,
+    })
+    expect(state.heroes.a1?.experience).toBe(79)
+    expect(state.heroes.b1?.experience).toBe(0)
+    expect(experienceIn(messages, 'a')).toEqual({
+      ownExperience: 79,
+      enemyExperience: undefined,
+    })
+    expect(experienceIn(messages, 'b')).toEqual({
+      ownExperience: undefined,
+      enemyExperience: 79,
+    })
+  })
+})
+
+describe('settling a retreat', () => {
+  // 19 and 30 hit points lost: the winner earns 120%, the retreater 80%.
+  const damaged = {
+    'attacker militia': 81,
+    'attacker archer': 24,
+    'defender militia': 70,
+    'defender archer': 24,
+  }
+
+  it('keeps the survivors and gives the retreating hero 80%', () => {
+    const { state, messages } = finished(
+      startFight(),
+      'defender',
+      damaged,
+      'retreat',
+    )
+    expect(state.heroes.a1?.status).toBe('active')
+    expect(state.heroes.a1?.army).toEqual(createArmy({ archer: 3, militia: 9 }))
+    expect(state.heroes.a1?.experience).toBe(39)
+    expect(state.heroes.b1?.experience).toBe(58)
+    expect(experienceIn(messages, 'a')).toEqual({
+      ownExperience: 39,
+      enemyExperience: 58,
+    })
+  })
+
+  it('lets a winning attacker take the tile that the defender left', () => {
+    const { state } = finished(startFight(), 'attacker', damaged, 'retreat')
+    expect(state.heroes.b1?.status).toBe('active')
+    expect(state.heroes.b1?.position).not.toEqual({ x: 3, y: 2 })
+    expect(state.heroes.a1?.position).toEqual({ x: 3, y: 2 })
+  })
+
+  it('keeps the attacker where it is when the defender cannot move', () => {
+    const walled = drawMatch({
+      map: ['A.....', '..###.', '....#.', '..###.', '......', '.....B'],
+      heroes: { a1: [2, 2], b1: [3, 2] },
+    })
+    const { state } = finished(
+      startFight(walled),
+      'attacker',
+      damaged,
+      'retreat',
+    )
+    expect(state.heroes.b1?.position).toEqual({ x: 3, y: 2 })
+    expect(state.heroes.a1?.position).toEqual({ x: 2, y: 2 })
+  })
+
+  it('walks the attacker back and drops an attack that waited for it', () => {
+    const state = {
+      ...drawMatch({ map, heroes: { a1: [2, 2], b1: [3, 2], b2: [2, 3] } }),
+      trails: {
+        a1: [
+          { x: 0, y: 2 },
+          { x: 1, y: 2 },
+        ],
+      },
+    }
+    const queued = queueBattle(startFight(state), {
+      id: 'w1',
+      attackerPlayerId: 'b',
+      attackerHeroId: 'b2',
+      target: { kind: 'hero', heroId: 'a1' },
+    })
+    const settled = finished(queued, 'defender', damaged, 'retreat')
+    expect(settled.state.heroes.a1?.position).toEqual({ x: 0, y: 2 })
+    expect(startNextBattle(settled.state, shortRules).messages).toEqual([
+      {
+        playerId: 'b',
+        message: { type: 'battle.dropped', reason: 'notAdjacent' },
+      },
+    ])
   })
 })

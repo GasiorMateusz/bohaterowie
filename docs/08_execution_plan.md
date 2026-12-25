@@ -120,6 +120,34 @@ Rules in short:
 - The server checks every finished map against FR-003 to FR-008 and uses only maps that pass.
 - A step costs the movement cost of the tile entered; route previews are calculated by the server over discovered tiles only.
 
+### 1.5 Hero experience and levels (feature 003-hero-experience-leveling)
+
+Source: `specs/003-hero-experience-leveling/spec.md`. **Approved by the project owner** (task T001). Where this section differs from sections 1.2 and 1.3, it applies: a retreating hero is **no longer defeated**.
+
+| Parameter                | Value | Meaning                                                           |
+| ------------------------ | ----- | ----------------------------------------------------------------- |
+| `levelStep`              | 50    | Level `n` needs `levelStep × n × (n − 1) / 2` experience in total |
+| `maxLevel`               | 200   | Experience keeps growing at the cap; the level does not           |
+| `pointsPerLevel`         | 2     | Points for damage or defense, per level gained                    |
+| `winPercent`             | 120   | Experience per hit point lost in the fight, for the winner        |
+| `drawPercent`            | 100   | The same, for each side of a draw (including the round limit)     |
+| `retreatPercent`         | 80    | The same, for a retreating hero; any other loser earns 0          |
+| `formulaBonusPercent`    | 2     | Army strength per assigned point in formula fights                |
+| `retreatMovement`        | 4     | Movement points a retreating hero moves back                      |
+| `retreatRerolls`         | 3     | Extra draws when a random retreat direction allows no step        |
+| `guardHealthPerStrength` | 10    | Extra lost hit points per strength of a defeated neutral or guard |
+
+The values live in the `heroes` block of `apps/server/src/config/balance.ts`.
+
+Rules in short:
+
+- Every fight counts, both tactical and formula. The hit points lost are those of all units on both sides; the result is rounded down once per fight. A town garrison has no hero and earns nothing.
+- A defeated neutral group or camp guard adds its strength bonus on top of its lost units.
+- Each point adds 1 damage or 1 defense to every unit of the hero's army. Points are assigned outside a battle, cannot be taken back, and health, speed, initiative and range never change.
+- A retreating hero that has units keeps them and stays on the board. Before the next fight it moves back up to 4 movement points along its path, or, if it did not move to the battle, up to 4 steps in a random direction; a direction that allows no step is drawn again, up to 3 times. It stops before the map edge, an impassable tile, a hero or a map object. The retreat does not spend movement.
+- A defeated hero keeps its experience, level and points, assigned and unassigned, and has them again when it is bought back. It earns nothing from the fight it lost.
+- A player sees their own hero's level, experience and points. The opponent sees hero levels and boosted damage and defense only during a battle between them; experience gained is shown to both participants.
+
 ## 2. Technical design to commit first
 
 ### 2.1 Where state and rules live

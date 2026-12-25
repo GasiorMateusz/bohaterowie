@@ -28,6 +28,7 @@ const validCommands: ClientCommand[] = [
   },
   { type: 'town.recruit', townId: 't1', unitTypeId: 'archer', count: 1 },
   { type: 'hero.buyBack', townId: 't1', heroId: 'h2' },
+  { type: 'hero.assignPoints', heroId: 'h1', damage: 2, defense: 0 },
   {
     type: 'battle.act',
     battleId: 'b1',
@@ -119,6 +120,15 @@ const malformedCommands: [string, unknown][] = [
   ['an unsafe count', { ...recruit, count: 2 ** 53 }],
   ['a bigint count', { ...recruit, count: 1n }],
   ['no hero', { type: 'hero.buyBack', townId: 't1' }],
+  [
+    'negative points',
+    { type: 'hero.assignPoints', heroId: 'h1', damage: -1, defense: 2 },
+  ],
+  [
+    'fractional points',
+    { type: 'hero.assignPoints', heroId: 'h1', damage: 0.5, defense: 0 },
+  ],
+  ['missing points', { type: 'hero.assignPoints', heroId: 'h1', damage: 1 }],
   [
     'a battle without id',
     { type: 'battle.act', stackId: 's1', action: { kind: 'wait' } },

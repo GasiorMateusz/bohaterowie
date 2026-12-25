@@ -21,6 +21,8 @@ import type { AppState, GameControls } from '../../session/index.js'
 /** What the battle bars say and which of their buttons work now. */
 export interface BattleBar {
   roundText: string
+  /** Null when neither side has a hero, which a battle never has today. */
+  levelsText: string | null
   hint: string
   /** Shown when a command could not be sent; null when it can. */
   blockedText: string | null
@@ -35,6 +37,7 @@ export function describeBattleBar(model: BattleModel): BattleBar {
   const sendable = model.command !== null && model.blockedText === null
   return {
     roundText: `Round ${model.round} · Level ${model.level}`,
+    levelsText: levelsOf(model),
     hint: hintOf(model),
     blockedText: model.command === null ? null : model.blockedText,
     canConfirm: sendable,
@@ -43,6 +46,18 @@ export function describeBattleBar(model: BattleModel): BattleBar {
     canDefend: model.selected !== null && model.status === 'active',
     canRetreat: model.selected !== null && model.status === 'active',
   }
+}
+
+/** A garrison has no hero, so its side is left out. */
+function levelsOf({ heroLevels, viewerSide }: BattleModel): string | null {
+  const enemySide = viewerSide === 'attacker' ? 'defender' : 'attacker'
+  const texts = [
+    { label: 'Your hero', level: heroLevels[viewerSide] },
+    { label: 'Enemy hero', level: heroLevels[enemySide] },
+  ].flatMap(({ label, level }) =>
+    level === undefined ? [] : [`${label}: level ${level}`],
+  )
+  return texts.length === 0 ? null : texts.join(' · ')
 }
 
 function hintOf(model: BattleModel): string {
@@ -67,7 +82,7 @@ function hintOf(model: BattleModel): string {
     case 'defend':
       return 'Defend until the next activation.'
     case 'retreat':
-      return 'Retreat: the battle ends and your hero is defeated.'
+      return 'Retreat: the battle ends. Your hero keeps its units and moves back.'
   }
 }
 
@@ -106,6 +121,7 @@ export function createBattleHud(
   balanceOf: UnitBattleBalanceOf,
 ): BattleHud {
   const round = createElement('p', { className: 'battle-bar__round' })
+  const levels = createElement('p', { className: 'battle-bar__levels' })
   const hint = createElement('p', { className: 'battle-bar__hint' })
   const blocked = createElement('p', { className: 'battle-bar__blocked' })
   const notices: Notices = createNotices(controls)
@@ -125,7 +141,7 @@ export function createBattleHud(
   const top = createElement(
     'div',
     { className: 'battle-bar battle-bar--top' },
-    [round],
+    [round, levels],
   )
   const bottom = createElement(
     'div',
@@ -160,6 +176,7 @@ export function createBattleHud(
       if (model === null) return
       const bar = describeBattleBar(model)
       setText(round, bar.roundText)
+      setOptionalText(levels, bar.levelsText)
       setText(hint, bar.hint)
       setOptionalText(blocked, bar.blockedText)
       confirm.disabled = !bar.canConfirm

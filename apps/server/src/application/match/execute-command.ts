@@ -1,6 +1,7 @@
 import type { PlayerId } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
 import { actInBattle } from '../battle/index.js'
+import { assignHeroPoints } from './assign-points.js'
 import { markReady } from '../../modules/turns/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
 import { endBySurrender } from './end-match.js'
@@ -49,6 +50,8 @@ function apply(
       return recruitUnits(state, playerId, command, rules)
     case 'hero.buyBack':
       return hire(state, playerId, command, rules)
+    case 'hero.assignPoints':
+      return assignHeroPoints(state, playerId, command)
     case 'battle.act':
       return reject('INVALID_PHASE', 'Battle commands are handled separately')
     case 'hero.previewRoute':

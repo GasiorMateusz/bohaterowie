@@ -1,6 +1,6 @@
 import type { UnitStack } from '@heroes/shared'
 import type { AppState } from '../../session/index.js'
-import { unitName } from '../../ui/labels.js'
+import { describeExperience, unitName } from '../../ui/labels.js'
 
 export interface CombatModel {
   title: string
@@ -8,6 +8,8 @@ export interface CombatModel {
   ownLosses: string[]
   /** Null when we could not see the other army. */
   enemyLosses: string[] | null
+  ownExperience: string | null
+  enemyExperience: string | null
   button: string
 }
 
@@ -33,6 +35,8 @@ export function describeCombat({
     }[outcome],
     ownLosses: describeLosses(ownLosses),
     enemyLosses: enemyLosses === undefined ? null : describeLosses(enemyLosses),
+    ownExperience: describeExperience(combat.ownExperience),
+    enemyExperience: describeExperience(combat.enemyExperience),
     button:
       combatResults.length === 1
         ? 'Close'

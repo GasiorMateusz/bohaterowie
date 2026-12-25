@@ -9,14 +9,20 @@ import {
   type BattleDefender,
   type BattleSide,
 } from '../../modules/battle/index.js'
-import { toArmy } from '../../modules/heroes/index.js'
-import { objectAt } from '../../modules/world/index.js'
+import {
+  awardExperience,
+  experienceFor,
+  toArmy,
+} from '../../modules/heroes/index.js'
+import { coordKey, objectAt } from '../../modules/world/index.js'
 import { enterTile } from '../match/consequences.js'
 import {
   endMatch,
+  heroPositions,
   loseHero,
   requireHero,
   requireTown,
+  retreatHero,
   updateHero,
   updateTown,
   type GameState,
@@ -26,11 +32,12 @@ import {
   type WaitingBattle,
 } from '../match/consequences.js'
 import { queueBattleFirst } from './battle-queue.js'
+import { combatProfiles } from './combat-profiles.js'
 
 /**
  * Settles a finished battle (data-model.md "Settlement result"). Survivors go
- * back to their hero or garrison, wounded ones healed. A wiped hero is removed.
- * The winning attacker takes the tile; a town falls to the attacker that beats
+ * back to their hero or garrison, wounded ones healed. A wiped hero is removed,
+ * and a retreating hero moves back. The winning attacker takes a free tile; a town falls to the attacker that beats
  * its garrison. A hero that wins on a town tile starts the garrison fight next.
  */
 export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
@@ -43,9 +50,43 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   const attackerLeft = survivors(battle, 'attacker')
   const defenderLeft = survivors(battle, 'defender')
 
+  const lost = hitPointsLost(battle, [attackerBefore, defenderBefore], rules)
+  const { winner } = battle.result
+  const retreated = retreatingSide(battle)
+  const percentFor = (side: BattleSide) => {
+    const { drawPercent, winPercent, retreatPercent } = rules.balance.heroes
+    if (winner === null) return drawPercent
+    if (winner === side) return winPercent
+    return retreated === side ? retreatPercent : 0
+  }
+  const experience = {
+    attacker: experienceFor(lost, percentFor('attacker')),
+    defender:
+      battle.defender.kind === 'hero'
+        ? experienceFor(lost, percentFor('defender'))
+        : undefined,
+  }
+
   let next: GameState = { ...state, battle: null }
   next = keepSide(next, attackerHeroId, attackerLeft)
   next = keepDefender(next, battle.defender, defenderLeft)
+  next = reward(next, attackerHeroId, lost, percentFor('attacker'), rules)
+  if (battle.defender.kind === 'hero') {
+    next = reward(
+      next,
+      battle.defender.heroId,
+      lost,
+      percentFor('defender'),
+      rules,
+    )
+  }
+
+  // Before the winner advances, so that the tile it left counts as free.
+  if (retreated === 'attacker') {
+    next = retreatHero(next, attackerHeroId, retreated, rules)
+  } else if (retreated === 'defender' && battle.defender.kind === 'hero') {
+    next = retreatHero(next, battle.defender.heroId, retreated, rules)
+  }
 
   if (battle.result.winner === 'attacker') {
     next = conquer(next, state, battle.defender, attackerHeroId, rules)
@@ -61,6 +102,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         attackerLeft,
         defenderBefore,
         defenderLeft,
+        experience,
       ),
       message(
         battle,
@@ -69,12 +111,50 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         defenderLeft,
         attackerBefore,
         attackerLeft,
+        experience,
       ),
     ],
   }
 }
 
-/** A retreat leaves the retreating side with no units. */
+/**
+ * The health of all units before the battle minus what the stacks still have.
+ * Partial damage counts; overkill and surviving units do not.
+ */
+function hitPointsLost(
+  battle: Battle,
+  armiesBefore: Army[],
+  rules: MatchRules,
+): number {
+  const profiles = combatProfiles(rules.balance)
+  const before = armiesBefore
+    .flatMap(({ stacks }) => stacks)
+    .reduce((total, { unitTypeId, count }) => {
+      const profile = profiles[unitTypeId]
+      if (!profile) throw new Error(`Unknown unit type "${unitTypeId}"`)
+      return total + count * profile.unitHealth
+    }, 0)
+  return battle.stacks.reduce((left, { health }) => left - health, before)
+}
+
+/** Only a hero that survived the battle has somewhere to keep experience. */
+function reward(
+  state: GameState,
+  heroId: HeroId,
+  lost: number,
+  percent: number,
+  rules: MatchRules,
+): GameState {
+  const hero = requireHero(state, heroId)
+  return hero.status === 'active'
+    ? updateHero(
+        state,
+        awardExperience(hero, lost, percent, rules.balance.heroes),
+      )
+    : state
+}
+
+/** The side that gave up the battle and so lost it; null without a retreat. */
 function retreatingSide(battle: Battle): BattleSide | null {
   const result = battle.result
   if (result?.reason !== 'retreat' || result.winner === null) return null
@@ -82,7 +162,6 @@ function retreatingSide(battle: Battle): BattleSide | null {
 }
 
 function survivors(battle: Battle, side: BattleSide): Army {
-  if (retreatingSide(battle) === side) return toArmy([])
   return toArmy(
     battle.stacks
       .filter((stack) => stack.side === side && stack.count > 0)
@@ -136,6 +215,8 @@ function conquer(
   }
   const tile = requireHero(before, defender.heroId).position
   if (tile === null) throw new Error('A defending hero must stand on the board')
+  // A retreating defender that found no way out still holds the tile.
+  if (heroPositions(next).has(coordKey(tile))) return next
   const onTown = objectAt(before.world, tile)?.value
   if (
     onTown?.kind === 'town' &&
@@ -172,6 +253,7 @@ function message(
   ownLeft: Army,
   enemyBefore: Army,
   enemyLeft: Army,
+  experience: Record<BattleSide, number | undefined>,
 ): PrivateMessage {
   const playerId =
     side === 'attacker' ? battle.attacker.playerId : battle.defender.playerId
@@ -183,6 +265,10 @@ function message(
     ownLosses: losses(ownBefore, ownLeft),
     enemyLosses: losses(enemyBefore, enemyLeft),
   }
+  const own = experience[side]
+  const enemy = experience[side === 'attacker' ? 'defender' : 'attacker']
+  if (own !== undefined) body.ownExperience = own
+  if (enemy !== undefined) body.enemyExperience = enemy
   return { playerId, message: body }
 }
 

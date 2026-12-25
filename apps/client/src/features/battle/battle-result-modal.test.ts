@@ -27,4 +27,17 @@ describe('describeBattleResult', () => {
     )
     expect(result.reason).toBeNull()
   })
+
+  it('shows the experience of both sides', () => {
+    const result = describeBattleResult(
+      ended({ ownExperience: 0, enemyExperience: 154 }),
+    )
+    expect(result.ownExperience).toBe('Experience gained: 0')
+    expect(result.enemyExperience).toBe('Experience gained: 154')
+  })
+
+  it('shows no experience for a side without a hero', () => {
+    const result = describeBattleResult(ended({ enemyExperience: 79 }))
+    expect(result.ownExperience).toBeNull()
+  })
 })

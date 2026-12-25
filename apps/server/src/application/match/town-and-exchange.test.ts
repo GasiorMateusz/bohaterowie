@@ -144,6 +144,11 @@ describe('hiring', () => {
       army: { stacks: [] },
       inventory: [],
       activePath: null,
+      experience: 0,
+      level: 1,
+      statPoints: 0,
+      damageBonus: 0,
+      defenseBonus: 0,
     })
     expect(after.players.a?.resources).toEqual({ gold: 5, wood: 10 })
     expect(tile(after)).toBe('visible')

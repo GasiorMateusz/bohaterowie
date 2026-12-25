@@ -12,6 +12,11 @@ export function createHero(id: HeroId, ownerId: PlayerId): Hero {
     army: { stacks: [] },
     inventory: [],
     activePath: null,
+    experience: 0,
+    level: 1,
+    statPoints: 0,
+    damageBonus: 0,
+    defenseBonus: 0,
   }
 }
 
@@ -35,14 +40,23 @@ export function activateHero(
 
 /**
  * Removes the hero from the board: status `defeated`, no position, army, items,
- * movement, or route. The caller places the dropped items on the map.
+ * movement, or route. Experience, level and points stay with the hero. The
+ * caller places the dropped items on the map.
  */
 export function defeatHero(hero: Hero): {
   hero: Hero
   droppedItems: ItemId[]
 } {
   return {
-    hero: { ...createHero(hero.id, hero.ownerId), status: 'defeated' },
+    hero: {
+      ...createHero(hero.id, hero.ownerId),
+      status: 'defeated',
+      experience: hero.experience,
+      level: hero.level,
+      statPoints: hero.statPoints,
+      damageBonus: hero.damageBonus,
+      defenseBonus: hero.defenseBonus,
+    },
     droppedItems: [...hero.inventory],
   }
 }

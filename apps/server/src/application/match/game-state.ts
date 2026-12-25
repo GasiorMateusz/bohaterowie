@@ -1,4 +1,5 @@
 import type {
+  Coord,
   Hero,
   HeroId,
   ItemId,
@@ -57,6 +58,8 @@ export interface GameState {
   items: Readonly<Record<ItemId, { id: ItemId; typeId: string }>>
   /** Heroes with an active route, in the order the routes were accepted. */
   routeOrder: readonly HeroId[]
+  /** The tiles each hero has left this turn, oldest first. Never sent. */
+  trails: Readonly<Record<HeroId, readonly Coord[]>>
   /** The running battle, if any; it locks the turn and its heroes. */
   battle: Battle | null
   /** Attacks waiting for the running battle, in attack order. */

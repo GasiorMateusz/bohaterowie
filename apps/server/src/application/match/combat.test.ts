@@ -169,6 +169,8 @@ describe('a fight between two heroes', () => {
           reason: 'annihilation',
           ownLosses: [],
           enemyLosses: lost(1),
+          ownExperience: 12,
+          enemyExperience: 0,
         },
       },
       {
@@ -180,6 +182,8 @@ describe('a fight between two heroes', () => {
           reason: 'annihilation',
           ownLosses: lost(1),
           enemyLosses: [],
+          ownExperience: 0,
+          enemyExperience: 12,
         },
       },
     ])
@@ -352,6 +356,8 @@ describe('a fight against a guard', () => {
             winnerId: outcome === 'win' ? 'a' : null,
             ownLosses: lost(attacking - (attackersLeft ?? 0)),
             enemyLosses: lost(guarding - (guardsLeft ?? 0)),
+            // The values are covered by experience.test.ts.
+            ownExperience: expect.any(Number) as number,
             continuation: 'stopped',
           },
         },

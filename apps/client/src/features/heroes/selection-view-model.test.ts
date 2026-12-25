@@ -21,9 +21,72 @@ describe('describeSelection', () => {
   it('describes an own hero', () => {
     expect(show({ kind: 'hero', heroId: 'hero-1' })).toMatchObject({
       title: 'Hero 1',
-      lines: ['Movement: 5 of 8', 'Army: 10 Militia, 3 Archer'],
+      lines: [
+        'Movement: 5 of 8',
+        'Army: 10 Militia, 3 Archer',
+        'Level: 1',
+        'Experience: 0',
+      ],
       actions: [],
     })
+  })
+
+  it('shows level points only while some are unassigned', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      level: 3,
+      statPoints: 4,
+    }
+    const view = createFixtureView({ ownPlayer: { heroes: [hero] } })
+    const lines = show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines
+    expect(lines).toContain('Level: 3')
+    expect(lines).toContain('Unassigned points: 4')
+    expect(show({ kind: 'hero', heroId: 'hero-1' })?.lines).not.toContain(
+      'Unassigned points: 0',
+    )
+  })
+
+  function withProgress(change: { statPoints: number; damageBonus: number }) {
+    const hero = { ...createHero('hero-1', { x: 3, y: 16 }, 8), ...change }
+    return createFixtureView({ ownPlayer: { heroes: [hero] } })
+  }
+  const selected = { kind: 'hero', heroId: 'hero-1' } as const
+
+  it('offers to assign one point of damage or defense', () => {
+    const view = withProgress({ statPoints: 2, damageBonus: 1 })
+    const model = show(selected, inMatch(view))
+    expect(model?.lines).toContain('Bonus: +1 damage, +0 defense')
+    expect(model?.actions).toMatchObject([
+      { kind: 'assignPoints', damage: 1, defense: 0, isEnabled: true },
+      { kind: 'assignPoints', damage: 0, defense: 1, isEnabled: true },
+    ])
+  })
+
+  it('offers nothing to assign without unassigned points', () => {
+    const view = withProgress({ statPoints: 0, damageBonus: 2 })
+    expect(show(selected, inMatch(view))?.actions).toEqual([])
+  })
+
+  it('still offers points after the turn has ended, but not offline', () => {
+    const view = withProgress({ statPoints: 2, damageBonus: 0 })
+    const ended = {
+      ...view,
+      ownPlayer: { ...view.ownPlayer, ready: true },
+    }
+    expect(show(selected, inMatch(ended))?.actions[0]?.isEnabled).toBe(true)
+    const offline = inMatch(view, { status: { kind: 'reconnecting' } })
+    expect(show(selected, offline)?.actions[0]?.isEnabled).toBe(false)
+  })
+
+  it('shows the experience that a hero has earned', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      experience: 180,
+    }
+    const view = createFixtureView({ ownPlayer: { heroes: [hero] } })
+    expect(
+      show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines,
+    ).toContain('Experience: 180')
   })
 
   it('shows the route the server priced, and that a route is being asked for', () => {

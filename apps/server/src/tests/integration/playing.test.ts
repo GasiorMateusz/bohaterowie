@@ -277,6 +277,8 @@ it('reports a hero fight and a capture to both players', async () => {
       ...fight,
       ownLosses: [{ unitTypeId: 'militia', count: 1 }],
       enemyLosses: [{ unitTypeId: 'militia', count: 10 }],
+      ownExperience: expect.any(Number) as number,
+      enemyExperience: 0,
     },
   ])
   expect(outcomesOf(second)).toEqual([
@@ -284,6 +286,8 @@ it('reports a hero fight and a capture to both players', async () => {
       ...fight,
       ownLosses: [{ unitTypeId: 'militia', count: 10 }],
       enemyLosses: [{ unitTypeId: 'militia', count: 1 }],
+      ownExperience: 0,
+      enemyExperience: expect.any(Number) as number,
     },
   ])
   await eventually(
@@ -308,18 +312,25 @@ it('reports a hero fight and a capture to both players', async () => {
   // The garrison's fire costs the attacker no militia on this rectangular
   // battlefield layout; the garrison is reported to both players.
   const siege = endedOf(first, 1)
-  expect(siege).toEqual({
+  // The attacker's hero earns from the siege; a garrison earns nothing.
+  const gained = expect.any(Number) as number
+  const report = {
     type: 'battle.ended',
     battleId: siege.battleId,
     winner: 'attacker',
     reason: 'annihilation',
+  }
+  expect(siege).toEqual({
+    ...report,
     ownLosses: [],
     enemyLosses: garrison,
+    ownExperience: gained,
   })
   expect(endedOf(second, 1)).toEqual({
-    ...siege,
+    ...report,
     ownLosses: garrison,
     enemyLosses: [],
+    enemyExperience: gained,
   })
   const ended = { type: 'match.ended', result: { winnerId, reason: 'town' } }
   for (const client of [first, second]) {

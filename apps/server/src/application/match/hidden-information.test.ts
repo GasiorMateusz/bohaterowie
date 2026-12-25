@@ -213,3 +213,28 @@ it(
     expect(Math.min(...Object.values(seen))).toBeGreaterThan(20)
   },
 )
+
+it('tells nothing about the progress of an enemy hero outside a battle', () => {
+  const near = drawMatch({
+    map: ['A.....', '......', '......', '......', '......', '.....B'],
+    heroes: { a1: [2, 2], b1: [3, 2] },
+  })
+  const veteran = deepFreeze({
+    ...near,
+    heroes: {
+      ...near.heroes,
+      b1: {
+        ...near.heroes.b1!,
+        experience: 4321,
+        level: 13,
+        statPoints: 5,
+        damageBonus: 11,
+        defenseBonus: 8,
+      },
+    },
+  })
+  expect(projectPlayer(veteran, 'a', rules).visibleEnemies[0]?.heroes).toEqual([
+    { id: 'b1', position: { x: 3, y: 2 }, army: near.heroes.b1!.army },
+  ])
+  expect(viewOf(veteran, 'a')).toBe(viewOf(near, 'a'))
+})

@@ -105,6 +105,7 @@ export function drawMatch({
     routeOrder: [],
     battle: null,
     battleQueue: [],
+    trails: {},
     result: null,
   })
 }

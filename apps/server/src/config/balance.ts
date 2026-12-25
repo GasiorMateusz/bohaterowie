@@ -41,6 +41,24 @@ export interface BattleBalance {
   maxGenerationAttempts: number
 }
 
+export interface HeroBalance {
+  /** Level n needs levelStep * n * (n - 1) / 2 experience in total. */
+  levelStep: number
+  maxLevel: number
+  pointsPerLevel: number
+  /** Experience per hit point lost in a fight, in percent. */
+  winPercent: number
+  drawPercent: number
+  retreatPercent: number
+  /** Army strength per assigned point in formula fights. */
+  formulaBonusPercent: number
+  retreatMovement: number
+  /** Extra draws when a random retreat direction allows no step. */
+  retreatRerolls: number
+  /** Extra lost hit points per strength of a defeated neutral or camp guard. */
+  guardHealthPerStrength: number
+}
+
 export interface ZoneBalance {
   /** Target share of the zone area, relative to the other zones. */
   relativeSize: number
@@ -94,6 +112,8 @@ export interface BalanceConfig {
   combat: { winnerLossPercent: number; drawLossPercent: number }
   /** Battle values for player fights. Proposals awaiting owner approval. */
   battle: BattleBalance
+  /** Approved values: section 1.5 of docs/08_execution_plan.md. */
+  heroes: HeroBalance
   map: MapBalance
 }
 
@@ -165,6 +185,18 @@ export const defaultBalance: BalanceConfig = {
     criticalDamagePercent: 150,
     roundLimit: 30,
     maxGenerationAttempts: 50,
+  },
+  heroes: {
+    levelStep: 50,
+    maxLevel: 200,
+    pointsPerLevel: 2,
+    winPercent: 120,
+    drawPercent: 100,
+    retreatPercent: 80,
+    formulaBonusPercent: 2,
+    retreatMovement: 4,
+    retreatRerolls: 3,
+    guardHealthPerStrength: 10,
   },
   map: {
     size: 20,

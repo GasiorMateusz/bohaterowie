@@ -1,12 +1,19 @@
 import type { BattleEndedMessage } from '@heroes/shared'
-import { createButton, createElement, setText } from '../../ui/index.js'
-import { describeStacks } from '../../ui/labels.js'
+import {
+  createButton,
+  createElement,
+  setOptionalText,
+  setText,
+} from '../../ui/index.js'
+import { describeExperience, describeStacks } from '../../ui/labels.js'
 
 export interface BattleResultModel {
   title: string
   reason: string | null
   ownLosses: string
   enemyLosses: string
+  ownExperience: string | null
+  enemyExperience: string | null
 }
 
 /** Who won, and the losses of both sides, as the battle reported them. */
@@ -18,6 +25,8 @@ export function describeBattleResult(
     reason: reasonOf(result.reason),
     ownLosses: describeLosses(result.ownLosses),
     enemyLosses: describeLosses(result.enemyLosses),
+    ownExperience: describeExperience(result.ownExperience),
+    enemyExperience: describeExperience(result.enemyExperience),
   }
 }
 
@@ -61,6 +70,8 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
   const ownLosses = createElement('p')
   const enemyHeading = createElement('h3', { text: 'Enemy losses' })
   const enemyLosses = createElement('p')
+  const ownExperience = createElement('p')
+  const enemyExperience = createElement('p')
   const button = createButton('OK', close, 'button button--primary')
   const element = createElement('div', { className: 'dialog-backdrop' }, [
     createElement('section', { className: 'dialog dialog--battle' }, [
@@ -68,8 +79,10 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
       reason,
       ownHeading,
       ownLosses,
+      ownExperience,
       enemyHeading,
       enemyLosses,
+      enemyExperience,
       button,
     ]),
   ])
@@ -88,6 +101,8 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
       reason.hidden = model.reason === null
       setText(ownLosses, model.ownLosses)
       setText(enemyLosses, model.enemyLosses)
+      setOptionalText(ownExperience, model.ownExperience)
+      setOptionalText(enemyExperience, model.enemyExperience)
     },
   }
 }

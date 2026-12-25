@@ -33,6 +33,8 @@ describe('describeCombat', () => {
       text: 'Neutral units won the battle.',
       ownLosses: ['3 Militia'],
       enemyLosses: null,
+      ownExperience: null,
+      enemyExperience: null,
       button: 'Close',
     })
     const byOpponent = { ...lost, winnerId: 'player-2' }
@@ -44,6 +46,14 @@ describe('describeCombat', () => {
       title: 'Battle won',
       ownLosses: ['None'],
       enemyLosses: ['2 Archer'],
+    })
+  })
+
+  it('shows the experience each side gained, also when it is zero', () => {
+    const gained = { ...won, ownExperience: 180, enemyExperience: 0 }
+    expect(describeCombat(appWith(gained))).toMatchObject({
+      ownExperience: 'Experience gained: 180',
+      enemyExperience: 'Experience gained: 0',
     })
   })
 

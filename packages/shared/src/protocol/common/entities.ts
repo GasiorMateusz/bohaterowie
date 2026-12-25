@@ -39,6 +39,13 @@ export interface Hero {
   inventory: ItemId[]
   /** Steps that remain; never includes the current position. */
   activePath: Coord[] | null
+  /** Only grows; a defeated hero loses it. */
+  experience: number
+  level: number
+  /** Level points that are not assigned yet. */
+  statPoints: number
+  damageBonus: number
+  defenseBonus: number
 }
 
 export interface Town {

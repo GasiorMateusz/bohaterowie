@@ -712,6 +712,11 @@ h2 {
   font-weight: 700;
 }
 
+.battle-bar__levels {
+  font-size: 0.8125rem;
+  color: var(--text-muted);
+}
+
 .battle-bar__hint {
   color: var(--text-muted);
 }

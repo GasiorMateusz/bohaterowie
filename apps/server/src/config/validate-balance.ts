@@ -117,6 +117,18 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('battle.roundLimit', battle.roundLimit, 1)
   integer('battle.maxGenerationAttempts', battle.maxGenerationAttempts, 1)
 
+  const { heroes } = balance
+  integer('heroes.levelStep', heroes.levelStep, 1)
+  integer('heroes.maxLevel', heroes.maxLevel, 1)
+  integer('heroes.pointsPerLevel', heroes.pointsPerLevel, 0)
+  integer('heroes.winPercent', heroes.winPercent, 0)
+  integer('heroes.drawPercent', heroes.drawPercent, 0)
+  integer('heroes.retreatPercent', heroes.retreatPercent, 0)
+  integer('heroes.formulaBonusPercent', heroes.formulaBonusPercent, 0)
+  integer('heroes.retreatMovement', heroes.retreatMovement, 0)
+  integer('heroes.retreatRerolls', heroes.retreatRerolls, 0)
+  integer('heroes.guardHealthPerStrength', heroes.guardHealthPerStrength, 0)
+
   const { map } = balance
   integer('map.size', map.size, MAP_SIZE_MINIMUM, MAP_SIZE_MAXIMUM)
   // Barriers plus inner obstacles; the owner-approved share (docs/08 section 1.4).

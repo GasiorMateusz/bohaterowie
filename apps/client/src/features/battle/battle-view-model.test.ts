@@ -31,6 +31,8 @@ function stack(
     count: 5,
     health: 10,
     position,
+    damage: 2,
+    defense: 1,
     hasActed: false,
     isDefending: false,
   }
@@ -48,6 +50,7 @@ function battle(overrides: Partial<BattleView> = {}): BattleView {
     status: 'active',
     viewerSide: 'attacker',
     log: [],
+    heroLevels: {},
     battlefield: { size: 6, impassable: [] },
     stacks: [
       stack('A', 'attacker', 'militia', { x: 1, y: 1 }),

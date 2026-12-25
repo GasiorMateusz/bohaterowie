@@ -120,3 +120,52 @@ describe('the targets of a ranged stack', () => {
     expect(view?.legal[shooter ?? '']?.targets).toEqual([])
   })
 })
+
+describe('hero levels and bonuses in a battle', () => {
+  const field: GameState = {
+    ...drawMatch({ map, heroes: { a1: [2, 2], b1: [3, 2] } }),
+    rngState: '0000002a',
+  }
+  const strong = withHero(
+    withHero(field, 'a1', { level: 4, damageBonus: 5, defenseBonus: 1 }),
+    'b1',
+    { level: 2, defenseBonus: 2 },
+  )
+
+  function viewsOf(
+    state: GameState,
+    target: Parameters<typeof startBattle>[2],
+  ) {
+    const started = startBattle(state, 'a1', target, rules)
+    if (!started.ok) throw new Error(started.violation.message)
+    return ['a', 'b'].map((player) => {
+      const view = projectBattle(started.value, player, rules)
+      if (!view) throw new Error('no battle view')
+      return view
+    })
+  }
+
+  const militia = (view: ReturnType<typeof viewsOf>[number], side: string) => {
+    const found = view.stacks.find(
+      (stack) => stack.side === side && stack.unitTypeId === 'militia',
+    )
+    return { damage: found?.damage, defense: found?.defense }
+  }
+
+  it('shows both players both levels and the boosted values', () => {
+    // Militia has damage 2 and defense 1.
+    for (const view of viewsOf(strong, { kind: 'hero', heroId: 'b1' })) {
+      expect(view.heroLevels).toEqual({ attacker: 4, defender: 2 })
+      expect(militia(view, 'attacker')).toEqual({ damage: 7, defense: 2 })
+      expect(militia(view, 'defender')).toEqual({ damage: 2, defense: 3 })
+    }
+  })
+
+  it('gives a garrison no level and no bonus', () => {
+    const atTown = withHero(strong, 'a1', { position: { x: 4, y: 5 } })
+    for (const view of viewsOf(atTown, { kind: 'town', townId: 'town-b' })) {
+      expect(view.heroLevels).toEqual({ attacker: 4 })
+      expect(militia(view, 'defender')).toEqual({ damage: 2, defense: 1 })
+    }
+  })
+})

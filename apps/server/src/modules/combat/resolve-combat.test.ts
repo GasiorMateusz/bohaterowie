@@ -195,3 +195,23 @@ describe('resolveCombat', () => {
     }
   })
 })
+
+describe('resolveCombat with a strength scale', () => {
+  // Without a scale 10 militia against 10 is a draw.
+  it('makes the scaled side the stronger one', () => {
+    const result = resolveCombat(army(10), army(10), rules, {
+      attacker: 120,
+      defender: 100,
+    })
+    expect(result.winner).toBe('attacker')
+    // floor(10 × 0.8 × 100 / 120) = 6
+    expect(result.attacker.losses).toEqual(army(6).stacks)
+  })
+
+  it('changes nothing when both sides are scaled alike', () => {
+    const equal = { attacker: 100, defender: 100 }
+    expect(resolveCombat(army(10, 5), army(5), rules, equal)).toEqual(
+      resolveCombat(army(10, 5), army(5), rules),
+    )
+  })
+})

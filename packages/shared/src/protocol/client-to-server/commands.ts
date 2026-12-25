@@ -34,6 +34,13 @@ export type ClientCommand =
       count: number
     }
   | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
+  /** Spends level points for good; allowed also after `turn.ready`. */
+  | {
+      type: 'hero.assignPoints'
+      heroId: HeroId
+      damage: number
+      defense: number
+    }
   | {
       type: 'battle.act'
       battleId: string

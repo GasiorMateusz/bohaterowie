@@ -17,5 +17,8 @@ export function loseHero(state: GameState, hero: Hero): GameState {
     droppedItems,
     heroPositions(left),
   )
-  return { ...left, world }
+  const trails = Object.fromEntries(
+    Object.entries(left.trails).filter(([heroId]) => heroId !== hero.id),
+  )
+  return { ...left, world, trails }
 }

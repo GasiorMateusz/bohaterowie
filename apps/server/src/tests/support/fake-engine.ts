@@ -86,6 +86,8 @@ export function createFakeEngine(): FakeEngine {
           throw new Error('internal detail: broken rule')
         case 'battle.act':
           return reject('INVALID_PHASE', 'No battle is running')
+        case 'hero.assignPoints':
+          return reject('ILLEGAL_ACTION', 'The fake engine has no heroes')
         case 'hero.previewRoute':
           return reject('INVALID_PHASE', 'Previews are not executed')
       }
@@ -177,6 +179,7 @@ function createState(
     routeOrder: [],
     battle: null,
     battleQueue: [],
+    trails: {},
     result: null,
   }
 }

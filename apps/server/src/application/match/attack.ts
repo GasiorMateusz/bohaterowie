@@ -7,7 +7,11 @@ import type {
   TownId,
 } from '@heroes/shared'
 import { gain } from '../../modules/economy/index.js'
-import { addUnits, countUnits } from '../../modules/heroes/index.js'
+import {
+  addUnits,
+  awardExperience,
+  countUnits,
+} from '../../modules/heroes/index.js'
 import {
   coordKey,
   movementCostAt,
@@ -171,12 +175,16 @@ function attackHero(
   const defended =
     result.winner === 'attacker'
       ? loseHero(state, defender)
-      : updateHero(state, {
-          ...defender,
-          army: result.defender,
-          activePath: null,
-        })
-  return settleAttacker(defended, attacker, result)
+      : updateHero(
+          state,
+          awardExperience(
+            { ...defender, army: result.defender, activePath: null },
+            result.hitPointsLost,
+            result.percent.defender,
+            rules.balance.heroes,
+          ),
+        )
+  return settleAttacker(defended, attacker, result, rules)
 }
 
 function attackObject(
@@ -213,7 +221,7 @@ function attackGuard(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: null, position, army },
+    { playerId: null, position, army, assignedPoints: null },
     rules,
   )
   if (result.winner !== 'attacker') {
@@ -222,12 +230,13 @@ function attackGuard(
     const weakened: Guarded =
       object.kind === 'camp' ? { ...object, guard } : { ...object, army: guard }
     const world = replaceObject(state.world, objectId, weakened)
-    return settleAttacker({ ...state, world }, attacker, result)
+    return settleAttacker({ ...state, world }, attacker, result, rules)
   }
   const cleared = settleAttacker(
     { ...state, world: removeObject(state.world, objectId) },
     attacker,
     result,
+    rules,
   )
   return { ...cleared, state: reward(cleared.state, attacker.id, object) }
 }
@@ -257,30 +266,46 @@ function attackGarrison(
   const result = fight(
     state,
     contender(attacker),
-    { playerId: ownerId, position, army: garrison },
+    { playerId: ownerId, position, army: garrison, assignedPoints: null },
     rules,
   )
   const defended = updateTown(state, { ...town, garrison: result.defender })
-  return settleAttacker(defended, attacker, result)
+  return settleAttacker(defended, attacker, result, rules)
 }
 
-function contender({ ownerId, position, army }: Hero): Contender {
+function contender({
+  ownerId,
+  position,
+  army,
+  damageBonus,
+  defenseBonus,
+}: Hero): Contender {
   if (position === null) {
     throw new Error('A hero that is not on the board cannot fight')
   }
-  return { playerId: ownerId, position, army }
+  const assignedPoints = damageBonus + defenseBonus
+  return { playerId: ownerId, position, army, assignedPoints }
 }
 
 function settleAttacker(
   state: GameState,
   attacker: Hero,
-  { winner, attacker: army, messages }: FightResult,
+  { winner, attacker: army, hitPointsLost, percent, messages }: FightResult,
+  rules: MatchRules,
 ): Stage {
   return {
     state:
       winner === 'defender'
         ? loseHero(state, attacker)
-        : updateHero(state, { ...attacker, army }),
+        : updateHero(
+            state,
+            awardExperience(
+              { ...attacker, army },
+              hitPointsLost,
+              percent.attacker,
+              rules.balance.heroes,
+            ),
+          ),
     messages,
     isWon: winner === 'attacker',
   }

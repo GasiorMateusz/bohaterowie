@@ -14,6 +14,15 @@ export type SelectionAction =
       target: ArmyEndpoint
     }
   | { key: string; label: string; isEnabled: boolean; kind: 'openTown' }
+  | {
+      key: string
+      label: string
+      isEnabled: boolean
+      kind: 'assignPoints'
+      heroId: HeroId
+      damage: number
+      defense: number
+    }
 
 export interface SelectionModel {
   title: string
@@ -71,7 +80,14 @@ function describeHero(
     `Movement: ${hero.movementRemaining} of ${rules.movementPerTurn}`,
     `Army: ${describeArmy(hero.army)}`,
     ...(items === 0 ? [] : [`Items: ${items}`]),
+    `Level: ${hero.level}`,
+    `Experience: ${hero.experience}`,
+    ...(hero.statPoints === 0 ? [] : [`Unassigned points: ${hero.statPoints}`]),
   ]
+  const { statPoints, damageBonus, defenseBonus } = hero
+  if (statPoints + damageBonus + defenseBonus > 0) {
+    lines.push(`Bonus: +${damageBonus} damage, +${defenseBonus} defense`)
+  }
   if (hero.activePath !== null) {
     lines.push(`On its way: ${count(hero.activePath.length, 'step')} left.`)
   } else if (preview !== null) {
@@ -82,19 +98,40 @@ function describeHero(
   } else if (planning !== null) {
     lines.push('Asking the server for a route…')
   }
-  const isEnabled = describeActionBlock(app) === null
+  const block = describeActionBlock(app)
+  const isEnabled = block === null
+  // Points are not an action of the turn: they stay open after Ready.
+  const canAssign = isEnabled || block.kind === 'turnEnded'
+  const assignments =
+    statPoints === 0 || hero.status !== 'active'
+      ? []
+      : [
+          { label: '+1 Damage', damage: 1, defense: 0 },
+          { label: '+1 Defense', damage: 0, defense: 1 },
+        ]
   return {
     title: heroName(index),
     lines,
     hint,
-    actions: findExchangePartners(view, heroId).map(({ target, name }) => ({
-      key: `exchange:${name}`,
-      kind: 'exchange',
-      label: `Exchange with ${name}`,
-      isEnabled,
-      heroId,
-      target,
-    })),
+    actions: [
+      ...assignments.map((assignment): SelectionAction => ({
+        ...assignment,
+        key: `assign:${assignment.label}`,
+        kind: 'assignPoints',
+        isEnabled: canAssign,
+        heroId,
+      })),
+      ...findExchangePartners(view, heroId).map(
+        ({ target, name }): SelectionAction => ({
+          key: `exchange:${name}`,
+          kind: 'exchange',
+          label: `Exchange with ${name}`,
+          isEnabled,
+          heroId,
+          target,
+        }),
+      ),
+    ],
   }
 }
 

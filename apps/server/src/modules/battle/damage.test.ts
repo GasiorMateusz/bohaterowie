@@ -108,3 +108,33 @@ describe('damage', () => {
     expect(hurt).toMatchObject({ count: 4, health: 37 })
   })
 })
+
+describe('hero bonuses', () => {
+  const militia = profiles.militia!
+  const attacker = stack('a', 'attacker', 'militia', 3, { q: 0, r: 0 })
+  const target = stack('d', 'defender', 'militia', 4, { q: 1, r: 0 })
+  const hit = (damageBonus: number, defenseBonus: number, defends = false) =>
+    strikeDamage(
+      { ...attacker, damageBonus },
+      militia,
+      { ...target, defenseBonus, isDefending: defends },
+      militia,
+      rules,
+      scripted(50),
+    )
+
+  it('adds the damage bonus to every unit', () => {
+    // 3 × (2 + 2 − 1)
+    expect(hit(2, 0)).toBe(9)
+  })
+
+  it('stacks the defense bonus with Defend', () => {
+    // 3 × (2 + 4 − 1 − 2), then the same with 1 more for Defend
+    expect(hit(4, 2)).toBe(9)
+    expect(hit(4, 2, true)).toBe(6)
+  })
+
+  it('keeps at least one point of damage per unit', () => {
+    expect(hit(0, 20)).toBe(3)
+  })
+})

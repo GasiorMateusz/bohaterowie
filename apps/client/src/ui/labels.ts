@@ -29,3 +29,8 @@ export function describeResources(
 export function heroName(index: number): string {
   return `Hero ${index + 1}`
 }
+
+/** Null for a side without a hero, or one that we could not see. */
+export function describeExperience(gained: number | undefined): string | null {
+  return gained === undefined ? null : `Experience gained: ${gained}`
+}
