@@ -132,6 +132,8 @@ export class GameClient implements GameControls {
       return null
     }
     const requestId = createRequestId()
+    // A refusal of an earlier request is no longer about what is on screen.
+    this.#store.dispatch({ type: 'rejectionDismissed' })
     connection.send({
       requestId,
       expectedViewVersion: view?.viewVersion ?? 0,

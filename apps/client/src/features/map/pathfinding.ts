@@ -36,12 +36,21 @@ export function findRange(view: PlayerView, heroId: HeroId): Coord[] {
   return range
 }
 
-function readBoard(view: PlayerView, heroId: HeroId): Board {
+/** Whether a tile lies on the board; the view lists every tile of the map. */
+export function isOnMap(view: PlayerView, coord: Coord): boolean {
+  return isInside(sizeOf(view), coord)
+}
+
+function sizeOf(view: PlayerView): { width: number; height: number } {
   const last = view.tiles.at(-1)
-  const size = {
+  return {
     width: last === undefined ? 0 : last.coord.x + 1,
     height: last === undefined ? 0 : last.coord.y + 1,
   }
+}
+
+function readBoard(view: PlayerView, heroId: HeroId): Board {
+  const size = sizeOf(view)
   const closed = new Set<number>()
   const ending = new Set([indexOf(size, view.ownPlayer.town.position)])
   for (const { coord, blocked, visibleObject } of view.tiles) {

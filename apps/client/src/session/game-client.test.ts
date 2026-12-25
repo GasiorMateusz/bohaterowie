@@ -564,6 +564,22 @@ describe('GameClient', () => {
     expect(state()).toMatchObject({ view, pending })
   })
 
+  it('clears an earlier refusal when a new route is asked for', async () => {
+    const connection = await enterMatch()
+    connection.receiveMessage({
+      type: 'command.rejected',
+      requestId: 'old-request',
+      error: { code: 'INVALID_PATH', message: 'No', requestId: 'old-request' },
+    })
+    expect(state().rejection?.requestId).toBe('old-request')
+    client.requestPreview({
+      type: 'hero.previewRoute',
+      heroId: 'hero-1',
+      target: { x: 2, y: 2 },
+    })
+    expect(state().rejection).toBeNull()
+  })
+
   it('keeps the answer to a route request for the UI to match', async () => {
     const connection = await enterMatch()
     connection.receiveMessage({

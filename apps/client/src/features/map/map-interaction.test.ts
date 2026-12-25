@@ -244,6 +244,20 @@ describe('tapping with a selected hero', () => {
     expect(interaction.selection).toEqual(heroSelected.selection)
   })
 
+  it('does not ask the server for a tile outside the map', () => {
+    for (const [x, y] of [
+      [-1, 1],
+      [1, -1],
+      [5, 1],
+      [1, 4],
+    ]) {
+      const { interaction, plan, command } = tap(heroSelected, x, y)
+      expect(plan).toBeNull()
+      expect(command).toBeNull()
+      expect(interaction.hint).toBe('That tile is outside the map.')
+    }
+  })
+
   it('explains a tile that an obstacle blocks, without asking the server', () => {
     const { interaction, plan } = tap(heroSelected, 3, 1)
     expect(plan).toBeNull()

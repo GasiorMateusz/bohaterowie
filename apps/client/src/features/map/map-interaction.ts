@@ -12,6 +12,7 @@ import {
   type AppState,
   type ViewBasis,
 } from '../../session/index.js'
+import { isOnMap } from './pathfinding.js'
 
 export type Selection =
   | { kind: 'hero'; heroId: HeroId }
@@ -202,6 +203,10 @@ function askForRoute(
   heroId: HeroId,
   target: Coord,
 ): TapResult {
+  // The server refuses a coordinate outside the board as malformed; not asked.
+  if (!isOnMap(view, target)) {
+    return withHint(heroId, null, 'That tile is outside the map.')
+  }
   if (tileAt(view, target)?.blocked === true) {
     return withHint(heroId, null, 'An obstacle blocks this tile.')
   }
