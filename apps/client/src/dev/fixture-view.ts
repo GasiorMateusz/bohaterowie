@@ -204,7 +204,7 @@ export function createFixtureBattle(): BattleView {
         unitTypeId: 'militia',
         count: 12,
         health: 10,
-        position: { x: 0, y: 2 },
+        position: { x: 0, y: 4 },
         hasActed: false,
         isDefending: false,
       },
@@ -244,11 +244,10 @@ export function createFixtureBattle(): BattleView {
     legal: {
       'a-militia': {
         moves: [
-          { x: 1, y: 2 },
-          { x: 1, y: 1 },
-          { x: 2, y: 2 },
+          { x: 1, y: 4 },
           { x: 1, y: 3 },
           { x: 0, y: 3 },
+          { x: 0, y: 5 },
         ],
         targets: [],
       },

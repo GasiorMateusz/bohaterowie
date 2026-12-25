@@ -22,8 +22,8 @@ const rejected = (
 describe('battle actions', () => {
   it('rejects a stack of the other side and changes nothing', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     rejected(battle, { stackId: 'd', action: { kind: 'wait' } })
     expect(battle.stacks.find((s) => s.id === 'd')?.hasActed).toBe(false)
@@ -31,8 +31,8 @@ describe('battle actions', () => {
 
   it('rejects a second activation in the same round', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const waited = act(
       battle,
@@ -57,8 +57,8 @@ describe('battle actions', () => {
   it('rejects a stack that is not on the current level', () => {
     // The archer (initiative 2) opens the battle; the militia (1) must wait.
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     expect(battle.level).toBe(2)
     rejected(battle, { stackId: 'd', action: { kind: 'wait' } }, 'defender')
@@ -66,7 +66,7 @@ describe('battle actions', () => {
 
   it('rejects every action once the battle is over', () => {
     const battle = {
-      ...battleOf([stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 })]),
+      ...battleOf([stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 })]),
       status: 'won' as const,
     }
     rejected(battle, { stackId: 'a', action: { kind: 'wait' } })
@@ -74,8 +74,8 @@ describe('battle actions', () => {
 
   it('wait ends the activation with no other effect', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const result = act(
       battle,
@@ -95,8 +95,8 @@ describe('battle actions', () => {
 
   it('defend marks the stack as defending and acted', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const result = act(
       battle,
@@ -115,8 +115,8 @@ describe('battle actions', () => {
 
   it('melee attack next to the target resolves at once, with strike back', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 1, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 1, r: 3 }),
     ])
     const result = act(
       battle,
@@ -140,25 +140,25 @@ describe('battle actions', () => {
 
   it('rejects a melee attack that does not end next to the target', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 5, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 5, r: 3 }),
     ])
     rejected(battle, {
       stackId: 'a',
-      action: { kind: 'attack', targetStackId: 'd', path: [{ q: 1, r: 0 }] },
+      action: { kind: 'attack', targetStackId: 'd', path: [{ q: 1, r: 3 }] },
     })
   })
 
   it('rejects an attack by a ranged stack and a shot by a melee stack', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
       stack('m', 'attacker', 'militia', 1, { q: 0, r: 1 }),
-      stack('d', 'defender', 'militia', 2, { q: 2, r: 0 }),
+      stack('d', 'defender', 'militia', 2, { q: 2, r: 3 }),
     ])
     const archerBattle = { ...battle, level: 2 }
     rejected(archerBattle, {
       stackId: 'a',
-      action: { kind: 'attack', targetStackId: 'd', path: [{ q: 1, r: 0 }] },
+      action: { kind: 'attack', targetStackId: 'd', path: [{ q: 1, r: 3 }] },
     })
     const militiaBattle = { ...battle, level: 1 }
     rejected(militiaBattle, {
@@ -169,8 +169,8 @@ describe('battle actions', () => {
 
   it('shoots within range without moving and without strike back', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 3, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 4, { q: 3, r: 0 }),
+      stack('a', 'attacker', 'archer', 3, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 4, { q: 3, r: 3 }),
     ])
     const result = act(
       battle,
@@ -187,15 +187,15 @@ describe('battle actions', () => {
       false,
     )
     expect(result.value.stacks.find((s) => s.id === 'a')).toMatchObject({
-      position: { q: 0, r: 0 },
+      position: { q: 0, r: 3 },
       health: 24,
     })
   })
 
   it('rejects a shot out of range', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 1, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 1, { q: 7, r: 3 }),
     ])
     rejected(battle, {
       stackId: 'a',
@@ -205,14 +205,14 @@ describe('battle actions', () => {
 
   it('plans a move and rejects a blocked or too long one', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const tooLong = [
-      { q: 1, r: 0 },
-      { q: 2, r: 0 },
-      { q: 3, r: 0 },
-      { q: 4, r: 0 },
+      { q: 1, r: 3 },
+      { q: 2, r: 3 },
+      { q: 3, r: 3 },
+      { q: 4, r: 3 },
     ]
     rejected(battle, { stackId: 'a', action: { kind: 'move', path: tooLong } })
     const planned = act(
@@ -220,13 +220,13 @@ describe('battle actions', () => {
       profiles,
       ruleSet(),
       'attacker',
-      { stackId: 'a', action: { kind: 'move', path: [{ q: 1, r: 0 }] } },
+      { stackId: 'a', action: { kind: 'move', path: [{ q: 1, r: 3 }] } },
       scripted(),
     )
     if (!planned.ok) throw new Error('move should be accepted')
     expect(planned.value.routeOrder).toEqual(['a'])
     expect(planned.value.stacks.find((s) => s.id === 'a')?.route).toMatchObject(
-      { path: [{ q: 1, r: 0 }], stepsLeft: 3 },
+      { path: [{ q: 1, r: 3 }], stepsLeft: 3 },
     )
   })
 })
@@ -244,8 +244,8 @@ describe('shooting', () => {
 
   it('shoots an adjacent enemy from its own hex', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 4, { q: 1, r: 0 }),
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 4, { q: 1, r: 3 }),
     ])
     const result = shot(battle, 'a', 'd')
     if (!result.ok) throw new Error('an adjacent shot should be accepted')
@@ -256,14 +256,14 @@ describe('shooting', () => {
   it('shoots across impassable hexes, which do not block shooting', () => {
     const battle = battleOf(
       [
-        stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
-        stack('d', 'defender', 'militia', 4, { q: 3, r: 0 }),
+        stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
+        stack('d', 'defender', 'militia', 4, { q: 3, r: 3 }),
       ],
       {
         size: 8,
         impassable: [
-          { q: 1, r: 0 },
-          { q: 2, r: 0 },
+          { q: 1, r: 3 },
+          { q: 2, r: 3 },
         ],
       },
     )
@@ -275,8 +275,8 @@ describe('shooting', () => {
 
   it('ends the activation, so the shooter cannot act again in the round', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 4, { q: 3, r: 0 }),
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 4, { q: 3, r: 3 }),
     ])
     const first = shot(battle, 'a', 'd')
     if (!first.ok) throw new Error('the first shot should be accepted')
@@ -290,8 +290,8 @@ describe('shooting', () => {
 describe('wait and defend', () => {
   it('changes nothing about its stack but the acted flag', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const before = battle.stacks.find((s) => s.id === 'a')
     const result = act(
@@ -314,8 +314,8 @@ describe('wait and defend', () => {
 describe('retreat', () => {
   it('ends the battle at once for the other side', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const result = act(
       battle,
@@ -335,8 +335,8 @@ describe('retreat', () => {
 
   it('lets the defending side retreat, so the attacker wins', () => {
     const battle = battleOf([
-      stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+      stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
     ])
     const result = act(
       battle,
@@ -357,8 +357,8 @@ describe('retreat', () => {
   it('refuses a retreat by a hero that stands in a town', () => {
     const battle: Battle = {
       ...battleOf([
-        stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-        stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+        stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+        stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
       ]),
       retreatBlocked: ['attacker'],
     }
@@ -374,8 +374,8 @@ describe('retreat', () => {
   it('refuses a retreat by a town garrison, which has no hero to take away', () => {
     const battle: Battle = {
       ...battleOf([
-        stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-        stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+        stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+        stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
       ]),
       defender: { kind: 'town', playerId: 'b', townId: 'town-b' },
     }

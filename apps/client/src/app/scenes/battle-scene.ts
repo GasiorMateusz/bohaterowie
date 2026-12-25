@@ -3,8 +3,10 @@ import {
   describeBattle,
   drawBattle,
   fitHexLayout,
+  hexTextureKeys,
+  hexTextureSize,
+  preloadBattleAssets,
   type BattleDrawing,
-  type HexMark,
   type HexLayout,
   type StackDrawing,
 } from '../../features/battle/index.js'
@@ -19,16 +21,12 @@ import type { UiController } from '../ui-controller.js'
 const topInsetCss = 84
 const bottomInsetCss = 200
 
-const hexFill: Record<HexMark, number> = {
-  impassable: 0x2b2f36,
-  selected: 0xf2c14e,
-  attackHex: 0x9b6b2b,
-  path: 0x7aa2d6,
-  reachable: 0x4d7c5f,
-  open: 0x3a4a5c,
-}
+/** Depths: hex tiles at the back, stacks above them, counts on top. */
+const tileDepth = 0
+const stackDepth = 1
+const labelDepth = 2
+
 const sideFill = { attacker: 0x3f8fd2, defender: 0xc4553c } as const
-const hexEdge = 0x17202a
 const actableEdge = 0xffffff
 const targetEdge = 0xff5c5c
 const selectedEdge = 0xf2c14e
@@ -42,6 +40,7 @@ export class BattleScene extends Phaser.Scene {
   readonly #store: ReadableStore<AppState>
   readonly #ui: UiController
   #graphics: Phaser.GameObjects.Graphics | null = null
+  #tiles: Phaser.GameObjects.Image[] = []
   #labels: Phaser.GameObjects.Text[] = []
   /** The layout of the last drawing, in device pixels. */
   #layout: { hex: HexLayout; size: number; offsetY: number } | null = null
@@ -52,8 +51,12 @@ export class BattleScene extends Phaser.Scene {
     this.#ui = ui
   }
 
+  preload(): void {
+    preloadBattleAssets(this)
+  }
+
   create(): void {
-    this.#graphics = this.add.graphics()
+    this.#graphics = this.add.graphics().setDepth(stackDepth)
     const update = () => this.#update()
     const unsubscribeApp = this.#store.subscribe(update)
     const unsubscribeUi = this.#ui.store.subscribe(update)
@@ -104,26 +107,24 @@ export class BattleScene extends Phaser.Scene {
     const graphics = this.#graphics
     if (graphics === null) return
     graphics.clear()
+    this.#clearTiles()
     this.#clearLabels()
 
     const place = (coord: { x: number; y: number }) => {
       const center = hex.toPixel(coord)
       return { x: center.x, y: center.y + offsetY }
     }
+    const tileWidth = hex.radius * 2
+    const tileHeight =
+      (tileWidth * hexTextureSize.height) / hexTextureSize.width
     for (const cell of drawing.hexes) {
-      const corners = hex.corners(cell.coord).map(({ x, y }) => ({
-        x,
-        y: y + offsetY,
-      }))
-      graphics.fillStyle(hexFill[cell.mark], 1)
-      graphics.lineStyle(Math.max(1, hex.radius * 0.06), hexEdge, 1)
-      graphics.beginPath()
-      corners.forEach(({ x, y }, index) =>
-        index === 0 ? graphics.moveTo(x, y) : graphics.lineTo(x, y),
+      const center = place(cell.coord)
+      this.#tiles.push(
+        this.add
+          .image(center.x, center.y, hexTextureKeys[cell.mark])
+          .setDisplaySize(tileWidth, tileHeight)
+          .setDepth(tileDepth),
       )
-      graphics.closePath()
-      graphics.fillPath()
-      graphics.strokePath()
     }
     for (const stack of drawing.stacks) {
       this.#paintStack(graphics, stack, place(stack.position), hex.radius)
@@ -169,13 +170,20 @@ export class BattleScene extends Phaser.Scene {
         fontStyle: 'bold',
       })
       .setOrigin(0.5)
+      .setDepth(labelDepth)
     this.#labels.push(label)
   }
 
   #clear(): void {
     this.#layout = null
     this.#graphics?.clear()
+    this.#clearTiles()
     this.#clearLabels()
+  }
+
+  #clearTiles(): void {
+    for (const tile of this.#tiles) tile.destroy()
+    this.#tiles = []
   }
 
   #clearLabels(): void {

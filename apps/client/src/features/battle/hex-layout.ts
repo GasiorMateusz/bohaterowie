@@ -26,8 +26,9 @@ const sqrt3 = Math.sqrt(3)
 const margin = 0.94
 
 /**
- * Fits the axial rhombus of `size` cells into the viewport, keeping the whole
- * board on screen and centred. Axial x is q and y is r; the hexes are flat-top.
+ * Fits the rectangular board of `size` columns and rows into the viewport,
+ * keeping the whole board on screen and centred. Axial x is q and y is r; the
+ * hexes are flat-top, and odd columns sit half a hex lower.
  */
 export function fitHexLayout(size: number, viewport: Viewport): HexLayout {
   const unit = unitBounds(size)
@@ -70,6 +71,23 @@ export function fitHexLayout(size: number, viewport: Viewport): HexLayout {
   }
 }
 
+/** Every hex of the board, column by column. */
+export function boardCells(size: number): Coord[] {
+  return Array.from({ length: size }, (_, q) =>
+    boardRows(size, q).map((r) => ({ x: q, y: r })),
+  ).flat()
+}
+
+/**
+ * The axial r values of column q, top to bottom. This mirrors the server's
+ * battlefield shape (`columnRows` in modules/battle/hex-geometry.ts), which
+ * decides the rules; the client needs it only to place hexes.
+ */
+function boardRows(size: number, q: number): number[] {
+  const first = Math.floor((size - 1) / 2) - Math.floor(q / 2)
+  return Array.from({ length: size }, (_, index) => first + index)
+}
+
 /** Centres of the board and of its edges, with the hex radius as 1. */
 function rawCenter({ x: q, y: r }: Coord): Point {
   return { x: 1.5 * q, y: sqrt3 * (r + q / 2) }
@@ -80,20 +98,20 @@ function unitBounds(size: number) {
   let maxX = Number.NEGATIVE_INFINITY
   let minY = Number.POSITIVE_INFINITY
   let maxY = Number.NEGATIVE_INFINITY
-  for (let q = 0; q < size; q++) {
-    for (let r = 0; r < size; r++) {
-      const { x, y } = rawCenter({ x: q, y: r })
-      minX = Math.min(minX, x - 1)
-      maxX = Math.max(maxX, x + 1)
-      minY = Math.min(minY, y - sqrt3 / 2)
-      maxY = Math.max(maxY, y + sqrt3 / 2)
-    }
+  for (const cell of boardCells(size)) {
+    const { x, y } = rawCenter(cell)
+    minX = Math.min(minX, x - 1)
+    maxX = Math.max(maxX, x + 1)
+    minY = Math.min(minY, y - sqrt3 / 2)
+    maxY = Math.max(maxY, y + sqrt3 / 2)
   }
   return { minX, maxX, minY, maxY }
 }
 
-function isOnBoard({ x, y }: Coord, size: number): boolean {
-  return x >= 0 && x < size && y >= 0 && y < size
+function isOnBoard(hex: Coord, size: number): boolean {
+  if (hex.x < 0 || hex.x >= size) return false
+  const first = Math.floor((size - 1) / 2) - Math.floor(hex.x / 2)
+  return hex.y >= first && hex.y < first + size
 }
 
 /** Rounds fractional axial coordinates to the hex that contains them. */

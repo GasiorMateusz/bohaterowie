@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  columnRows,
   hexDistance,
   isInBounds,
   neighbours,
@@ -42,10 +43,29 @@ describe('hex geometry', () => {
     expect(sameHex(origin, { q: 3, r: 4 })).toBe(false)
   })
 
-  it('keeps coordinates inside a rhombus of the given size', () => {
-    expect(isInBounds({ q: 0, r: 0 }, 8)).toBe(true)
+  it('keeps coordinates inside a rectangle of the given size', () => {
+    // Column 0 holds rows 3..10, column 1 rows 3..10, column 2 rows 2..9.
+    expect(isInBounds({ q: 0, r: 3 }, 8)).toBe(true)
+    expect(isInBounds({ q: 0, r: 10 }, 8)).toBe(true)
+    expect(isInBounds({ q: 0, r: 2 }, 8)).toBe(false)
+    expect(isInBounds({ q: 0, r: 11 }, 8)).toBe(false)
+    expect(isInBounds({ q: 2, r: 2 }, 8)).toBe(true)
+    expect(isInBounds({ q: 2, r: 10 }, 8)).toBe(false)
+    expect(isInBounds({ q: 7, r: 0 }, 8)).toBe(true)
     expect(isInBounds({ q: 7, r: 7 }, 8)).toBe(true)
-    expect(isInBounds({ q: 8, r: 0 }, 8)).toBe(false)
-    expect(isInBounds({ q: 0, r: -1 }, 8)).toBe(false)
+    expect(isInBounds({ q: 7, r: 8 }, 8)).toBe(false)
+    expect(isInBounds({ q: 8, r: 3 }, 8)).toBe(false)
+    expect(isInBounds({ q: -1, r: 3 }, 8)).toBe(false)
+  })
+
+  it('gives every column the same height, shifted by half a hex each step', () => {
+    // The first row moves up by one every second column, so the columns
+    // zigzag by half a hex and the board stays a rectangle.
+    for (let q = 0; q < 7; q++) {
+      const rows = columnRows(8, q)
+      const next = columnRows(8, q + 1)
+      expect(rows).toHaveLength(8)
+      expect(next[0]! - rows[0]!).toBe(q % 2 === 0 ? 0 : -1)
+    }
   })
 })

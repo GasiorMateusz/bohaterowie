@@ -28,10 +28,10 @@ describe('movement', () => {
       isValidPath(
         open,
         [],
-        { q: 0, r: 0 },
+        { q: 0, r: 3 },
         [
-          { q: 1, r: 0 },
-          { q: 2, r: 0 },
+          { q: 1, r: 3 },
+          { q: 2, r: 3 },
         ],
         2,
       ),
@@ -39,30 +39,30 @@ describe('movement', () => {
   })
 
   it.each([
-    ['a step that is not adjacent', [{ q: 2, r: 0 }], 3],
+    ['a step that is not adjacent', [{ q: 2, r: 3 }], 3],
     [
       'a path longer than speed',
       [
-        { q: 1, r: 0 },
-        { q: 2, r: 0 },
+        { q: 1, r: 3 },
+        { q: 2, r: 3 },
       ],
       1,
     ],
-    ['a step off the battlefield', [{ q: -1, r: 0 }], 3],
+    ['a step off the battlefield', [{ q: -1, r: 3 }], 3],
   ])('rejects %s', (_name, path, speed) => {
-    expect(isValidPath(open, [], { q: 0, r: 0 }, path, speed)).toBe(false)
+    expect(isValidPath(open, [], { q: 0, r: 3 }, path, speed)).toBe(false)
   })
 
   it('rejects a step onto an occupied hex', () => {
     expect(
-      isValidPath(open, [{ q: 1, r: 0 }], { q: 0, r: 0 }, [{ q: 1, r: 0 }], 3),
+      isValidPath(open, [{ q: 1, r: 3 }], { q: 0, r: 3 }, [{ q: 1, r: 3 }], 3),
     ).toBe(false)
   })
 
   it('finds the way next to a target within budget, or none', () => {
-    const target = { q: 5, r: 0 }
-    expect(pathNextTo(open, [], { q: 0, r: 0 }, target, 4)?.length).toBe(4)
-    expect(pathNextTo(open, [], { q: 0, r: 0 }, target, 3)).toBeNull()
-    expect(pathNextTo(open, [], { q: 4, r: 0 }, target, 3)).toEqual([])
+    const target = { q: 5, r: 3 }
+    expect(pathNextTo(open, [], { q: 0, r: 3 }, target, 4)?.length).toBe(4)
+    expect(pathNextTo(open, [], { q: 0, r: 3 }, target, 3)).toBeNull()
+    expect(pathNextTo(open, [], { q: 4, r: 3 }, target, 3)).toEqual([])
   })
 })

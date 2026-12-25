@@ -18,8 +18,8 @@ function accepted(result: ReturnType<typeof act>): Battle {
 describe('battle flow', () => {
   it('resolves crossing routes in command order: the blocked stack stops', () => {
     const start = battleOf([
-      stack('a', 'attacker', 'militia', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 1, { q: 2, r: 0 }),
+      stack('a', 'attacker', 'militia', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 1, { q: 2, r: 3 }),
     ])
     let battle = accepted(
       act(
@@ -27,7 +27,7 @@ describe('battle flow', () => {
         profiles,
         ruleSet(),
         'attacker',
-        { stackId: 'a', action: { kind: 'move', path: [{ q: 1, r: 0 }] } },
+        { stackId: 'a', action: { kind: 'move', path: [{ q: 1, r: 3 }] } },
         scripted(),
       ),
     )
@@ -37,17 +37,17 @@ describe('battle flow', () => {
         profiles,
         ruleSet(),
         'defender',
-        { stackId: 'd', action: { kind: 'move', path: [{ q: 1, r: 0 }] } },
+        { stackId: 'd', action: { kind: 'move', path: [{ q: 1, r: 3 }] } },
         scripted(),
       ),
     )
     const moved = advanceBattle(battle, profiles, ruleSet(), scripted())
     expect(moved.stacks.find((s) => s.id === 'a')?.position).toEqual({
       q: 1,
-      r: 0,
+      r: 3,
     })
     expect(moved.stacks.find((s) => s.id === 'd')).toMatchObject({
-      position: { q: 2, r: 0 },
+      position: { q: 2, r: 3 },
       route: null,
     })
     expect(moved.routeOrder).toEqual([])
@@ -55,8 +55,8 @@ describe('battle flow', () => {
 
   it('follows a moved melee target with the speed left and attacks it there', () => {
     const start = battleOf([
-      stack('a', 'attacker', 'militia', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 1, { q: 2, r: 0 }),
+      stack('a', 'attacker', 'militia', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 1, { q: 2, r: 3 }),
     ])
     let battle = accepted(
       act(
@@ -64,7 +64,7 @@ describe('battle flow', () => {
         profiles,
         ruleSet(),
         'defender',
-        { stackId: 'd', action: { kind: 'move', path: [{ q: 3, r: 0 }] } },
+        { stackId: 'd', action: { kind: 'move', path: [{ q: 3, r: 3 }] } },
         scripted(),
       ),
     )
@@ -79,7 +79,7 @@ describe('battle flow', () => {
           action: {
             kind: 'attack',
             targetStackId: 'd',
-            path: [{ q: 1, r: 0 }],
+            path: [{ q: 1, r: 3 }],
           },
         },
         scripted(),
@@ -96,8 +96,8 @@ describe('battle flow', () => {
 
   it('ends a melee attack without a hit when the target cannot be reached', () => {
     const start = battleOf([
-      stack('a', 'attacker', 'militia', 1, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 1, { q: 2, r: 0 }),
+      stack('a', 'attacker', 'militia', 1, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 1, { q: 2, r: 3 }),
     ])
     let battle = accepted(
       act(
@@ -110,7 +110,7 @@ describe('battle flow', () => {
           action: {
             kind: 'attack',
             targetStackId: 'd',
-            path: [{ q: 1, r: 0 }],
+            path: [{ q: 1, r: 3 }],
           },
         },
         scripted(),
@@ -130,8 +130,8 @@ describe('battle flow', () => {
 
   it('ends the battle when one side is wiped out', () => {
     const start = battleOf([
-      stack('a', 'attacker', 'militia', 10, { q: 0, r: 0 }),
-      stack('d', 'defender', 'militia', 1, { q: 1, r: 0 }),
+      stack('a', 'attacker', 'militia', 10, { q: 0, r: 3 }),
+      stack('d', 'defender', 'militia', 1, { q: 1, r: 3 }),
     ])
     const battle = accepted(
       act(
@@ -155,8 +155,8 @@ describe('battle flow', () => {
   it('is a draw when the round limit closes with both sides alive', () => {
     const start = battleOf(
       [
-        stack('a', 'attacker', 'militia', 2, { q: 0, r: 0 }),
-        stack('d', 'defender', 'militia', 2, { q: 7, r: 0 }),
+        stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+        stack('d', 'defender', 'militia', 2, { q: 7, r: 3 }),
       ],
       undefined,
       { roundLimit: 1 },

@@ -44,7 +44,7 @@ function battle(): BattleView {
     viewerSide: 'attacker',
     battlefield: { size: 4, impassable: [{ x: 2, y: 1 }] },
     stacks: [
-      stack('A', 'attacker', 'militia', { x: 1, y: 0 }),
+      stack('A', 'attacker', 'militia', { x: 1, y: 2 }),
       stack('D', 'attacker', 'militia', { x: 0, y: 3 }, { isDefending: true }),
       stack('B', 'defender', 'militia', { x: 3, y: 0 }, { hasActed: true }),
     ],
@@ -54,7 +54,7 @@ function battle(): BattleView {
       A: {
         moves: [
           { x: 1, y: 1 },
-          { x: 0, y: 0 },
+          { x: 0, y: 1 },
         ],
         targets: ['B'],
       },
@@ -99,8 +99,8 @@ describe('drawing the battlefield', () => {
   it('marks the hexes the selected stack may reach and the selected stack', () => {
     const drawing = drawingOf({ ...noBattleSelection, stackId: 'A' })
     expect(markAt(drawing, { x: 1, y: 1 })).toBe('reachable')
-    expect(markAt(drawing, { x: 0, y: 0 })).toBe('reachable')
-    expect(markAt(drawing, { x: 1, y: 0 })).toBe('selected')
+    expect(markAt(drawing, { x: 0, y: 1 })).toBe('reachable')
+    expect(markAt(drawing, { x: 1, y: 2 })).toBe('selected')
   })
 
   it('marks the walk of a chosen move, without its start', () => {
@@ -112,7 +112,7 @@ describe('drawing the battlefield', () => {
     )
     const drawing = drawingOf(chosen)
     expect(markAt(drawing, { x: 1, y: 1 })).toBe('path')
-    expect(markAt(drawing, { x: 1, y: 0 })).toBe('selected')
+    expect(markAt(drawing, { x: 1, y: 2 })).toBe('selected')
   })
 
   it('shows the stacks with their state and the targets of the selected stack', () => {

@@ -19,7 +19,7 @@ description: 'Task list for tactical hex combat between players'
 
 These apply to every task below. Where they add to data-model.md, T041 writes them back.
 
-1. **Battlefield shape**: axial cells with `0 ≤ q < size` and `0 ≤ r < size` (a rhombus), flat-top. On the wire `x` is `q` and `y` is `r`, so coordinates are never negative and the existing `readCoord` in `parse-envelope.ts` works. Attacker zone is column `q = 0`, defender zone is column `q = size - 1`.
+1. **Battlefield shape**: axial cells in a rectangle of `size` columns and `size` rows, flat-top, odd columns shifted half a hex down. On the wire `x` is `q` and `y` is `r`, so coordinates are never negative and the existing `readCoord` in `parse-envelope.ts` works. Attacker zone is column `q = 0`, defender zone is column `q = size - 1`.
 2. **Step-by-step battle movement (FR-014a)** needs state that data-model.md does not list: `BattleStack.route` (`{ path, stepsLeft, targetStackId? } | null`), `Battle.routeOrder` (stack ids in command-acceptance order) and `Battle.rngState`. A level cannot close while a route is running.
 3. **Strike back once per round (FR-011a)** needs `BattleStack.hasStruckBack`, reset with `hasActed`.
 4. **Wait is built in US1**, not US3: without it a boxed-in stack would stall the battle.

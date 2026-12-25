@@ -1,6 +1,6 @@
 import { isInBounds, sameHex, type HexCoord } from './hex-geometry.js'
 
-/** A square rhombus of axial hexes with fixed impassable hexes. */
+/** A rectangle of axial hexes (see `isInBounds`) with fixed impassable hexes. */
 export interface Battlefield {
   size: number
   impassable: readonly HexCoord[]

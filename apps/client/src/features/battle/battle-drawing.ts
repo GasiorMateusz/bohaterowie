@@ -1,5 +1,6 @@
 import type { BattleView, BattleStackView, Coord } from '@heroes/shared'
 import type { BattleModel } from './battle-view-model.js'
+import { boardCells } from './hex-layout.js'
 
 /** The one look of a hex; the strongest applicable mark wins. */
 export type HexMark =
@@ -46,20 +47,16 @@ export function drawBattle(
   const targets = new Set(model.targetStackIds)
   const actable = new Set(model.actableStackIds)
 
-  const hexes: HexDrawing[] = []
-  for (let r = 0; r < size; r++) {
-    for (let q = 0; q < size; q++) {
-      const coord = { x: q, y: r }
-      const mark = markOf(key(coord), {
-        blocked,
-        selected: selectedCell,
-        attackHexes,
-        path,
-        reachable,
-      })
-      hexes.push({ coord, mark })
-    }
-  }
+  const hexes: HexDrawing[] = boardCells(size).map((coord) => ({
+    coord,
+    mark: markOf(key(coord), {
+      blocked,
+      selected: selectedCell,
+      attackHexes,
+      path,
+      reachable,
+    }),
+  }))
 
   const stacks: StackDrawing[] = battle.stacks.map((stack) => ({
     id: stack.id,

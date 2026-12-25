@@ -37,3 +37,8 @@ export {
   type BattleResultModal,
   type BattleResultModel,
 } from './battle-result-modal.js'
+export {
+  hexTextureKeys,
+  hexTextureSize,
+  preloadBattleAssets,
+} from './battle-assets.js'
