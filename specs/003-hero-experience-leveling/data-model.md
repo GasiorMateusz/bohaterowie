@@ -12,7 +12,7 @@
 
 `statPoints + damageBonus + defenseBonus = 2 × (level − 1)`.
 
-Defeat resets all five (the hero is rebuilt). A retreat keeps them.
+Defeat and retreat both keep all five. Defeat takes the army, items, position and movement.
 
 ## Balance: `heroes` block (validated at start)
 

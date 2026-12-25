@@ -5,7 +5,7 @@ All findings come from the current code. No new dependency is needed.
 ## 1. Where progression lives
 
 - **Decision**: `Hero` gets `experience`, `level`, `statPoints`, `damageBonus`, `defenseBonus`. The rules are pure functions in `modules/heroes/experience.ts`.
-- **Rationale**: `defeatHero` rebuilds a hero with `createHero`, so a defeated hero loses them without extra code. The client receives `Hero` only in `ownPlayer`; enemy heroes use `EnemyHeroView`, which lists its fields explicitly.
+- **Rationale**: `defeatHero` rebuilds a hero with `createHero` and carries these five over, because the owner decided that progress is never lost. The client receives `Hero` only in `ownPlayer`; enemy heroes use `EnemyHeroView`, which lists its fields explicitly.
 - **Alternative**: a separate progression module. Rejected: these are hero rules.
 
 ## 2. Integer arithmetic

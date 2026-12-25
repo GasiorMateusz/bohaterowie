@@ -90,7 +90,7 @@ Each hero has its own damage and defense statistics. They change the strength of
 - A hero's hit points are lost to several opponents or several stacks in the same battle: all lost hit points count toward the total.
 - A battle ends in a draw: each hero gains 1.0 experience per hit point lost in that battle, rounded down.
 - A hero retreats when the battle has no hit points lost yet: the hero gains 0 experience.
-- A hero loses a battle and is defeated: only the losing rule applies, so no experience is gained without retreat.
+- A hero loses a battle and is defeated: no experience is gained from that fight without retreat, and the experience gained before stays.
 - A hero retreats with a path shorter than 4 movement points: it moves back as far as the path goes.
 - A hero reaches level 200 from a single gain that would overshoot: the excess experience does not raise the level above 200.
 - The experience for a battle is a fraction: it is rounded down to a whole number of experience points.
@@ -122,7 +122,7 @@ Each hero has its own damage and defense statistics. They change the strength of
 
 ### Key Entities _(include if feature involves data)_
 
-- **Hero**: A commander who leads an army. Has a level, an experience total, statistics, and an owner. A defeated hero leaves the board, so its experience is lost with it.
+- **Hero**: A commander who leads an army. Has a level, an experience total, statistics, and an owner. A defeated hero leaves the board and keeps its experience, level and points until it is bought back.
 - **Hero Statistics**: Damage and defense bonuses that belong to one hero, plus its unassigned level points. They change when the player assigns points.
 - **Battle Result**: A record of one battle with its winner, the total hit points lost by all units, and whether the losing hero retreated. Used to calculate experience.
 - **Experience Threshold**: The total experience required to reach each level from 1 to 200. Increases with each level.
@@ -145,7 +145,7 @@ Each hero has its own damage and defense statistics. They change the strength of
 - A draw gives each hero 1.0 times the total hit points lost, as stated by the project owner.
 - Retreat ends the battle for the retreating side, as the current game does. A hero standing in a town cannot retreat, and a town garrison cannot retreat. Unlike the current game, the retreating hero is not removed while it has units, and the units it still has stay with it.
 - Hero statistics do not change health, speed, initiative or range.
-- A hero is defeated only when it has no units left; a defeated hero leaves the board, as defined in the approved game rules, so its experience is lost with it.
+- A hero is defeated only when it has no units left; a defeated hero leaves the board, as defined in the approved game rules, and keeps its experience, level and points.
 - Experience is stored as a whole number; fractions produced by the multipliers are rounded down.
 - The level cap of 200 is fixed and is not configurable by players.
 - Hero statistics are a new mechanic. The existing rule that items do not affect stats remains in place.

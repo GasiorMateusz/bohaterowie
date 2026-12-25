@@ -115,7 +115,7 @@ describe('hero status', () => {
     })
   })
 
-  it('takes everything from a defeated hero and returns its items in order', () => {
+  it('takes all but its progress from a defeated hero and returns its items', () => {
     expect(defeatHero(activeHero)).toEqual({
       hero: {
         id: 'hero-1',
@@ -126,13 +126,25 @@ describe('hero status', () => {
         army: { stacks: [] },
         inventory: [],
         activePath: null,
-        experience: 0,
-        level: 1,
-        statPoints: 0,
-        damageBonus: 0,
+        experience: 120,
+        level: 2,
+        statPoints: 1,
+        damageBonus: 1,
         defenseBonus: 0,
       },
       droppedItems: ['item-b', 'item-a'],
+    })
+  })
+
+  it('keeps the progress of a defeated hero when it returns to the board', () => {
+    const { hero: defeated } = defeatHero(activeHero)
+    expect(activateHero(defeated, { x: 0, y: 0 }, 8)).toMatchObject({
+      status: 'active',
+      experience: 120,
+      level: 2,
+      statPoints: 1,
+      damageBonus: 1,
+      defenseBonus: 0,
     })
   })
 
