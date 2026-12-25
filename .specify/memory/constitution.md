@@ -1,64 +1,110 @@
-# [PROJECT_NAME] Constitution
-
-<!-- Example: Spec Constitution, TaskFlow Constitution, etc. -->
+# Bohaterowie Constitution
 
 ## Core Principles
 
-### [PRINCIPLE_1_NAME]
+### I. Server Authority and Hidden Information
 
-<!-- Example: I. Library-First -->
+- The server MUST own all game rules, the domain model, and match state.
+- Authoritative logic MUST NOT move to the client or to `packages/shared`.
+- The client MAY preview an action locally, but only the server approves it.
+- Hidden opponent data MUST NOT reach a client through synchronized state, messages, errors, or
+  caches.
+- A command MUST either return a complete new result or an error. A rejected command MUST leave
+  state unchanged.
 
-[PRINCIPLE_1_DESCRIPTION]
-<!-- Example: Every feature starts as a standalone library; Libraries must be self-contained, independently testable, documented; Clear purpose required - no organizational-only libraries -->
+Rationale: two players share one match, so fairness depends on a single source of truth and on
+each client receiving only what its player is allowed to know.
 
-### [PRINCIPLE_2_NAME]
+### II. Modular Monolith with Public Module APIs
 
-<!-- Example: II. CLI Interface -->
+- The server MUST remain one application. Domains are modules, not services or workspaces.
+- Each module MUST have one cohesive responsibility and a public `index.ts` entry point. Other
+  modules MUST NOT import its private files.
+- Cross-domain work MUST go through public APIs or use cases, and dependencies MUST be acyclic.
+- The domain MUST NOT depend on Express, Colyseus, Phaser, the DOM, or I/O.
+- Colyseus Schema is a transport format. An adapter MUST map the filtered player view to it.
+- `packages/shared` MUST contain only contracts, DTOs, and protocol types. A contract change MUST
+  update the client, the server, and the tests together.
+- Phaser scenes MUST stay thin, with rendering and input, view state, and the network adapter
+  separated.
+- A global event bus, a new domain module, or a new layer MUST be justified by a concrete need.
 
-[PRINCIPLE_2_DESCRIPTION]
-<!-- Example: Every library exposes functionality via CLI; Text in/out protocol: stdin/args → stdout, errors → stderr; Support JSON + human-readable formats -->
+Rationale: clear boundaries let mechanics change without the operating cost of several services.
 
-### [PRINCIPLE_3_NAME]
+### III. Single Responsibility and Smallest Change
 
-<!-- Example: III. Test-First (NON-NEGOTIABLE) -->
+- Each file, module, and function MUST have one cohesive responsibility. Code is split when it
+  mixes distinct rules or roles, not because it passes a line count.
+- A change MUST be the smallest one that meets the requirement, and existing helpers MUST be
+  reused before new ones are written.
+- Unrelated issues MUST NOT be fixed in the same change, and other people's work MUST NOT be
+  overwritten.
+- Empty directories, global `utils`, and duplicated rules MUST NOT be introduced.
 
-[PRINCIPLE_3_DESCRIPTION]
-<!-- Example: TDD mandatory: Tests written → User approved → Tests fail → Then implement; Red-Green-Refactor cycle strictly enforced -->
+Rationale: a POC needs small, reviewable changes and little speculative structure.
 
-### [PRINCIPLE_4_NAME]
+### IV. Tested Behavior (NON-NEGOTIABLE)
 
-<!-- Example: IV. Integration Testing -->
+- Every new or fixed behavior MUST have a test that would fail if the behavior broke, including an
+  important edge case.
+- Domain rules MUST be tested deterministically, with injected time and randomness, and without
+  starting Express or Colyseus.
+- Unit tests MUST sit next to the code. Integration tests MUST be kept separately.
+- Validation that was not performed MUST NOT be claimed.
 
-[PRINCIPLE_4_DESCRIPTION]
-<!-- Example: Focus areas requiring integration tests: New library contract tests, Contract changes, Inter-service communication, Shared schemas -->
+Rationale: an authoritative ruleset can only be changed safely if its behavior is reproducible.
 
-### [PRINCIPLE_5_NAME]
+### V. Strict Types and Explicit Errors
 
-<!-- Example: V. Observability, VI. Versioning & Breaking Changes, VII. Simplicity -->
+- Code MUST use strict TypeScript with type guards. `any` and unjustified type assertions MUST NOT
+  be used.
+- Errors MUST be surfaced explicitly. Broad `catch` blocks, silent fallbacks, and success-shaped
+  failures MUST NOT be used.
+- Code, identifiers, and comments MUST be in English. Comments are only for non-obvious decisions.
+- Prettier is the only formatter: single quotes, no semicolons, LF line endings.
 
-[PRINCIPLE_5_DESCRIPTION]
-<!-- Example: Text I/O ensures debuggability; Structured logging required; Or: MAJOR.MINOR.BUILD format; Or: Start simple, YAGNI principles -->
+Rationale: hidden failures in a networked match show up as desynchronized or unfair play.
 
-## [SECTION_2_NAME]
+## POC Constraints
 
-<!-- Example: Additional Constraints, Security Requirements, Performance Standards, etc. -->
+- The project is a two-player mobile game POC played on a local network. It is an npm monorepo
+  with a Node.js, Express, and Colyseus server, a Vite and Phaser client, and
+  `packages/shared`.
+- Match state is kept in RAM.
+- The following MUST NOT be changed without the project owner's agreement: server authority, the
+  communication schema, Fog of War, session storage, POC scope, UX, reconnection behavior, and
+  balance.
+- Databases, accounts, external services, TLS, microservices, and heavyweight monorepo tooling
+  MUST NOT be added without that agreement.
+- A new dependency or configuration change MUST have a concrete justification.
+- Balance values MUST live in one validated server configuration.
 
-[SECTION_2_CONTENT]
-<!-- Example: Technology stack requirements, compliance standards, deployment policies, etc. -->
+## Development Workflow and Quality Gates
 
-## [SECTION_3_NAME]
-
-<!-- Example: Development Workflow, Review Process, Quality Gates, etc. -->
-
-[SECTION_3_CONTENT]
-<!-- Example: Code review requirements, testing gates, deployment approval process, etc. -->
+- Before changing code, the contributor MUST read the responsible module, its public API, its
+  tests, and the related documentation.
+- Ambiguous changes to a domain, the protocol, player behavior, or scope MUST be confirmed with
+  the project owner first.
+- The smallest adequate test suite MUST pass. Cross-cutting changes MUST pass `npm run check`, and
+  changes to bundling or configuration MUST also pass `npm run build`.
+- A change to a public API, structure, or workflow MUST update the related documentation.
+- A milestone is complete only when tests cover its completion criterion, `npm run check` and
+  `npm run build` pass, a reviewer with fresh context has compared the diff with the plan and
+  confirmed problems are fixed, and the work is committed with a current progress log.
 
 ## Governance
 
-<!-- Example: Constitution supersedes all other practices; Amendments require documentation, approval, migration plan -->
+- This constitution sets the engineering principles for specifications, plans, tasks, and
+  reviews. `AGENTS.md` gives the day-to-day agent instructions and MUST stay consistent with it.
+  A conflict between the two MUST be resolved by amending one of them.
+- Game rules and balance are not defined here. They follow this order of precedence:
+  `docs/08_execution_plan.md` section 1, then `docs/05_implementation_plan.md`, then
+  `docs/06_codebase_tooling_and_ai_instructions.md`.
+- An amendment MUST state what changes and why, MUST be approved by the project owner, and MUST
+  update the version and amendment date below.
+- Versioning is semantic: MAJOR for removing or redefining a principle, MINOR for adding a
+  principle or section or materially expanding guidance, PATCH for wording and clarifications.
+- Every plan and review MUST check compliance with these principles. A deviation MUST be written
+  down with its justification and approved by the project owner.
 
-[GOVERNANCE_RULES]
-<!-- Example: All PRs/reviews must verify compliance; Complexity must be justified; Use [GUIDANCE_FILE] for runtime development guidance -->
-
-**Version**: [CONSTITUTION_VERSION] | **Ratified**: [RATIFICATION_DATE] | **Last Amended**: [LAST_AMENDED_DATE]
-<!-- Example: Version: 2.1.1 | Ratified: 2025-06-13 | Last Amended: 2025-07-16 -->
+**Version**: 1.0.0 | **Ratified**: 2026-12-25 | **Last Amended**: 2026-12-25
