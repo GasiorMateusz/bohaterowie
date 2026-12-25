@@ -8,6 +8,16 @@
 
 **Input**: User description: "heroes got their own statistics that influence the units in the army. Heroes get experience from fights. Experience is based on the amount of heath points lost in total during the battle. When winning hero gets 1.2 * hp amount of exp and when loosing then getting 0.8 only if retreating, not when loosing the battle. heroes can level up to 200lvl each lvl requires more exp to level up"
 
+## Clarifications
+
+### Session 2026-12-25
+
+- Q: How should a hero earn experience from fights against neutral groups, camp guards and town garrisons? → A: All fights count, using the health of units actually lost; a defeated neutral group or camp guard also counts as 10 hit points per point of its strength.
+- Q: Which unit values can a player raise with the hero's level points? → A: Damage and defense only; 1 point = +1.
+- Q: What can a player learn about the opponent's hero level and point bonuses? → A: During a battle only, both players see each other's hero level and boosted unit damage and defense.
+- Q: When does a player assign the 2 points from a level-up? → A: Any time outside a battle; unassigned points are saved and have no effect; assigned points are permanent.
+- Q: Should the hero's damage and defense points also help in fights settled by the formula? → A: Yes, each assigned point adds 2% to the army's strength in formula fights.
+
 ## User Scenarios & Testing _(mandatory)_
 
 ### User Story 1 - Hero earns experience from a won battle (Priority: P1)
@@ -61,16 +71,17 @@ A hero's level rises when its experience reaches the amount required for the nex
 
 ### User Story 4 - Hero statistics affect the army (Priority: P4)
 
-Each hero has its own statistics. These statistics change the strength of the units in the hero's army, and they change as the hero levels up.
+Each hero has its own damage and defense statistics. They change the strength of the units in the hero's army, and the player raises them with the points gained on each level.
 
-**Why this priority**: Statistics make levels matter in battle, but the exact effect is not yet defined and needs a decision before it can be built.
+**Why this priority**: Statistics make levels matter in battle, but they depend on experience and levels working first.
 
 **Independent Test**: Compare two heroes with identical armies but different statistics and check that the battle result or unit strength differs in the expected direction.
 
 **Acceptance Scenarios**:
 
 1. **Given** two heroes with identical armies and different statistics, **When** each hero's army is used in a battle, **Then** the army of the stronger hero performs measurably better.
-2. **Given** a hero levels up, **When** its statistics are recalculated, **Then** the army's strength reflects the new level.
+2. **Given** a hero levels up, **When** the player assigns the new points, **Then** the army's strength reflects them.
+3. **Given** a hero with 10 assigned points, **When** its army fights a neutral group, **Then** the army's strength is 20% higher.
 
 ---
 
@@ -89,6 +100,7 @@ Each hero has its own statistics. These statistics change the strength of the un
 ### Functional Requirements
 
 - **FR-001**: System MUST award experience to a hero that wins a battle equal to 1.2 times the total hit points lost by all units in that battle. In a draw, each hero MUST instead receive 1.0 times that total.
+- **FR-001a**: In a fight settled without a tactical battle (neutral group, camp guard, town garrison), the total hit points lost MUST be the unit health of every unit actually lost on either side, plus, when a neutral group or camp guard is defeated, 10 hit points per point of its strength.
 - **FR-002**: System MUST award experience to a hero that loses a battle only when the hero retreated from that battle; the award is 0.8 times the total hit points lost in that battle.
 - **FR-002a**: When a hero retreats, the battle ends and the hero MUST move backward along the path it took to the battle, by up to 4 movement points, before the fight started. If the hero did not move to the battle, it MUST move up to 4 steps in a random direction instead. The move stops at an impassable tile or at the map edge.
 - **FR-002b**: A hero is defeated only when it has no units left. A retreating hero that still has units MUST stay on the board and keep its surviving units and its experience.
@@ -99,16 +111,19 @@ Each hero has its own statistics. These statistics change the strength of the un
 - **FR-007**: System MUST require more experience for each successive level than for the level before it. The total experience needed to reach level n is 50 × n × (n − 1) / 2 (level 2 at 50, level 10 at 2,250, level 200 at 995,000).
 - **FR-008**: System MUST cap a hero's level at 200, and experience gained at level 200 MUST NOT change the level.
 - **FR-009**: System MUST give each hero its own statistics, which are stored with the hero and used when its army fights.
-- **FR-010**: System MUST change the strength of the army according to the statistics of the hero who commands it. Hero statistics are the same parameters that units have. Each level adds 2 points to the hero's statistics, and the player chooses which statistics receive them. The points are added directly to the base values.
-- **FR-011**: System MUST update a hero's statistics when the hero levels up, so that the army reflects the new level.
+- **FR-010**: System MUST change the strength of the army according to the statistics of the hero who commands it. Hero statistics are damage and defense only. Each level adds 2 points, and the player chooses which of the two receives them. Each point adds 1 to that base value of every unit in the hero's army.
+- **FR-010a**: In a fight settled without a tactical battle, each assigned point, damage or defense, MUST add 2% to the strength of the hero's army (10 points add 20%).
+- **FR-011**: System MUST give the hero its new points when it levels up, and MUST apply assigned points to the army from the next fight.
+- **FR-011a**: System MUST let the player assign level points at any time outside a battle. Unassigned points MUST be kept and have no effect. Assigned points MUST NOT be moved or refunded.
 - **FR-012**: System MUST keep the experience rules and level thresholds in one configuration, so the project owner can change them without changing the rules themselves.
 - **FR-013**: System MUST show each hero's level and experience to the player who owns the hero.
 - **FR-014**: System MUST show the experience gained from each battle to both players who took part in it.
+- **FR-015**: During a battle between heroes of two players, System MUST show both players both heroes' levels and the boosted unit damage and defense. Outside a battle, System MUST NOT send a hero's level, experience total or level points to the opponent.
 
 ### Key Entities _(include if feature involves data)_
 
 - **Hero**: A commander who leads an army. Has a level, an experience total, statistics, and an owner. A defeated hero leaves the board, so its experience is lost with it.
-- **Hero Statistics**: Values that belong to one hero and change the strength of the units in its army. Recalculated on each level change.
+- **Hero Statistics**: Damage and defense bonuses that belong to one hero, plus its unassigned level points. They change when the player assigns points.
 - **Battle Result**: A record of one battle with its winner, the total hit points lost by all units, and whether the losing hero retreated. Used to calculate experience.
 - **Experience Threshold**: The total experience required to reach each level from 1 to 200. Increases with each level.
 
@@ -126,10 +141,10 @@ Each hero has its own statistics. These statistics change the strength of the un
 ## Assumptions
 
 - "Hit points lost in total" counts the hit points lost by all units on both sides during the battle, since the description says "in total during the battle".
-- The experience rules apply to every battle a hero takes part in, including fights against other players, neutral groups, and garrisons.
+- The experience rules apply to every battle a hero takes part in, including fights against other players, neutral groups, camp guards, and garrisons. Fights without a tactical battle count lost hit points as defined in FR-001a.
 - A draw gives each hero 1.0 times the total hit points lost, as stated by the project owner.
 - Retreat ends the battle for the retreating side, as the current game does. A hero standing in a town cannot retreat, and a town garrison cannot retreat. Unlike the current game, the retreating hero is not removed while it has units, and the units it still has stay with it.
-- Hero statistics use the same parameter set as unit types; the exact set is defined by the unit configuration.
+- Hero statistics do not change health, speed, initiative or range.
 - A hero is defeated only when it has no units left; a defeated hero leaves the board, as defined in the approved game rules, so its experience is lost with it.
 - Experience is stored as a whole number; fractions produced by the multipliers are rounded down.
 - The level cap of 200 is fixed and is not configurable by players.
