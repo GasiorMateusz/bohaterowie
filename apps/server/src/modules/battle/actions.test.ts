@@ -230,3 +230,59 @@ describe('battle actions', () => {
     )
   })
 })
+
+describe('shooting', () => {
+  const shot = (battle: Battle, stackId: string, targetStackId: string) =>
+    act(
+      battle,
+      profiles,
+      ruleSet(),
+      'attacker',
+      { stackId, action: { kind: 'shoot', targetStackId } },
+      scripted(),
+    )
+
+  it('shoots an adjacent enemy from its own hex', () => {
+    const battle = battleOf([
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
+      stack('d', 'defender', 'militia', 4, { q: 1, r: 0 }),
+    ])
+    const result = shot(battle, 'a', 'd')
+    if (!result.ok) throw new Error('an adjacent shot should be accepted')
+    // One archer deals 1 × (3 − 1) = 2 damage to 40 health.
+    expect(result.value.stacks.find((s) => s.id === 'd')?.health).toBe(38)
+  })
+
+  it('shoots across impassable hexes, which do not block shooting', () => {
+    const battle = battleOf(
+      [
+        stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
+        stack('d', 'defender', 'militia', 4, { q: 3, r: 0 }),
+      ],
+      {
+        size: 8,
+        impassable: [
+          { q: 1, r: 0 },
+          { q: 2, r: 0 },
+        ],
+      },
+    )
+    const result = shot(battle, 'a', 'd')
+    if (!result.ok) throw new Error('a shot over obstacles should be accepted')
+    // One archer deals 1 × (3 − 1) = 2 damage to 40 health.
+    expect(result.value.stacks.find((s) => s.id === 'd')?.health).toBe(38)
+  })
+
+  it('ends the activation, so the shooter cannot act again in the round', () => {
+    const battle = battleOf([
+      stack('a', 'attacker', 'archer', 1, { q: 0, r: 0 }),
+      stack('d', 'defender', 'militia', 4, { q: 3, r: 0 }),
+    ])
+    const first = shot(battle, 'a', 'd')
+    if (!first.ok) throw new Error('the first shot should be accepted')
+    rejected(first.value, {
+      stackId: 'a',
+      action: { kind: 'shoot', targetStackId: 'd' },
+    })
+  })
+})

@@ -97,9 +97,9 @@ These apply to every task below. Where they add to data-model.md, T041 writes th
 
 **Independent Test**: With archers, shoot a target in range, try one out of range, and move instead of shooting
 
-- [ ] T031 [US2] Add `shoot` tests to `apps/server/src/modules/battle/actions.test.ts`: in range (adjacent included), out of range, through impassable hexes, melee stack shooting, no strike back, ranged stack rejected for `attack`.
-- [ ] T032 [US2] Implement `shoot` in `apps/server/src/modules/battle/actions.ts` (ranged only, hex distance ≤ `range`, no movement, no strike back) and list range targets in `apps/server/src/application/match/project-battle.ts`. Depends on T031.
-- [ ] T033 [US2] In `apps/client/src/features/battle/battle-view-model.ts` and `battle-drawing.ts`, let a ranged stack's target tap build a `shoot` command with confirmation and keep hex taps as moves; test in `battle-view-model.test.ts`. Depends on T032.
+- [x] T031 [US2] Add `shoot` tests to `apps/server/src/modules/battle/actions.test.ts`: in range (adjacent included), out of range, through impassable hexes, melee stack shooting, no strike back, ranged stack rejected for `attack`.
+- [x] T032 [US2] Implement `shoot` in `apps/server/src/modules/battle/actions.ts` (ranged only, hex distance ≤ `range`, no movement, no strike back) and list range targets in `apps/server/src/application/match/project-battle.ts`. Depends on T031.
+- [x] T033 [US2] In `apps/client/src/features/battle/battle-view-model.ts` and `battle-drawing.ts`, let a ranged stack's target tap build a `shoot` command with confirmation and keep hex taps as moves; test in `battle-view-model.test.ts`. Depends on T032.
 
 **Checkpoint**: US1 and US2 work
 

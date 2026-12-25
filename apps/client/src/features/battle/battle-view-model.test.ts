@@ -244,6 +244,40 @@ describe('shooting', () => {
     )
     expect(tapped.draft).toEqual({ kind: 'shoot', targetStackId: 'E' })
   })
+
+  it('keeps a hex tap of a ranged stack as a move, not a shot', () => {
+    const selected = { ...start, stackId: 'R' }
+    const tapped = tapBattle(
+      battle(),
+      selected,
+      { kind: 'hex', coord: { x: 1, y: 3 } },
+      attackTypeOf,
+    )
+    expect(tapped.draft).toEqual({ kind: 'move', path: [{ x: 1, y: 3 }] })
+  })
+
+  it('leaves the shot waiting for Confirm', () => {
+    const shooting = tapBattle(
+      battle(),
+      { ...start, stackId: 'R' },
+      { kind: 'stack', stackId: 'E' },
+      attackTypeOf,
+    )
+    const model = describeBattle(
+      {
+        ...initialAppState,
+        status: { kind: 'match' },
+        view: { ...createFixtureView(), battle: battle() },
+      },
+      shooting,
+    )
+    expect(model?.command).toEqual({
+      type: 'battle.act',
+      battleId: 'battle-1',
+      stackId: 'R',
+      action: { kind: 'shoot', targetStackId: 'E' },
+    })
+  })
 })
 
 describe('waiting and defending', () => {
