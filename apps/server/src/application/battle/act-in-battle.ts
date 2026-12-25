@@ -1,5 +1,10 @@
 import type { Coord, PlayerId } from '@heroes/shared'
-import { createRandom, reject, type Result } from '../../kernel/index.js'
+import {
+  createRandom,
+  parseRandomState,
+  reject,
+  type Result,
+} from '../../kernel/index.js'
 import {
   act,
   type BattleSide,
@@ -52,7 +57,7 @@ export function actInBattle(
     return reject('ILLEGAL_ACTION', NOT_YOURS)
   }
 
-  const random = createRandom(parseState(battle.rngState))
+  const random = createRandom(parseRandomState(battle.rngState))
   const result = act(
     battle,
     combatProfiles(rules.balance),
@@ -86,13 +91,6 @@ function sideOf(
   if (battle.attacker.playerId === playerId) return 'attacker'
   if (battle.defender.playerId === playerId) return 'defender'
   return undefined
-}
-
-function parseState(rngState: string): number {
-  const seed = Number.parseInt(rngState, 16)
-  if (!Number.isInteger(seed))
-    throw new Error('The battle has no valid random state')
-  return seed
 }
 
 /** Wire coordinates are axial: x is q and y is r. */

@@ -1,4 +1,4 @@
-import { createRandom } from '../../kernel/index.js'
+import { createRandom, parseRandomState } from '../../kernel/index.js'
 import { advanceBattle, type Battle } from '../../modules/battle/index.js'
 import type {
   GameState,
@@ -18,7 +18,7 @@ export function tickBattle(state: GameState, rules: MatchRules): MatchUpdate {
   if (battle === null || battle.status !== 'active') {
     return { state, messages: [] }
   }
-  const random = createRandom(parseRng(battle))
+  const random = createRandom(parseRandomState(battle.rngState))
   const advanced = advanceBattle(
     battle,
     combatProfiles(rules.balance),
@@ -34,11 +34,4 @@ export function tickBattle(state: GameState, rules: MatchRules): MatchUpdate {
     state: next.state,
     messages: [...settled.messages, ...next.messages],
   }
-}
-
-function parseRng(battle: Battle): number {
-  const seed = Number.parseInt(battle.rngState, 16)
-  if (!Number.isInteger(seed))
-    throw new Error('The battle has no valid random state')
-  return seed
 }

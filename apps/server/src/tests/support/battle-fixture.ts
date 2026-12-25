@@ -1,13 +1,15 @@
 import type { RandomSource } from '../../kernel/index.js'
-import { createBattle, type Battle, type BattleRules } from './battle.js'
-import type { Battlefield } from './battlefield.js'
-import type { HexCoord } from './hex-geometry.js'
-import { startSchedule } from './initiative.js'
 import {
+  createBattle,
   createStack,
+  startSchedule,
+  type Battle,
+  type BattleRules,
+  type Battlefield,
   type BattleSide,
+  type HexCoord,
   type UnitCombatProfile,
-} from './stack.js'
+} from '../../modules/battle/index.js'
 
 /** Test-only values for the three unit types (melee militia, ranged archer, melee knight). */
 export const profiles: Record<string, UnitCombatProfile> = {

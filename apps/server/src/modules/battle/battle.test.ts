@@ -7,7 +7,7 @@ import {
   ruleSet,
   scripted,
   stack,
-} from './battle-fixture.js'
+} from '../../tests/support/battle-fixture.js'
 import type { Battle } from './battle.js'
 
 function accepted(result: ReturnType<typeof act>): Battle {

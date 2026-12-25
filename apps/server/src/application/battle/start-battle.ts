@@ -2,6 +2,7 @@ import type { Army, Coord, HeroId, UnitStack } from '@heroes/shared'
 import {
   accept,
   createRandom,
+  parseRandomState,
   reject,
   type Result,
 } from '../../kernel/index.js'
@@ -54,12 +55,7 @@ export function startBattle(
     )
   }
   const defender = sideOfTarget(state, target)
-  const seed = Number.parseInt(state.rngState, 16)
-  if (!Number.isInteger(seed)) {
-    throw new Error('The match has no valid random state')
-  }
-
-  const random = createRandom(seed)
+  const random = createRandom(parseRandomState(state.rngState))
   // Stacks are placed in a fixed order, so the layout does not depend on the
   // order in which an army happened to collect its units.
   const attackerStacks = canonicalStacks(attacker.army)

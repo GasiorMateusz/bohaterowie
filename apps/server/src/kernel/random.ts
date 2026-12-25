@@ -5,6 +5,15 @@ export interface RandomSource {
   state(): string
 }
 
+/** Reads a state string written by `RandomSource.state()` back into a seed. */
+export function parseRandomState(state: string): number {
+  const seed = Number.parseInt(state, 16)
+  if (!Number.isInteger(seed)) {
+    throw new Error(`Not a random state: ${state}`)
+  }
+  return seed
+}
+
 /** Mulberry32: small, fast, and reproducible from a 32-bit seed. */
 export function createRandom(seed: number): RandomSource {
   let state = seed >>> 0

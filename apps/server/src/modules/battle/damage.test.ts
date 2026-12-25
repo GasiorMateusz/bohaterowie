@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { strike, strikeDamage } from './damage.js'
-import { profiles, rules, scripted, stack } from './battle-fixture.js'
+import {
+  profiles,
+  rules,
+  scripted,
+  stack,
+} from '../../tests/support/battle-fixture.js'
 
 describe('damage', () => {
   const attacker = stack('a', 'attacker', 'militia', 3, { q: 0, r: 0 })
