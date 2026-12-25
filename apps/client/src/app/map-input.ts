@@ -21,6 +21,10 @@ export function listenForGestures(
 
   element.addEventListener('pointerdown', (event) => {
     if (event.pointerType === 'mouse' && event.button !== 0) return
+    // A press on a button is for the button: capturing it would send the click
+    // to this element instead, so the button would never fire.
+    if (event.target instanceof Element && event.target.closest('button'))
+      return
     // A drag continues while the finger is above the HUD.
     element.setPointerCapture(event.pointerId)
     tracker.down(event.pointerId, pointOf(event))
