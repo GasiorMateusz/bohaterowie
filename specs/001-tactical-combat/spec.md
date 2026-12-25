@@ -6,9 +6,15 @@
 
 **Status**: Draft
 
-**Input**: User description: "new feature: between players combat is not autoresolved anymore. It has its own hex plane and units which can move and fight. Melee and range units. combat plane is randomized as well and can have hexes on which units can't stand. Each unit have initiative which tells in which order this unit moves. Initiative starts from 5 and ends on 0. One tour go throug all levels of initiative starting from 5 to 0. When initiative is 5 all units with this level can move. When all finish their move then initiative goes to 4 and another units can move. it continues till 0 and then next round is strated from intiative 5. militia has 1 initiative, archers 2, knight 4. All units have speed parameter which tells how many hexes they can move. Each unit can move, wait (skips it is move), defense - don't move but gets +1 defense point till next round. Attack melee when the enemy is in the range of movement and the movement ends next to the enemy then they attack. range units have also range parameter which tells when they can shoot enemy. All units have also health. Each unit on the map is representing the total number of this unit type. range units can also move instead of attack. compat map is 8x8. All these mentioned parameters has to be easly parametrized and configurable"
+**Input**: User description: "new feature: between players combat is not autoresolved anymore. It has its own hex plane and units which can move and fight. Melee and range units. combat plane is randomized as well and can have hexes on which units can't stand. Each unit have initiative which tells in which order this unit moves. Initiative starts from 5 and ends on 0. One tour go throug all levels of initiative starting from 5 to 0. When initiative is 5 all units with this level can move. When all finish their move then initiative goes to 4 and another units can move. it continues till 0 and then next round is strated from intiative 5. militia has 1 initiative, archers 2, knight 4. All units have speed parameter which tells how many hexes they can move. Each unit can move, wait (skips it is move), defense - don't move but gets +1 defense point. Attack melee when the enemy is in the range of movement and the movement ends next to the enemy then they attack. range units have also range parameter which tells when they can shoot enemy. All units have also health. Each unit on the map is representing the total number of this unit type. range units can also move instead of attack. compat map is 8x8. All these mentioned parameters has to be easly parametrized and configurable"
 
 **Changes to the approved POC**: This feature replaces automatic resolution for fights between players. The project is moving beyond the POC, and the tactical combat exclusion has been removed from `docs/05_implementation_plan.md`. This feature changes decisions D8, D10, D15 and the combat formula in `docs/08_execution_plan.md` as far as they apply to player-against-player fights.
+
+## Clarifications
+
+### Session 2026-12-25
+
+- Q: When a stack chooses Defend, should its +1 defense last until that stack acts again, or until the next round starts? → A: Until that stack's next activation (FR-020).
 
 ## User Scenarios & Testing _(mandatory)_
 
