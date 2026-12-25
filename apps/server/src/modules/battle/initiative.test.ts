@@ -32,6 +32,14 @@ const profiles: Record<string, UnitCombatProfile> = {
     speed: 1,
     attackType: 'melee',
   },
+  top: {
+    initiative: 5,
+    unitHealth: 9,
+    damageStrength: 2,
+    defense: 1,
+    speed: 2,
+    attackType: 'melee',
+  },
 }
 
 function profileOf(unitTypeId: string): UnitCombatProfile {
@@ -155,5 +163,15 @@ describe('Defend across rounds', () => {
     const next = advanceSchedule({ round: 1, level: 0 }, stacks, profiles)
     expect(next.schedule).toEqual({ round: 2, level: 2 })
     expect(next.stacks.find((s) => s.id === 'd')?.isDefending).toBe(true)
+  })
+
+  it('clears Defend when the new round opens at level 5', () => {
+    const stacks = [
+      { ...stack('a', 'attacker', 'top'), hasActed: true },
+      { ...stack('d', 'defender', 'top'), hasActed: true, isDefending: true },
+    ]
+    const next = advanceSchedule({ round: 1, level: 0 }, stacks, profiles)
+    expect(next.schedule).toEqual({ round: 2, level: 5 })
+    expect(next.stacks.find((s) => s.id === 'd')?.isDefending).toBe(false)
   })
 })

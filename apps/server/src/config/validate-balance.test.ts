@@ -86,6 +86,11 @@ describe('validateBalance', () => {
       /battle.obstaclePercent/,
     ],
     [
+      'an attack type that is neither melee nor ranged',
+      (b) => Object.assign(unitBattle(b, 'militia'), { attackType: 'siege' }),
+      /attackType must be 'melee' or 'ranged'/,
+    ],
+    [
       'a negative defend bonus',
       (b) => (b.battle.defendBonus = -1),
       /battle.defendBonus/,

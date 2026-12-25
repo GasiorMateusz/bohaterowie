@@ -31,7 +31,8 @@ export function projectBattle(
   rules: MatchRules,
 ): BattleView | undefined {
   const battle = state.battle
-  if (battle === null) return undefined
+  // A surrender or disconnect ends the match while its battle is still open.
+  if (battle === null || state.phase === 'ended') return undefined
   const viewerSide = sideOf(battle, playerId)
   if (viewerSide === undefined) return undefined
   const profiles = combatProfiles(rules.balance)

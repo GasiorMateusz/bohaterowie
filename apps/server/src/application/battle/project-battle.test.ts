@@ -36,6 +36,14 @@ function fightState(): GameState {
 }
 
 describe('projectBattle', () => {
+  it('shows no battle once the match has ended during it', () => {
+    const state = fightState()
+    const ended: GameState = { ...state, phase: 'ended' }
+    expect(state.battle).not.toBeNull()
+    expect(projectBattle(ended, 'a', rules)).toBeUndefined()
+    expect(projectBattle(ended, 'b', rules)).toBeUndefined()
+  })
+
   it('shows the battle only to the players who fight in it', () => {
     const state = fightState()
     expect(projectBattle(state, 'outsider', rules)).toBeUndefined()

@@ -94,11 +94,16 @@ export function advanceSchedule(
       return { schedule: current, stacks: working }
     }
     current = { round: current.round + 1, level: MAX_LEVEL }
-    working = working.map((stack) => ({
-      ...stack,
-      hasActed: false,
-      hasStruckBack: false,
-    }))
+    // Level 5 opens here directly, so it must clear Defend the same way.
+    working = openLevel(
+      working.map((stack) => ({
+        ...stack,
+        hasActed: false,
+        hasStruckBack: false,
+      })),
+      profiles,
+      MAX_LEVEL,
+    )
   }
 }
 

@@ -61,6 +61,13 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
     integer(`${battlePath}.damageStrength`, battle.damageStrength, 1)
     integer(`${battlePath}.defense`, battle.defense, 0)
     integer(`${battlePath}.speed`, battle.speed, 1)
+    // Read as unknown: the type already narrows it, but input may not match.
+    const attackType: unknown = battle.attackType
+    if (attackType !== 'melee' && attackType !== 'ranged') {
+      problems.push(
+        `${battlePath}.attackType must be 'melee' or 'ranged'; received ${JSON.stringify(attackType)}`,
+      )
+    }
     if (battle.attackType === 'ranged') {
       integer(`${battlePath}.range`, battle.range, 1)
     }
