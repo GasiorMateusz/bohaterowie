@@ -42,4 +42,5 @@ export {
   hexTextureKeys,
   hexTextureSize,
   preloadBattleAssets,
+  unitTextureKey,
 } from './battle-assets.js'

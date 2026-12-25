@@ -6,6 +6,7 @@ import {
   hexTextureKeys,
   hexTextureSize,
   preloadBattleAssets,
+  unitTextureKey,
   type BattleDrawing,
   type HexLayout,
   type StackDrawing,
@@ -21,9 +22,10 @@ import type { UiController } from '../ui-controller.js'
 const topInsetCss = 84
 const bottomInsetCss = 200
 
-/** Depths: hex tiles at the back, stacks above them, counts on top. */
+/** Depths: hex tiles at the back, stacks above them, their rings, counts on top. */
 const tileDepth = 0
 const stackDepth = 1
+const ringDepth = 1.5
 const labelDepth = 2
 
 const sideFill = { attacker: 0x3f8fd2, defender: 0xc4553c } as const
@@ -41,6 +43,7 @@ export class BattleScene extends Phaser.Scene {
   readonly #ui: UiController
   #graphics: Phaser.GameObjects.Graphics | null = null
   #tiles: Phaser.GameObjects.Image[] = []
+  #units: Phaser.GameObjects.Image[] = []
   #labels: Phaser.GameObjects.Text[] = []
   /** The layout of the last drawing, in device pixels. */
   #layout: { hex: HexLayout; size: number; offsetY: number } | null = null
@@ -56,7 +59,7 @@ export class BattleScene extends Phaser.Scene {
   }
 
   create(): void {
-    this.#graphics = this.add.graphics().setDepth(stackDepth)
+    this.#graphics = this.add.graphics().setDepth(ringDepth)
     const update = () => this.#update()
     const unsubscribeApp = this.#store.subscribe(update)
     const unsubscribeUi = this.#ui.store.subscribe(update)
@@ -108,6 +111,7 @@ export class BattleScene extends Phaser.Scene {
     if (graphics === null) return
     graphics.clear()
     this.#clearTiles()
+    this.#clearUnits()
     this.#clearLabels()
 
     const place = (coord: { x: number; y: number }) => {
@@ -137,29 +141,41 @@ export class BattleScene extends Phaser.Scene {
     center: { x: number; y: number },
     radius: number,
   ): void {
-    const unit = radius * 0.62
     const alpha = stack.hasActed ? 0.45 : 1
-    graphics.fillStyle(sideFill[stack.side], alpha)
-    graphics.fillCircle(center.x, center.y, unit)
+    const spriteKey = unitTextureKey(stack.unitTypeId, stack.side)
+    if (spriteKey === null) {
+      graphics.fillStyle(sideFill[stack.side], alpha)
+      graphics.fillCircle(center.x, center.y, radius * 0.62)
+    } else {
+      this.textures.get(spriteKey).setFilter(Phaser.Textures.FilterMode.NEAREST)
+      this.#units.push(
+        this.add
+          .image(center.x, center.y, spriteKey)
+          .setDisplaySize(radius * 1.2, radius * 1.5)
+          .setAlpha(alpha)
+          .setDepth(stackDepth),
+      )
+    }
+    const ring = radius * 0.8
     if (stack.actable) {
       graphics.lineStyle(Math.max(2, radius * 0.1), actableEdge, 1)
-      graphics.strokeCircle(center.x, center.y, unit + radius * 0.1)
+      graphics.strokeCircle(center.x, center.y, ring)
     }
     if (stack.targetable) {
       graphics.lineStyle(Math.max(2, radius * 0.1), targetEdge, 1)
-      graphics.strokeCircle(center.x, center.y, unit + radius * 0.2)
+      graphics.strokeCircle(center.x, center.y, ring + radius * 0.1)
     }
     if (stack.selected) {
       graphics.lineStyle(Math.max(2, radius * 0.12), selectedEdge, 1)
-      graphics.strokeCircle(center.x, center.y, unit + radius * 0.3)
+      graphics.strokeCircle(center.x, center.y, ring + radius * 0.2)
     }
     if (stack.isDefending) {
       graphics.lineStyle(Math.max(2, radius * 0.1), defendingEdge, 1)
       graphics.strokeRect(
-        center.x - unit * 1.1,
-        center.y - unit * 1.1,
-        unit * 2.2,
-        unit * 2.2,
+        center.x - radius * 0.7,
+        center.y - radius * 0.85,
+        radius * 1.4,
+        radius * 1.7,
       )
     }
     const label = this.add
@@ -178,12 +194,18 @@ export class BattleScene extends Phaser.Scene {
     this.#layout = null
     this.#graphics?.clear()
     this.#clearTiles()
+    this.#clearUnits()
     this.#clearLabels()
   }
 
   #clearTiles(): void {
     for (const tile of this.#tiles) tile.destroy()
     this.#tiles = []
+  }
+
+  #clearUnits(): void {
+    for (const unit of this.#units) unit.destroy()
+    this.#units = []
   }
 
   #clearLabels(): void {
