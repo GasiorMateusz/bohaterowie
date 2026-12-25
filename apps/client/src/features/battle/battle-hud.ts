@@ -5,6 +5,10 @@ import {
   setText,
 } from '../../ui/index.js'
 import { createNotices, type Notices } from '../match-status/index.js'
+import {
+  createBattleActionIcon,
+  type BattleActionIcon,
+} from './battle-action-icons.js'
 import type { BattleModel } from './battle-view-model.js'
 import type { AppState, GameControls } from '../../session/index.js'
 
@@ -61,6 +65,20 @@ function hintOf(model: BattleModel): string {
   }
 }
 
+/** An icon-only button; its label is the accessible name and the hover tip. */
+function createActionButton(
+  label: string,
+  icon: BattleActionIcon,
+  onPress: () => void,
+  className = 'button',
+): HTMLButtonElement {
+  const button = createButton('', onPress, className)
+  button.setAttribute('aria-label', label)
+  button.title = label
+  button.append(createBattleActionIcon(icon))
+  return button
+}
+
 export interface BattleHudActions {
   confirm(): void
   cancel(): void
@@ -83,15 +101,16 @@ export function createBattleHud(
   const hint = createElement('p', { className: 'battle-bar__hint' })
   const blocked = createElement('p', { className: 'battle-bar__blocked' })
   const notices: Notices = createNotices(controls)
-  const confirm = createButton(
+  const confirm = createActionButton(
     'Confirm',
+    'confirm',
     actions.confirm,
     'button button--primary',
   )
-  const cancel = createButton('Cancel', actions.cancel, 'button')
-  const wait = createButton('Wait', actions.wait, 'button')
-  const defend = createButton('Defend', actions.defend, 'button')
-  const retreat = createButton('Retreat', actions.retreat, 'button')
+  const cancel = createActionButton('Cancel', 'cancel', actions.cancel)
+  const wait = createActionButton('Wait', 'wait', actions.wait)
+  const defend = createActionButton('Defend', 'defend', actions.defend)
+  const retreat = createActionButton('Retreat', 'retreat', actions.retreat)
 
   const top = createElement(
     'div',
