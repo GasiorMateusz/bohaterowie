@@ -9,8 +9,10 @@ import {
 import {
   createBottomHud,
   createTopHud,
+  createTurnNotice,
   describeBottomHud,
   describeTopHud,
+  describeTurnNotice,
 } from '../features/hud/index.js'
 import { createLobbyScreen } from '../features/lobby/index.js'
 import {
@@ -72,6 +74,7 @@ export function mountOverlay(
     cancel: () => ui.closeExchange(),
   })
   const combat = createCombatModal(() => controls.dismissCombat())
+  const turnNotice = createTurnNotice(() => ui.acknowledgeTurn())
   const statusDialog = createStatusDialog(controls)
 
   // Later layers cover earlier ones.
@@ -89,6 +92,7 @@ export function mountOverlay(
     town.element,
     exchange.element,
     combat.element,
+    turnNotice.element,
     statusDialog.element,
     lobby.element,
   )
@@ -124,6 +128,7 @@ export function mountOverlay(
       block && { text: block.text, isShown: block.kind !== 'pending' },
     )
     combat.update(describeCombat(app))
+    turnNotice.update(describeTurnNotice(app, local.seenTurn, displayBalance))
     statusDialog.update(app)
   }
   const updateAll = () => update(store.getState(), ui.store.getState())

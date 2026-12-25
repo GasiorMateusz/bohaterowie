@@ -29,6 +29,26 @@ export function describeTopHud(
   }
 }
 
+export interface TurnNotice {
+  title: string
+  text: string
+}
+
+/** Announces a turn once: `seenTurn` is the last turn the player dismissed. */
+export function describeTurnNotice(
+  { view, status }: AppState,
+  seenTurn: number | null,
+  rules: { turnLimit: number },
+): TurnNotice | null {
+  if (view === null || status.kind !== 'match' || view.turn === seenTurn) {
+    return null
+  }
+  return {
+    title: `Turn ${view.turn} of ${rules.turnLimit}`,
+    text: `Week ${view.week}. Plan your moves, then press Ready.`,
+  }
+}
+
 /** Only valid while connected: our own seat then counts as connected, too. */
 function describeOpponent({ room, view }: AppState): TopHudModel['opponent'] {
   const seats = room?.seats ?? []

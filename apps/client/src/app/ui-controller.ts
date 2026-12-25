@@ -39,6 +39,8 @@ export interface UiState {
   exchange: ExchangeForm | null
   readyConfirmation: ReadyConfirmation | null
   surrenderConfirmation: number | null
+  /** The last turn whose start notice the player dismissed. */
+  seenTurn: number | null
 }
 
 export const initialUiState: UiState = {
@@ -47,6 +49,7 @@ export const initialUiState: UiState = {
   exchange: null,
   readyConfirmation: null,
   surrenderConfirmation: null,
+  seenTurn: null,
 }
 
 /** Drops or adapts every local choice that a newer confirmed state affects. */
@@ -150,6 +153,11 @@ export class UiController {
 
   closeTown(): void {
     this.#change({ town: null })
+  }
+
+  acknowledgeTurn(): void {
+    const { view } = this.#app.getState()
+    if (view !== null) this.#change({ seenTurn: view.turn })
   }
 
   /** The caller keeps the count between zero and what is affordable. */

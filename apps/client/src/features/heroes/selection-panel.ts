@@ -13,11 +13,22 @@ export interface SelectionPanel {
   update(model: SelectionModel | null): void
 }
 
+/** Starts minimized; each new selection starts minimized again. */
 export function createSelectionPanel(actions: {
   run(action: SelectionAction): void
   close(): void
 }): SelectionPanel {
+  let isExpanded = false
+  let shownTitle: string | null = null
   const title = createElement('h2')
+  const toggle = createButton(
+    '',
+    () => {
+      isExpanded = !isExpanded
+      render()
+    },
+    'button button--icon',
+  )
   const close = createButton('×', actions.close, 'button button--icon')
   close.setAttribute('aria-label', 'Close details')
   const hint = createElement('p', { className: 'hint' })
@@ -40,21 +51,38 @@ export function createSelectionPanel(actions: {
     }
   })
   const element = createElement('section', { className: 'selection-panel' }, [
-    createElement('div', { className: 'title-row' }, [title, close]),
+    createElement('div', { className: 'title-row' }, [title, toggle, close]),
     hint,
     lines,
     buttons,
   ])
+  let model: SelectionModel | null = null
+
+  function render(): void {
+    element.hidden = model === null
+    if (model === null) return
+    setText(title, model.title)
+    toggle.setAttribute('aria-expanded', String(isExpanded))
+    toggle.setAttribute(
+      'aria-label',
+      isExpanded ? 'Minimize details' : 'Expand details',
+    )
+    setText(toggle, isExpanded ? '▾' : '▴')
+    setOptionalText(hint, model.hint)
+    lines.hidden = !isExpanded
+    updateLines(model.lines)
+    updateButtons(model.actions)
+    buttons.hidden = !isExpanded || model.actions.length === 0
+  }
+
   return {
     element,
-    update(model) {
-      element.hidden = model === null
-      if (model === null) return
-      setText(title, model.title)
-      setOptionalText(hint, model.hint)
-      updateLines(model.lines)
-      updateButtons(model.actions)
-      buttons.hidden = model.actions.length === 0
+    update(next) {
+      model = next
+      const nextTitle = next?.title ?? null
+      if (nextTitle !== shownTitle) isExpanded = false
+      shownTitle = nextTitle
+      render()
     },
   }
 }

@@ -106,6 +106,13 @@ describe('UiController', () => {
     expect(state().exchange?.units).toEqual({ militia: 2 })
   })
 
+  it('remembers the turn the player has acknowledged', () => {
+    ui.acknowledgeTurn()
+    expect(state().seenTurn).toBe(start.turn)
+    showView({ turn: start.turn + 1 })
+    expect(state().seenTurn).toBe(start.turn)
+  })
+
   it('closes an exchange whose heroes have moved apart', () => {
     ui.openExchange('hero-1', toHero)
     const apart = [createHero('hero-1', { x: 9, y: 9 }, 1), ...heroes.slice(1)]
