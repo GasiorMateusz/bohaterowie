@@ -1,4 +1,5 @@
 import type { Coord } from '../common/entities.js'
+import type { BattleAction } from '../common/battle.js'
 import type { HeroId, ItemId, TownId, UnitTypeId } from '../common/ids.js'
 
 export interface ClientCommandEnvelope {
@@ -28,6 +29,12 @@ export type ClientCommand =
       count: number
     }
   | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
+  | {
+      type: 'battle.act'
+      battleId: string
+      stackId: string
+      action: BattleAction
+    }
 
 export type ArmyEndpoint =
   { kind: 'hero'; heroId: HeroId } | { kind: 'townGarrison'; townId: TownId }

@@ -8,10 +8,36 @@ export interface IntegerRange {
   maximum: number
 }
 
+interface UnitBattleCommon {
+  /** Initiative level 0..5; higher acts first. */
+  initiative: number
+  health: number
+  damageStrength: number
+  defense: number
+  speed: number
+}
+
+export type UnitBattleBalance =
+  | (UnitBattleCommon & { attackType: 'melee' })
+  | (UnitBattleCommon & { attackType: 'ranged'; range: number })
+
 export interface UnitBalance {
   strength: number
   cost: ResourceAmounts
   weeklyGrowth: number
+  /** Tactical battle values. Proposals awaiting owner approval (plan.md decision 1). */
+  battle: UnitBattleBalance
+}
+
+export interface BattleBalance {
+  battlefieldSize: number
+  obstaclePercent: number
+  defendBonus: number
+  missPercent: number
+  criticalPercent: number
+  criticalDamagePercent: number
+  roundLimit: number
+  maxGenerationAttempts: number
 }
 
 export interface MapBalance {
@@ -54,6 +80,8 @@ export interface BalanceConfig {
   activeHeroLimit: number
   inventoryLimit: number
   combat: { winnerLossPercent: number; drawLossPercent: number }
+  /** Battle values for player fights. Proposals awaiting owner approval. */
+  battle: BattleBalance
   map: MapBalance
 }
 
@@ -68,9 +96,46 @@ export const defaultBalance: BalanceConfig = {
   startingResources: { gold: 20, wood: 10 },
   dailyIncome: { gold: 5, wood: 2 },
   units: {
-    militia: { strength: 1, cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
-    archer: { strength: 2, cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
-    knight: { strength: 5, cost: { gold: 10, wood: 2 }, weeklyGrowth: 2 },
+    militia: {
+      strength: 1,
+      cost: { gold: 2, wood: 0 },
+      weeklyGrowth: 8,
+      battle: {
+        attackType: 'melee',
+        initiative: 1,
+        health: 10,
+        damageStrength: 2,
+        defense: 1,
+        speed: 3,
+      },
+    },
+    archer: {
+      strength: 2,
+      cost: { gold: 4, wood: 1 },
+      weeklyGrowth: 5,
+      battle: {
+        attackType: 'ranged',
+        initiative: 2,
+        health: 8,
+        damageStrength: 3,
+        defense: 1,
+        speed: 2,
+        range: 4,
+      },
+    },
+    knight: {
+      strength: 5,
+      cost: { gold: 10, wood: 2 },
+      weeklyGrowth: 2,
+      battle: {
+        attackType: 'melee',
+        initiative: 4,
+        health: 30,
+        damageStrength: 8,
+        defense: 4,
+        speed: 4,
+      },
+    },
   },
   startingHeroArmy: { militia: 10, archer: 3 },
   startingGarrison: { militia: 5, archer: 2 },
@@ -79,6 +144,16 @@ export const defaultBalance: BalanceConfig = {
   activeHeroLimit: 2,
   inventoryLimit: 3,
   combat: { winnerLossPercent: 80, drawLossPercent: 50 },
+  battle: {
+    battlefieldSize: 8,
+    obstaclePercent: 15,
+    defendBonus: 1,
+    missPercent: 10,
+    criticalPercent: 10,
+    criticalDamagePercent: 150,
+    roundLimit: 30,
+    maxGenerationAttempts: 50,
+  },
   map: {
     size: 20,
     obstaclePercent: 15,

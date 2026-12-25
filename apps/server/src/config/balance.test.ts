@@ -30,9 +30,56 @@ describe('defaultBalance', () => {
     expect(defaultBalance.startingHeroArmy).toEqual({ militia: 10, archer: 3 })
     expect(defaultBalance.startingGarrison).toEqual({ militia: 5, archer: 2 })
     expect(defaultBalance.units).toEqual({
-      militia: { strength: 1, cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
-      archer: { strength: 2, cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
-      knight: { strength: 5, cost: { gold: 10, wood: 2 }, weeklyGrowth: 2 },
+      militia: {
+        strength: 1,
+        cost: { gold: 2, wood: 0 },
+        weeklyGrowth: 8,
+        battle: {
+          attackType: 'melee',
+          initiative: 1,
+          health: 10,
+          damageStrength: 2,
+          defense: 1,
+          speed: 3,
+        },
+      },
+      archer: {
+        strength: 2,
+        cost: { gold: 4, wood: 1 },
+        weeklyGrowth: 5,
+        battle: {
+          attackType: 'ranged',
+          initiative: 2,
+          health: 8,
+          damageStrength: 3,
+          defense: 1,
+          speed: 2,
+          range: 4,
+        },
+      },
+      knight: {
+        strength: 5,
+        cost: { gold: 10, wood: 2 },
+        weeklyGrowth: 2,
+        battle: {
+          attackType: 'melee',
+          initiative: 4,
+          health: 30,
+          damageStrength: 8,
+          defense: 4,
+          speed: 4,
+        },
+      },
+    })
+    expect(defaultBalance.battle).toEqual({
+      battlefieldSize: 8,
+      obstaclePercent: 15,
+      defendBonus: 1,
+      missPercent: 10,
+      criticalPercent: 10,
+      criticalDamagePercent: 150,
+      roundLimit: 30,
+      maxGenerationAttempts: 50,
     })
   })
 

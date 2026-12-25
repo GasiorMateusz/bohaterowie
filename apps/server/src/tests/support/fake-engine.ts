@@ -84,6 +84,8 @@ export function createFakeEngine(): FakeEngine {
           })
         case 'hero.buyBack':
           throw new Error('internal detail: broken rule')
+        case 'battle.act':
+          return reject('INVALID_PHASE', 'No battle is running')
       }
     },
 

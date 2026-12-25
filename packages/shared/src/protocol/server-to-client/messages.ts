@@ -4,7 +4,10 @@ import type { PlayerId } from '../common/ids.js'
 
 /** The Colyseus message type equals the `type` field of the message. */
 export type ServerMessage =
-  CommandRejectedMessage | CombatResolvedMessage | MatchEndedMessage
+  | CommandRejectedMessage
+  | CombatResolvedMessage
+  | MatchEndedMessage
+  | BattleEndedMessage
 
 export interface CommandRejectedMessage {
   type: 'command.rejected'
@@ -27,4 +30,13 @@ export interface CombatResolvedMessage {
 export interface MatchEndedMessage {
   type: 'match.ended'
   result: MatchResult
+}
+
+export interface BattleEndedMessage {
+  type: 'battle.ended'
+  battleId: string
+  winner: 'attacker' | 'defender' | null
+  reason: 'annihilation' | 'roundLimit'
+  ownLosses: { unitTypeId: string; count: number }[]
+  enemyLosses: { unitTypeId: string; count: number }[]
 }

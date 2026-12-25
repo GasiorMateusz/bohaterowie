@@ -1,5 +1,5 @@
 import type { PlayerId } from '@heroes/shared'
-import { accept, type Result } from '../../kernel/index.js'
+import { accept, reject, type Result } from '../../kernel/index.js'
 import { markReady } from '../../modules/turns/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
 import { endBySurrender } from './end-match.js'
@@ -39,6 +39,9 @@ function apply(
       return recruitUnits(state, playerId, command, rules)
     case 'hero.buyBack':
       return hire(state, playerId, command, rules)
+    case 'battle.act':
+      // Battles are wired in a later step of the tactical combat plan.
+      return reject('INVALID_PHASE', 'No battle is running')
   }
 }
 
