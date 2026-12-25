@@ -1,4 +1,4 @@
-export { addUnits, countUnits, createArmy } from './army.js'
+export { addUnits, countUnits, createArmy, toArmy } from './army.js'
 export { exchange, type ExchangeSide } from './exchange.js'
 export {
   activateHero,

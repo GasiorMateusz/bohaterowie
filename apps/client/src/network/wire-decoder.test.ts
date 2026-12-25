@@ -1,4 +1,4 @@
-import type { PublicRoomState } from '@heroes/shared'
+import type { BattleView, PublicRoomState } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { createFixtureView } from '../dev/fixture-view.js'
 import { encodeState, encodeView } from '../dev/wire-state.js'
@@ -46,6 +46,30 @@ describe('wire decoder', () => {
 
     expect(before.playerView).not.toHaveProperty('result')
     expect(after.playerView?.result).toEqual(result)
+  })
+
+  it('reads the battle while one is running and drops it afterwards', () => {
+    const decode = createWireDecoder()
+    const battle: BattleView = {
+      battleId: 'b1',
+      round: 1,
+      level: 2,
+      status: 'active',
+      viewerSide: 'attacker',
+      log: [],
+      battlefield: { size: 8, impassable: [] },
+      stacks: [],
+      canAct: [],
+      pendingOpponentStackIds: [],
+      legal: {},
+    }
+    const during = decode(
+      encodeState(active, { seat: 0, view: { ...view, battle } }),
+    )
+    const after = decode(encodeState(active, { seat: 0, view }))
+
+    expect(during.playerView?.battle).toEqual(battle)
+    expect(after.playerView).not.toHaveProperty('battle')
   })
 
   it('returns snapshots that later changes of the live state do not touch', () => {

@@ -1,5 +1,12 @@
 import type { UnitTypeId } from '@heroes/shared'
-import { createCombatModal, describeCombat } from '../features/battle/index.js'
+import {
+  createBattleHud,
+  createBattleResultModal,
+  createCombatModal,
+  describeBattle,
+  describeBattleResult,
+  describeCombat,
+} from '../features/battle/index.js'
 import {
   createExchangeModal,
   createSelectionPanel,
@@ -9,8 +16,10 @@ import {
 import {
   createBottomHud,
   createTopHud,
+  createTurnNotice,
   describeBottomHud,
   describeTopHud,
+  describeTurnNotice,
 } from '../features/hud/index.js'
 import { createLobbyScreen } from '../features/lobby/index.js'
 import {
@@ -25,7 +34,7 @@ import {
   type ReadableStore,
 } from '../session/index.js'
 import { createElement } from '../ui/index.js'
-import { displayBalance } from './display-balance.js'
+import { displayBalance, unitBattleOf } from './display-balance.js'
 import type { UiController, UiState } from './ui-controller.js'
 
 const unitTypeIds: UnitTypeId[] = Object.keys(displayBalance.units)
@@ -37,7 +46,10 @@ export function mountOverlay(
   controls: GameControls,
   ui: UiController,
 ): void {
-  const lobby = createLobbyScreen(controls)
+  const lobby = createLobbyScreen(
+    controls,
+    window.location.origin + window.location.pathname,
+  )
   const topHud = createTopHud()
   const mapNotices = createNotices(controls)
   const selection = createSelectionPanel({
@@ -72,23 +84,55 @@ export function mountOverlay(
     cancel: () => ui.closeExchange(),
   })
   const combat = createCombatModal(() => controls.dismissCombat())
+  const turnNotice = createTurnNotice(() => ui.acknowledgeTurn())
   const statusDialog = createStatusDialog(controls)
+  const battleHud = createBattleHud(
+    {
+      confirm: () => ui.confirmBattleAction(),
+      cancel: () => ui.cancelBattleAction(),
+      wait: () => ui.chooseBattleAction('wait'),
+      defend: () => ui.chooseBattleAction('defend'),
+      retreat: () => ui.chooseBattleAction('retreat'),
+      closeDetails: () => ui.closeBattleDetails(),
+    },
+    controls,
+    unitBattleOf,
+  )
+  const battleResult = createBattleResultModal(() =>
+    controls.dismissBattleResult(),
+  )
 
-  // Later layers cover earlier ones.
-  parent.append(
-    createElement('div', { className: 'game-screen' }, [
-      createElement('div', { className: 'game-screen__top' }, [
-        topHud.element,
-        mapNotices.element,
-      ]),
-      createElement('div', { className: 'game-screen__bottom' }, [
-        selection.element,
-        bottomHud.element,
-      ]),
+  const screen = createElement('div', { className: 'game-screen' }, [
+    createElement('div', { className: 'game-screen__top' }, [
+      topHud.element,
+      mapNotices.element,
     ]),
+    createElement('div', { className: 'game-screen__bottom' }, [
+      selection.element,
+      bottomHud.element,
+    ]),
+  ])
+  // The world layers give way to the battle while one is shown.
+  for (const layer of [
+    screen,
     town.element,
     exchange.element,
     combat.element,
+    turnNotice.element,
+    lobby.element,
+  ]) {
+    layer.classList.add('world-layer')
+  }
+
+  // Later layers cover earlier ones.
+  parent.append(
+    screen,
+    town.element,
+    exchange.element,
+    combat.element,
+    turnNotice.element,
+    battleHud.element,
+    battleResult.element,
     statusDialog.element,
     lobby.element,
   )
@@ -124,6 +168,14 @@ export function mountOverlay(
       block && { text: block.text, isShown: block.kind !== 'pending' },
     )
     combat.update(describeCombat(app))
+    turnNotice.update(describeTurnNotice(app, local.seenTurn, displayBalance))
+    const battle = describeBattle(app, local.battle)
+    parent.classList.toggle('is-battle', battle !== null)
+    battleHud.update(battle, app)
+    const [result] = app.battleResults
+    battleResult.update(
+      result === undefined ? null : describeBattleResult(result),
+    )
     statusDialog.update(app)
   }
   const updateAll = () => update(store.getState(), ui.store.getState())

@@ -1,0 +1,122 @@
+import { describe, expect, it } from 'vitest'
+import { defaultBalance } from '../../config/balance.js'
+import type { GameState, MatchRules } from '../match/consequences.js'
+import {
+  drawMatch,
+  testRules,
+  withHero,
+} from '../../tests/support/match-fixture.js'
+import { createArmy } from '../../modules/heroes/index.js'
+import { startBattle } from './start-battle.js'
+import { projectBattle } from './project-battle.js'
+
+const map = ['A.....', '......', '......', '......', '......', '.....B']
+
+const rules: MatchRules = {
+  ...testRules,
+  balance: {
+    ...defaultBalance,
+    battle: { ...defaultBalance.battle, roundLimit: 1 },
+  },
+}
+
+function fightState(): GameState {
+  const state: GameState = {
+    ...drawMatch({ map, heroes: { a1: [2, 2], b1: [3, 2] } }),
+    rngState: '0000002a',
+  }
+  const started = startBattle(
+    state,
+    'a1',
+    { kind: 'hero', heroId: 'b1' },
+    rules,
+  )
+  if (!started.ok) throw new Error(started.violation.message)
+  return started.value
+}
+
+describe('projectBattle', () => {
+  it('shows no battle once the match has ended during it', () => {
+    const state = fightState()
+    const ended: GameState = { ...state, phase: 'ended' }
+    expect(state.battle).not.toBeNull()
+    expect(projectBattle(ended, 'a', rules)).toBeUndefined()
+    expect(projectBattle(ended, 'b', rules)).toBeUndefined()
+  })
+
+  it('shows the battle only to the players who fight in it', () => {
+    const state = fightState()
+    expect(projectBattle(state, 'outsider', rules)).toBeUndefined()
+  })
+
+  it('lets each side command only its own stacks and lists the opponent to act', () => {
+    const state = fightState()
+    const attacker = state.heroes.a1?.ownerId ?? ''
+    const defender = state.heroes.b1?.ownerId ?? ''
+    const attackerView = projectBattle(state, attacker, rules)
+    const defenderView = projectBattle(state, defender, rules)
+    if (!attackerView || !defenderView) throw new Error('no battle view')
+
+    expect(attackerView.viewerSide).toBe('attacker')
+    expect(defenderView.viewerSide).toBe('defender')
+    expect(attackerView.canAct.length).toBeGreaterThan(0)
+    for (const id of attackerView.canAct) {
+      expect(id).toContain(':attacker:')
+      expect(attackerView.legal[id]).toBeDefined()
+    }
+    for (const id of attackerView.pendingOpponentStackIds) {
+      expect(id).toContain(':defender:')
+    }
+    // Options are only given for the stacks the viewer may command.
+    expect(Object.keys(attackerView.legal).sort()).toEqual(
+      [...attackerView.canAct].sort(),
+    )
+  })
+})
+
+describe('the targets of a ranged stack', () => {
+  /** Two archer stacks on one row; the defender is moved to the given column. */
+  function archersOn(defenderQ: number) {
+    const field: GameState = {
+      ...drawMatch({ map, heroes: { a1: [2, 2], b1: [3, 2] } }),
+      rngState: '0000002a',
+    }
+    const armed = withHero(
+      withHero(field, 'a1', { army: createArmy({ archer: 2 }) }),
+      'b1',
+      { army: createArmy({ archer: 2 }) },
+    )
+    const started = startBattle(
+      armed,
+      'a1',
+      { kind: 'hero', heroId: 'b1' },
+      rules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    const battle = started.value.battle
+    if (battle === null) throw new Error('no battle')
+    const stacks = battle.stacks.map((stack) => ({
+      ...stack,
+      position: { q: stack.side === 'attacker' ? 0 : defenderQ, r: 0 },
+    }))
+    return {
+      state: { ...started.value, battle: { ...battle, stacks } },
+      attacker: armed.heroes.a1?.ownerId ?? '',
+      shooter: battle.stacks.find((stack) => stack.side === 'attacker')?.id,
+      target: battle.stacks.find((stack) => stack.side === 'defender')?.id,
+    }
+  }
+
+  it('lists an enemy within the range of the archers', () => {
+    const { state, attacker, shooter, target } = archersOn(4)
+    const view = projectBattle(state, attacker, rules)
+    expect(shooter).toBeDefined()
+    expect(view?.legal[shooter ?? '']?.targets).toEqual([target])
+  })
+
+  it('lists no enemy beyond the range of the archers', () => {
+    const { state, attacker, shooter } = archersOn(7)
+    const view = projectBattle(state, attacker, rules)
+    expect(view?.legal[shooter ?? '']?.targets).toEqual([])
+  })
+})

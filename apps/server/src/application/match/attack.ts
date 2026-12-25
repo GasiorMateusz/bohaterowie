@@ -14,10 +14,11 @@ import {
   removeObject,
   replaceObject,
 } from '../../modules/world/index.js'
+import { isBattleBusy, queueBattle, startBattle } from '../battle/index.js'
 import { endMatch } from './end-match.js'
 import { enterTile } from './enter-tile.js'
 import { fight, type Contender, type FightResult } from './fight.js'
-import type { GameState } from './game-state.js'
+import type { BattleTarget, GameState } from './game-state.js'
 import { loseHero } from './lose-hero.js'
 import type { MatchRules, MatchUpdate } from './match-types.js'
 import {
@@ -55,6 +56,13 @@ export function attack(
     movementRemaining: hero.movementRemaining - 1,
     activePath: null,
   })
+  const battleTarget = playerBattleTarget(state, hero, defenderId, object)
+  if (battleTarget !== null) {
+    return {
+      state: fightInBattle(paid, hero, battleTarget, rules),
+      messages: [],
+    }
+  }
 
   const duel =
     defenderId === undefined
@@ -76,6 +84,52 @@ export function attack(
       : entered,
     messages,
   }
+}
+
+/**
+ * A fight between players that has units on both sides becomes a battle. A
+ * camp, a neutral group, or an army without units stays automatic.
+ */
+function playerBattleTarget(
+  state: GameState,
+  attacker: Hero,
+  defenderId: HeroId | undefined,
+  object: { value: MapObject } | null,
+): BattleTarget | null {
+  if (countUnits(attacker.army) === 0) return null
+  if (defenderId !== undefined) {
+    const defender = requireHero(state, defenderId)
+    return countUnits(defender.army) > 0
+      ? { kind: 'hero', heroId: defenderId }
+      : null
+  }
+  if (object === null || !isEnemyTown(state, attacker, object.value))
+    return null
+  if (object.value.kind !== 'town') return null
+  const town = requireTown(state, object.value.townId)
+  return countUnits(town.garrison) > 0
+    ? { kind: 'town', townId: town.id }
+    : null
+}
+
+/** Starts the battle now, or queues it behind the running one. */
+function fightInBattle(
+  state: GameState,
+  attacker: Hero,
+  target: BattleTarget,
+  rules: MatchRules,
+): GameState {
+  if (!isBattleBusy(state)) {
+    const started = startBattle(state, attacker.id, target, rules)
+    if (!started.ok) throw new Error(started.violation.message)
+    return started.value
+  }
+  return queueBattle(state, {
+    id: rules.createId(),
+    attackerPlayerId: attacker.ownerId,
+    attackerHeroId: attacker.id,
+    target,
+  })
 }
 
 /** Whether entering the tile of this object needs an attack. */

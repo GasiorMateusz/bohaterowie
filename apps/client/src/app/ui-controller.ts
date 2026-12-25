@@ -24,6 +24,16 @@ import {
   tapTile,
   type MapInteraction,
 } from '../features/map/index.js'
+import {
+  battleTapAt,
+  chooseBattleAction,
+  describeBattle,
+  noBattleSelection,
+  tapBattle,
+  type AttackTypeOf,
+  type BattleSelection,
+  type BattleTap,
+} from '../features/battle/index.js'
 import type { RecruitCounts, TownTab } from '../features/settlement/index.js'
 import {
   createStore,
@@ -39,6 +49,9 @@ export interface UiState {
   exchange: ExchangeForm | null
   readyConfirmation: ReadyConfirmation | null
   surrenderConfirmation: number | null
+  /** The last turn whose start notice the player dismissed. */
+  seenTurn: number | null
+  battle: BattleSelection
 }
 
 export const initialUiState: UiState = {
@@ -47,6 +60,32 @@ export const initialUiState: UiState = {
   exchange: null,
   readyConfirmation: null,
   surrenderConfirmation: null,
+  seenTurn: null,
+  battle: noBattleSelection,
+}
+
+/**
+ * A battle selection survives only while its stack may still act. The inspected
+ * stack survives while it is on the battlefield, whether or not it may act.
+ */
+function reconcileBattle(
+  selection: BattleSelection,
+  app: AppState,
+): BattleSelection {
+  const battle = app.view?.battle
+  if (battle === undefined) return noBattleSelection
+  const inspectedStackId = battle.stacks.some(
+    ({ id }) => id === selection.inspectedStackId,
+  )
+    ? selection.inspectedStackId
+    : null
+  const stackId = selection.stackId
+  if (stackId !== null && !battle.canAct.includes(stackId)) {
+    return { ...noBattleSelection, inspectedStackId }
+  }
+  return inspectedStackId === selection.inspectedStackId
+    ? selection
+    : { ...selection, inspectedStackId }
 }
 
 /** Drops or adapts every local choice that a newer confirmed state affects. */
@@ -69,14 +108,19 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
         : ui.readyConfirmation,
     surrenderConfirmation:
       status.kind === 'match' ? ui.surrenderConfirmation : null,
+    battle: reconcileBattle(ui.battle, app),
   }
   const isUnchanged =
     next.interaction === ui.interaction &&
     next.exchange === ui.exchange &&
     next.readyConfirmation === ui.readyConfirmation &&
-    next.surrenderConfirmation === ui.surrenderConfirmation
+    next.surrenderConfirmation === ui.surrenderConfirmation &&
+    next.battle === ui.battle
   return isUnchanged ? ui : next
 }
+
+/** Longest gap between two taps on one hex that still counts as a double tap. */
+const doubleTapMs = 400
 
 /** Handles what the player does; sends commands but never expects a result. */
 export class UiController {
@@ -89,10 +133,17 @@ export class UiController {
   #matchId: string | null = null
   #readyTimer: ReturnType<typeof setTimeout> | undefined
   #surrenderTimer: ReturnType<typeof setTimeout> | undefined
+  #lastBattleTap: { x: number; y: number; at: number } | null = null
+  readonly #attackTypeOf: AttackTypeOf
 
-  constructor(app: ReadableStore<AppState>, controls: GameControls) {
+  constructor(
+    app: ReadableStore<AppState>,
+    controls: GameControls,
+    attackTypeOf: AttackTypeOf,
+  ) {
     this.#app = app
     this.#controls = controls
+    this.#attackTypeOf = attackTypeOf
     app.subscribe((state) => this.#follow(state))
     this.#follow(app.getState())
   }
@@ -150,6 +201,11 @@ export class UiController {
 
   closeTown(): void {
     this.#change({ town: null })
+  }
+
+  acknowledgeTurn(): void {
+    const { view } = this.#app.getState()
+    if (view !== null) this.#change({ seenTurn: view.turn })
   }
 
   /** The caller keeps the count between zero and what is affordable. */
@@ -216,6 +272,73 @@ export class UiController {
     this.#change({ surrenderConfirmation: null })
     clearTimeout(this.#surrenderTimer)
     this.#controls.send({ type: 'match.surrender' })
+  }
+
+  /** A tap on the battlefield selects, previews or picks; nothing is sent. */
+  tapBattleStack(stackId: string): void {
+    this.#tapBattle({ kind: 'stack', stackId })
+  }
+
+  /**
+   * A second tap on the same hex, soon after the first, confirms the pending
+   * action, as a double tap does on the map. Confirm stays available too.
+   */
+  tapBattleHex(coord: Coord): void {
+    const battle = this.#app.getState().view?.battle
+    if (battle === undefined) return
+    const now = Date.now()
+    const previous = this.#lastBattleTap
+    this.#lastBattleTap = { x: coord.x, y: coord.y, at: now }
+    const isDoubleTap =
+      previous !== null &&
+      previous.x === coord.x &&
+      previous.y === coord.y &&
+      now - previous.at <= doubleTapMs
+    if (isDoubleTap && this.#store.getState().battle.draft !== null) {
+      this.#lastBattleTap = null
+      this.confirmBattleAction()
+      return
+    }
+    this.#tapBattle(battleTapAt(battle, coord))
+  }
+
+  closeBattleDetails(): void {
+    const { battle } = this.#store.getState()
+    this.#change({ battle: { ...battle, inspectedStackId: null } })
+  }
+
+  chooseBattleAction(kind: 'wait' | 'defend' | 'retreat'): void {
+    const { battle } = this.#store.getState()
+    this.#change({ battle: chooseBattleAction(battle, kind) })
+  }
+
+  cancelBattleAction(): void {
+    const { battle } = this.#store.getState()
+    this.#change({ battle: { ...battle, draft: null, attackChoice: null } })
+  }
+
+  /**
+   * Sends the chosen action. The draft stays while the send is refused, so the
+   * player can try again; it is cleared once the command is on its way.
+   */
+  confirmBattleAction(): void {
+    const { battle } = this.#store.getState()
+    const model = describeBattle(this.#app.getState(), battle)
+    if (model === null || model.command === null) return
+    if (this.#controls.send(model.command) !== 'sent') return
+    this.#change({ battle: { ...battle, draft: null, attackChoice: null } })
+  }
+
+  #tapBattle(tap: BattleTap): void {
+    const battle = this.#app.getState().view?.battle
+    if (battle === undefined) return
+    const next = tapBattle(
+      battle,
+      this.#store.getState().battle,
+      tap,
+      this.#attackTypeOf,
+    )
+    this.#change({ battle: next })
   }
 
   #follow(app: AppState): void {

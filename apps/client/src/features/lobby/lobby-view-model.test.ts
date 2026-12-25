@@ -31,6 +31,18 @@ describe('describeLobby', () => {
     })
   })
 
+  it('shows the join code only while a seat is still free', () => {
+    expect(inLobby([])?.showJoinCode).toBe(true)
+    expect(
+      inLobby([{ seat: 0, connected: true, ready: false }])?.showJoinCode,
+    ).toBe(true)
+    const full: PublicSeat[] = [
+      { seat: 0, connected: true, ready: false },
+      { seat: 1, connected: true, ready: false },
+    ]
+    expect(inLobby(full)?.showJoinCode).toBe(false)
+  })
+
   it('disables the button while a command is pending', () => {
     const pending = {
       requestId: 'request-1',

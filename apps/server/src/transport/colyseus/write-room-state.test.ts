@@ -14,6 +14,7 @@ it('writes every field of a private view, also over an earlier one', () => {
     ownPlayer: 'own',
     visibleEnemies: 'enemies',
     result: '',
+    battle: '',
   }
   const later: SerializedPlayerView = {
     matchId: 'other match',
@@ -25,6 +26,7 @@ it('writes every field of a private view, also over an earlier one', () => {
     ownPlayer: 'changed own',
     visibleEnemies: 'changed enemies',
     result: 'result',
+    battle: '{"battleId":"b1"}',
   }
   const target = new PlayerViewSchema()
   for (const view of [earlier, later]) {

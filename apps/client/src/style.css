@@ -143,6 +143,22 @@ canvas {
   }
 }
 
+.lobby__join {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.lobby__join svg {
+  width: min(60vw, 240px);
+  height: auto;
+  padding: 12px;
+  border-radius: 10px;
+  background: #fff;
+}
+
 .lobby__seats {
   display: grid;
   gap: 12px;
@@ -645,4 +661,160 @@ h2 {
   .dialog-backdrop--status {
     animation: none;
   }
+}
+
+/* Battle: the board sits between two bars, and the world layers give way. */
+#overlay.is-battle > .world-layer {
+  display: none;
+}
+
+.battle-hud {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+/* Presses on the board must reach the map container under the HUD. The bars
+   below opt back in; the general rule for overlay children would beat this. */
+#overlay > .battle-hud {
+  pointer-events: none;
+}
+
+/* The heights match topInsetCss and bottomInsetCss in battle-scene.ts. */
+.battle-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 8px var(--safe-right) 8px var(--safe-left);
+  pointer-events: auto;
+  background: var(--surface);
+}
+
+.battle-bar--top {
+  height: 84px;
+  border-bottom: 1px solid var(--border);
+}
+
+.battle-bar--bottom {
+  height: 200px;
+  border-top: 1px solid var(--border);
+}
+
+.battle-bar p {
+  margin: 0;
+}
+
+.battle-bar__round {
+  font-weight: 700;
+}
+
+.battle-bar__hint {
+  color: var(--text-muted);
+}
+
+.battle-bar__blocked {
+  color: var(--danger);
+}
+
+.battle-bar__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.battle-bar__actions .button {
+  flex: 1;
+}
+
+/* The log opens upward over the board, so the bottom bar keeps its height. */
+.battle-log {
+  position: relative;
+}
+
+.battle-log > summary {
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.battle-log__entries {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 100%;
+  margin: 0 0 4px;
+  padding: 8px 12px 8px 28px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.action-icon {
+  width: 26px;
+  height: 26px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.dialog--battle {
+  max-width: 420px;
+}
+
+/* The details card floats over the upper part of the board, under the round bar. */
+.battle-details {
+  position: absolute;
+  top: 92px;
+  left: calc(var(--safe-left) + 8px);
+  right: calc(var(--safe-right) + 8px);
+  max-width: 320px;
+  padding: 10px 12px;
+  pointer-events: auto;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: 14px;
+}
+
+.battle-details[hidden] {
+  display: none;
+}
+
+.battle-details__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.battle-details__title {
+  margin: 0;
+  font-size: 16px;
+}
+
+.battle-details__owner {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+}
+
+.battle-details__stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px 12px;
+  margin: 0;
+}
+
+.battle-details__stats dt {
+  color: var(--text-muted);
+}
+
+.battle-details__stats dd {
+  margin: 0;
+  text-align: right;
 }

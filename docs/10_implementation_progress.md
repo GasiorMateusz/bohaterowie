@@ -38,6 +38,11 @@ None of these changes the rules, the protocol, or the scope.
 - The resume token travels as the Colyseus reconnection token in the join handshake (`client.reconnectionToken` on the server, `room.reconnectionToken` as `roomId:token` on the client). It needs no extra message. Colyseus' own reconnection is not used.
 - The contract does not tell a client its seat before a match starts. The lobby shows both seats without marking which is "you", and tracks its own readiness from its own commands.
 - A combat id is random, because a sequential id would reveal hidden battles.
+- A battle between players draws its obstacle layout and its rolls from the match's random sequence. Obstacle layouts are retried up to `battle.maxGenerationAttempts`; a refusal changes nothing.
+- Only one battle runs at a time. A further attack waits in `battleQueue` and starts when the running battle ends (FR-002a).
+- A waiting battle has no timeout: the level waits for the other player to act, and the match keeps running.
+- Two taps on the same battle hex within 400 ms confirm the pending action, as on the map. The Confirm button still works.
+- A hero standing in a town cannot retreat, and neither can a town garrison.
 
 **Rules the documents leave open**
 
@@ -111,6 +116,10 @@ Unfinished, untested work on the points "Leaving the page", "False opened elsewh
 - [ ] Keeping a route preview while another command waits; reuse of elements in `keyed-list.ts`.
 - [ ] Reconnect banner, "Continue here", end texts, resetting the recruit count, closing the exchange form, clearing an old rejection.
 - [ ] In a browser: pointer capture, `pointercancel`, `touch-action`, the moving pinch centre, and the camera staying where the player left it.
+
+**Tactical battles**
+
+- [x] Two-phone run, reported by the owner on 2026-12-25: the match works on two phones. The timings for SC-002, SC-003 and SC-006 were not measured, so T043 stays open for them.
 
 ## Known problems
 

@@ -1,4 +1,4 @@
-import { displayBalance } from './app/display-balance.js'
+import { attackTypeOf, displayBalance } from './app/display-balance.js'
 import { startMapGame } from './app/map-game.js'
 import { mountOverlay } from './app/overlay.js'
 import { reportUnexpectedErrors } from './app/report-errors.js'
@@ -15,7 +15,7 @@ async function start(): Promise<void> {
   reportUnexpectedErrors(overlay)
 
   const client = (await createFixtureClient()) ?? createLiveClient()
-  const ui = new UiController(client.store, client)
+  const ui = new UiController(client.store, client, attackTypeOf)
   mountOverlay(overlay, client.store, client, ui)
   startMapGame(requireElement('game-container'), client.store, ui)
 }

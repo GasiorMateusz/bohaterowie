@@ -1,9 +1,15 @@
-import type { PlayerId, Town, VisibleEnemyView } from '@heroes/shared'
+import type {
+  BattleView,
+  PlayerId,
+  Town,
+  VisibleEnemyView,
+} from '@heroes/shared'
 import {
   coordKey,
   projectTiles,
   type CellSet,
 } from '../../modules/world/index.js'
+import { projectBattle } from '../battle/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
@@ -40,7 +46,17 @@ export function projectPlayer(
       .filter(({ id }) => id !== playerId)
       .flatMap((enemy) => projectEnemy(state, enemy, visible, rules)),
     ...(state.result === null ? {} : { result: state.result }),
+    ...withBattle(state, playerId, rules),
   }
+}
+
+function withBattle(
+  state: GameState,
+  playerId: PlayerId,
+  rules: MatchRules,
+): { battle?: BattleView } {
+  const battle = projectBattle(state, playerId, rules)
+  return battle === undefined ? {} : { battle }
 }
 
 /** Empty when nothing of the enemy is in sight. */

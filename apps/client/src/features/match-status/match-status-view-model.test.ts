@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { createFixtureView } from '../../dev/fixture-view.js'
 import { initialAppState } from '../../session/app-state.js'
 import {
+  describeBattleDrop,
   describeMatchStatusDialog,
   describeRejection,
 } from './match-status-view-model.js'
@@ -47,6 +48,15 @@ describe('describeMatchStatusDialog', () => {
       { name: 'You', score: '74' },
       { name: 'Opponent', score: '58' },
     ])
+  })
+})
+
+describe('describeBattleDrop', () => {
+  it('names the reason the queued attack was dropped', () => {
+    expect(describeBattleDrop(initialAppState)).toBeNull()
+    expect(
+      describeBattleDrop({ ...initialAppState, battleDrop: 'targetEmpty' }),
+    ).toContain('no units left')
   })
 })
 

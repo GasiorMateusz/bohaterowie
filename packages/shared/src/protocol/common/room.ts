@@ -63,6 +63,8 @@ export interface WirePlayerView {
   visibleEnemies?: string
   /** JSON-encoded MatchResult; an empty string until the match ends. */
   result?: string
+  /** JSON-encoded BattleView; an empty string without a battle. */
+  battle?: string
 }
 
 export interface LocalSession {

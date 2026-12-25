@@ -54,6 +54,23 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
     integer(`units.${unitTypeId}.strength`, unit.strength, 1)
     integer(`units.${unitTypeId}.weeklyGrowth`, unit.weeklyGrowth, 0)
     resources(`units.${unitTypeId}.cost`, unit.cost)
+    const battle = unit.battle
+    const battlePath = `units.${unitTypeId}.battle`
+    integer(`${battlePath}.initiative`, battle.initiative, 0, 5)
+    integer(`${battlePath}.health`, battle.health, 1)
+    integer(`${battlePath}.damageStrength`, battle.damageStrength, 1)
+    integer(`${battlePath}.defense`, battle.defense, 0)
+    integer(`${battlePath}.speed`, battle.speed, 1)
+    // Read as unknown: the type already narrows it, but input may not match.
+    const attackType: unknown = battle.attackType
+    if (attackType !== 'melee' && attackType !== 'ranged') {
+      problems.push(
+        `${battlePath}.attackType must be 'melee' or 'ranged'; received ${JSON.stringify(attackType)}`,
+      )
+    }
+    if (battle.attackType === 'ranged') {
+      integer(`${battlePath}.range`, battle.range, 1)
+    }
   }
 
   units('startingHeroArmy', balance.startingHeroArmy)
@@ -71,6 +88,25 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   // Below 100 percent, so that the winner always keeps at least one unit.
   integer('combat.winnerLossPercent', balance.combat.winnerLossPercent, 0, 99)
   integer('combat.drawLossPercent', balance.combat.drawLossPercent, 0, 100)
+
+  const battle = balance.battle
+  integer(
+    'battle.battlefieldSize',
+    battle.battlefieldSize,
+    Math.max(2, unitTypes.length),
+  )
+  integer('battle.obstaclePercent', battle.obstaclePercent, 0, 99)
+  integer('battle.defendBonus', battle.defendBonus, 0)
+  integer('battle.missPercent', battle.missPercent, 0, 100)
+  integer('battle.criticalPercent', battle.criticalPercent, 0, 100)
+  if (battle.missPercent + battle.criticalPercent > 100) {
+    problems.push(
+      `battle.missPercent + battle.criticalPercent must be at most 100; received ${battle.missPercent + battle.criticalPercent}`,
+    )
+  }
+  integer('battle.criticalDamagePercent', battle.criticalDamagePercent, 100)
+  integer('battle.roundLimit', battle.roundLimit, 1)
+  integer('battle.maxGenerationAttempts', battle.maxGenerationAttempts, 1)
 
   const { map } = balance
   integer('map.size', map.size, 2)

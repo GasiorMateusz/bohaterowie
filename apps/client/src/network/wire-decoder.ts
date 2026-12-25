@@ -1,4 +1,5 @@
 import type {
+  BattleView,
   ClientSynchronizedState,
   MatchResult,
   OwnPlayerView,
@@ -58,11 +59,13 @@ function createViewDecoder(): (
   const ownPlayer = createSectionDecoder<OwnPlayerView>()
   const visibleEnemies = createSectionDecoder<VisibleEnemyView[]>()
   const result = createSectionDecoder<MatchResult>()
+  const battle = createSectionDecoder<BattleView>()
   let previous: PlayerView | undefined
 
   return (slot) => {
     if (slot === undefined) return undefined
     const resultJson = slot.result ?? ''
+    const battleJson = slot.battle ?? ''
     const next: PlayerView = {
       matchId: required(slot.matchId, 'matchId'),
       phase: required(slot.phase, 'phase'),
@@ -75,6 +78,7 @@ function createViewDecoder(): (
         required(slot.visibleEnemies, 'visibleEnemies'),
       ),
       ...(resultJson === '' ? {} : { result: result(resultJson) }),
+      ...(battleJson === '' ? {} : { battle: battle(battleJson) }),
     }
     if (previous === undefined || !hasSameContent(previous, next)) {
       previous = next
@@ -93,7 +97,8 @@ function hasSameContent(a: PlayerView, b: PlayerView): boolean {
     a.tiles === b.tiles &&
     a.ownPlayer === b.ownPlayer &&
     a.visibleEnemies === b.visibleEnemies &&
-    a.result === b.result
+    a.result === b.result &&
+    a.battle === b.battle
   )
 }
 

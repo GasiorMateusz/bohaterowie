@@ -11,7 +11,21 @@ import type {
 } from '@heroes/shared'
 import type { Resources } from '../../modules/economy/index.js'
 import type { TurnState } from '../../modules/turns/index.js'
+import type { Battle } from '../../modules/battle/index.js'
 import type { CellSet, World } from '../../modules/world/index.js'
+
+/** What a battle fights for: a hero, or the garrison of a town. */
+export type BattleTarget =
+  { kind: 'hero'; heroId: HeroId } | { kind: 'town'; townId: TownId }
+
+/** An attack that waits until the running battle has ended. */
+export interface WaitingBattle {
+  id: string
+  /** Kept apart from the hero, so a drop can still reach the player. */
+  attackerPlayerId: PlayerId
+  attackerHeroId: HeroId
+  target: BattleTarget
+}
 
 export interface MatchPlayer {
   id: PlayerId
@@ -43,6 +57,10 @@ export interface GameState {
   items: Readonly<Record<ItemId, { id: ItemId; typeId: string }>>
   /** Heroes with an active route, in the order the routes were accepted. */
   routeOrder: readonly HeroId[]
+  /** The running battle, if any; it locks the turn and its heroes. */
+  battle: Battle | null
+  /** Attacks waiting for the running battle, in attack order. */
+  battleQueue: readonly WaitingBattle[]
   /** Set exactly once, together with phase `ended`. */
   result: MatchResult | null
 }

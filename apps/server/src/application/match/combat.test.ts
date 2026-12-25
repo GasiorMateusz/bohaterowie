@@ -1,4 +1,4 @@
-import type { Army, CombatResolvedMessage, MapObject } from '@heroes/shared'
+import type { Army, MapObject } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { countUnits, createArmy } from '../../modules/heroes/index.js'
 import {
@@ -10,8 +10,22 @@ import {
   withHero,
   withMilitia,
 } from '../../tests/support/match-fixture.js'
-import { advance, execute, move, tick } from '../../tests/support/play-match.js'
-import { projectPlayer, type GameState, type MatchUpdate } from './index.js'
+import { playBattles } from '../../tests/support/battle-play.js'
+import {
+  advance,
+  execute,
+  move,
+  ready,
+  tick,
+} from '../../tests/support/play-match.js'
+import {
+  endByDisconnect,
+  executeCommand,
+  projectPlayer,
+  type GameState,
+  type MatchUpdate,
+  type PrivateMessage,
+} from './index.js'
 
 const size = 14
 
@@ -52,14 +66,34 @@ function itemsOnMap(state: GameState): Record<string, string> {
   )
 }
 
-function messagesTo(update: MatchUpdate, playerId: string) {
-  return update.messages
+/** Outcomes that one player sees, from its own side; `a` is always the attacker. */
+function outcomesFor(messages: PrivateMessage[], playerId: string) {
+  return messages
     .filter((message) => message.playerId === playerId)
-    .map(({ message }) => message)
+    .map(({ message }) => {
+      if (message.type === 'combat.resolved') return message.outcome
+      if (message.type !== 'battle.ended') return 'other'
+      const won = message.winner === 'attacker'
+      const lost = message.winner === 'defender'
+      const fromA = won ? 'win' : lost ? 'loss' : 'draw'
+      if (playerId === 'a') return fromA
+      return fromA === 'win' ? 'loss' : fromA === 'loss' ? 'win' : 'draw'
+    })
 }
 
-const outcomesOf = (messages: CombatResolvedMessage[]) =>
-  messages.map(({ outcome }) => outcome)
+/** Plays out any battle that the update started; keeps the messages of both. */
+function resolve(update: MatchUpdate): MatchUpdate {
+  const played = playBattles(update.state, rules)
+  return {
+    state: played.state,
+    messages: [...update.messages, ...played.messages],
+  }
+}
+
+/** Advances once, so that a route reaches its target, then plays the battle out. */
+function fought(state: GameState): GameState {
+  return playBattles(advance(state), rules).state
+}
 
 const opposite = { win: 'loss', loss: 'win', draw: 'draw' } as const
 
@@ -79,97 +113,89 @@ describe('a fight between two heroes', () => {
     map: mapWith(),
     heroes: { a1: [5, 5], b1: [6, 6] },
   })
+  const challenge = (start: GameState) => tick(move(start, 'a1', path([6, 6])))
 
-  it.each(pairings)(
-    '%i against %i units is a %s',
-    (attacking, defending, outcome, attackersLeft, defendersLeft) => {
-      const start = withMilitia(field, { a1: attacking, b1: defending })
-      const update = tick(move(start, 'a1', path([6, 6], [7, 7])))
-      const { state } = update
-      const [x, y] = outcome === 'win' ? [6, 6] : [5, 5]
-      expect(standing(state, 'a1')).toEqual(
-        attackersLeft === null ? null : [x, y, attackersLeft],
-      )
-      expect(standing(state, 'b1')).toEqual(
-        defendersLeft === null ? null : [6, 6, defendersLeft],
-      )
-      expect(state.heroes.a1).toMatchObject({
-        status: attackersLeft === null ? 'defeated' : 'active',
-        movementRemaining: attackersLeft === null ? 0 : 7,
-        activePath: null,
-      })
-      if (defendersLeft !== null) {
-        expect(state.heroes.b1?.movementRemaining).toBe(8)
-      }
-      expect(state.routeOrder).toEqual([])
-      expect(state.phase).toBe('active')
-
-      const attackerLosses = lost(attacking - (attackersLeft ?? 0))
-      const defenderLosses = lost(defending - (defendersLeft ?? 0))
-      const shared = {
-        type: 'combat.resolved',
-        combatId: 'created-id',
-        winnerId: { win: 'a', loss: 'b', draw: null }[outcome],
-        continuation: 'stopped',
-      }
-      expect(update.messages).toEqual([
-        {
-          playerId: 'a',
-          message: {
-            ...shared,
-            outcome,
-            ownLosses: attackerLosses,
-            enemyLosses: defenderLosses,
-          },
-        },
-        {
-          playerId: 'b',
-          message: {
-            ...shared,
-            outcome: opposite[outcome],
-            ownLosses: defenderLosses,
-            enemyLosses: attackerLosses,
-          },
-        },
-      ])
-    },
-  )
-
-  it('is decided by the strength of the units and not by their number', () => {
-    // 2 archers and 4 knights have strength 24 against 23 militia.
-    const start = withHero(withMilitia(field, { b1: 23 }), 'a1', {
-      army: createArmy({ archer: 2, knight: 4 }),
+  it('starts a battle and keeps both heroes where they stand', () => {
+    const update = challenge(withMilitia(field, { a1: 4, b1: 4 }))
+    const { state } = update
+    expect(state.battle).toMatchObject({
+      status: 'active',
+      attacker: { heroId: 'a1', playerId: 'a' },
+      defender: { kind: 'hero', heroId: 'b1', playerId: 'b' },
     })
-    const { state, messages } = tick(move(start, 'a1', path([6, 6])))
-    expect(state.heroes.b1?.status).toBe('defeated')
-    // Each stack loses 0.8 * 23 / 24 of its units, rounded down.
-    expect(state.heroes.a1?.army).toEqual(createArmy({ archer: 1, knight: 1 }))
-    expect(messages[0]?.message).toMatchObject({
-      outcome: 'win',
-      ownLosses: createArmy({ archer: 1, knight: 3 }).stacks,
-      enemyLosses: lost(23),
+    expect(standing(state, 'a1')).toEqual([5, 5, 4])
+    expect(standing(state, 'b1')).toEqual([6, 6, 4])
+    expect(state.heroes.a1).toMatchObject({
+      status: 'active',
+      movementRemaining: 7,
+      activePath: null,
+    })
+    expect(state.routeOrder).toEqual([])
+    expect(update.messages).toEqual([])
+  })
+
+  it('keeps a hero that is in a battle from taking orders', () => {
+    const started = challenge(withMilitia(field, { a1: 4, b1: 4 })).state
+    const order = executeCommand(
+      started,
+      'b',
+      { type: 'hero.move', heroId: 'b1', path: path([7, 7]) },
+      rules,
+    )
+    expect(order).toEqual({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This hero is in a battle',
+      },
     })
   })
 
-  it.each([
-    ['a1', 'b1', path([6, 6]), path([5, 5])],
-    ['b1', 'a1', path([5, 5]), path([6, 6])],
-  ])(
-    'turns an attempt to swap into one attack by %s',
-    (first, second, forward, back) => {
-      const start = withMilitia(field, { a1: 4, b1: 4 })
-      const swapping = move(move(start, first, forward), second, back)
-      const { state, messages } = tick(swapping)
-      expect(messages).toHaveLength(2)
-      expect(state.heroes[first]?.movementRemaining).toBe(7)
-      expect(state.heroes[second]?.movementRemaining).toBe(8)
-      expect(standing(state, 'a1')).toEqual([5, 5, 2])
-      expect(standing(state, 'b1')).toEqual([6, 6, 2])
-      expect(state.routeOrder).toEqual([])
-    },
-  )
+  it('lets the stronger hero win, take the tile, and tells both players the losses', () => {
+    const { state, messages } = resolve(
+      challenge(withMilitia(field, { a1: 10, b1: 1 })),
+    )
+    expect(state.battle).toBeNull()
+    expect(standing(state, 'a1')).toEqual([6, 6, 10])
+    expect(state.heroes.b1?.status).toBe('defeated')
+    expect(state.routeOrder).toEqual([])
+    expect(messages).toEqual([
+      {
+        playerId: 'a',
+        message: {
+          type: 'battle.ended',
+          battleId: 'created-id',
+          winner: 'attacker',
+          reason: 'annihilation',
+          ownLosses: [],
+          enemyLosses: lost(1),
+        },
+      },
+      {
+        playerId: 'b',
+        message: {
+          type: 'battle.ended',
+          battleId: 'created-id',
+          winner: 'attacker',
+          reason: 'annihilation',
+          ownLosses: lost(1),
+          enemyLosses: [],
+        },
+      },
+    ])
+  })
 
-  it('stops the route of the defender, but no other', () => {
+  it('lets the weaker hero fall and the winner stay on its tile', () => {
+    const { state, messages } = resolve(
+      challenge(withMilitia(field, { a1: 1, b1: 10 })),
+    )
+    expect(state.heroes.a1?.status).toBe('defeated')
+    expect(standing(state, 'b1')).toEqual([6, 6, 10])
+    expect(outcomesFor(messages, 'a')).toEqual(['loss'])
+    expect(outcomesFor(messages, 'b')).toEqual(['win'])
+  })
+
+  it('stops the route of a defender that is attacked, but no other', () => {
     const start = withMilitia(
       drawMatch({
         map: mapWith(),
@@ -183,7 +209,7 @@ describe('a fight between two heroes', () => {
       path([10, 9], [11, 9]),
     )
     const { state } = tick(walk)
-    expect(standing(state, 'b1')).toEqual([6, 6, 2])
+    expect(state.battle).not.toBeNull()
     expect(state.heroes.b1?.activePath).toBeNull()
     expect(state.heroes.b2).toMatchObject({
       position: { x: 10, y: 9 },
@@ -201,24 +227,58 @@ describe('a fight between two heroes', () => {
     const both = (state: GameState) =>
       tick(move(move(state, 'a1', target), 'a2', target))
 
-    it('lets the second attacker meet a weakened defender', () => {
+    it('queues the second attacker behind the running battle', () => {
       const { state, messages } = both(
-        withMilitia(crowd, { a1: 5, b1: 8, a2: 5 }),
+        withMilitia(crowd, { a1: 4, b1: 10, a2: 4 }),
       )
-      expect(standing(state, 'a1')).toBeNull()
-      expect(standing(state, 'b1')).toBeNull()
-      expect(standing(state, 'a2')).toEqual([5, 5, 2])
-      expect(messages).toHaveLength(4)
+      expect(state.battle).not.toBeNull()
+      expect(state.battleQueue).toEqual([
+        {
+          id: 'created-id',
+          attackerPlayerId: 'a',
+          attackerHeroId: 'a2',
+          target: { kind: 'hero', heroId: 'b1' },
+        },
+      ])
+      expect(state.heroes.a2).toMatchObject({
+        status: 'active',
+        movementRemaining: 7,
+        activePath: null,
+      })
+      expect(messages).toEqual([])
     })
 
-    it('stops the second hero behind an ally that has won', () => {
-      const { state, messages } = both(
-        withMilitia(crowd, { a1: 5, b1: 3, a2: 5 }),
+    it('lets the queued attacker fight the survivor when the first battle ends', () => {
+      const { state, messages } = resolve(
+        both(withMilitia(crowd, { a1: 1, b1: 10, a2: 4 })),
       )
-      expect(standing(state, 'a1')).toEqual([5, 5, 3])
-      expect(standing(state, 'a2')).toEqual([6, 5, 5])
-      expect(state.heroes.a2?.movementRemaining).toBe(8)
-      expect(messages).toHaveLength(2)
+      expect(state.battle).toBeNull()
+      expect(state.battleQueue).toEqual([])
+      expect(state.heroes.a1?.status).toBe('defeated')
+      expect(messages).toHaveLength(4)
+      expect(outcomesFor(messages, 'a')).toHaveLength(2)
+    })
+
+    it('drops the queued attack when the target fell first', () => {
+      const { state, messages } = resolve(
+        both(withMilitia(crowd, { a1: 10, b1: 1, a2: 4 })),
+      )
+      expect(state.battle).toBeNull()
+      expect(state.battleQueue).toEqual([])
+      expect(standing(state, 'a1')).toEqual([5, 5, 10])
+      expect(state.heroes.a2).toMatchObject({
+        status: 'active',
+        position: { x: 6, y: 5 },
+      })
+      expect(messages).toHaveLength(3)
+      expect(
+        messages.filter(({ message }) => message.type === 'battle.dropped'),
+      ).toEqual([
+        {
+          playerId: 'a',
+          message: { type: 'battle.dropped', reason: 'targetGone' },
+        },
+      ])
     })
   })
 })
@@ -350,7 +410,7 @@ describe('dropped items', () => {
       'a1',
       { inventory: winnerItems },
     )
-    return advance(move(start, 'a1', path([6, 6])))
+    return fought(move(start, 'a1', path([6, 6])))
   }
 
   it('fall around the tile before the winner enters and takes one', () => {
@@ -389,7 +449,7 @@ describe('dropped items', () => {
     const start = withHero(withMilitia(field, { a1: 1, b1: 9 }), 'a1', {
       inventory,
     })
-    const state = advance(move(start, 'a1', path([6, 6])))
+    const state = fought(move(start, 'a1', path([6, 6])))
     expect(itemsOnMap(state)).toEqual({ i1: '5,5', i2: '4,4', i3: '5,4' })
   })
 
@@ -401,7 +461,7 @@ describe('dropped items', () => {
     const start = withHero(withMilitia(field, { a1: 9, b1: 1 }), 'b1', {
       inventory,
     })
-    const state = advance(move(start, 'a1', path([1, 1])))
+    const state = fought(move(start, 'a1', path([1, 1])))
     expect(itemsOnMap(state)).toEqual({})
     expect(state.heroes.a1?.inventory).toEqual([])
   })
@@ -430,123 +490,87 @@ describe('an attack on a town', () => {
     return deepFreeze({ ...start, towns: { ...start.towns, 'town-b': town } })
   }
   const strike = (state: GameState) =>
-    tick(move(state, 'a1', path([13, 13], [12, 13])))
+    resolve(tick(move(state, 'a1', path([13, 13], [12, 13]))))
 
   /**
-   * Attacker, hero on the tile, garrison; outcomes of the stages; and what is
-   * left of the attacker, the hero, and the garrison.
+   * Attacker, hero on the tile, garrison; the outcome of each battle for the
+   * attacker; and whether the town falls.
    */
   const cases: [
     number,
     number | null,
     number,
-    CombatResolvedMessage['outcome'][],
-    number | null,
-    number | null,
-    number,
+    ('win' | 'loss')[],
     'captured' | 'held',
   ][] = [
-    [5, null, 3, ['win'], 3, null, 0, 'captured'],
-    [5, null, 0, [], 5, null, 0, 'captured'],
-    [4, null, 4, ['draw'], 2, null, 2, 'held'],
-    [1, null, 1, ['draw'], 0, null, 0, 'held'],
-    [3, null, 5, ['loss'], null, null, 3, 'held'],
-    [0, null, 0, ['draw'], 0, null, 0, 'held'],
-    [0, null, 1, ['loss'], null, null, 1, 'held'],
-    [10, 5, 3, ['win', 'win'], 4, null, 0, 'captured'],
-    [10, 5, 6, ['win', 'draw'], 3, null, 3, 'held'],
-    [10, 5, 8, ['win', 'loss'], null, null, 4, 'held'],
-    [10, 5, 0, ['win'], 6, null, 0, 'captured'],
-    [1, 0, 0, ['win'], 1, null, 0, 'captured'],
-    [4, 4, 0, ['draw'], 2, 2, 0, 'held'],
-    [4, 4, 1, ['draw'], 2, 2, 1, 'held'],
-    [0, 0, 3, ['draw'], 0, 0, 3, 'held'],
-    [3, 5, 3, ['loss'], null, 3, 3, 'held'],
+    [10, null, 3, ['win'], 'captured'],
+    [1, null, 5, ['loss'], 'held'],
+    [10, 5, 3, ['win', 'win'], 'captured'],
+    [1, 5, 6, ['loss'], 'held'],
+    [10, 5, 0, ['win'], 'captured'],
+    [5, null, 0, [], 'captured'],
   ]
 
   it.each(cases)(
     '%i against hero %s and garrison %i: %j',
-    (attacking, defending, garrison, outcomes, left, heroLeft, held, end) => {
-      const update = strike(siege(attacking, defending, garrison))
-      const { state } = update
-      const place = end === 'captured' ? [13, 13] : [12, 12]
-      expect(standing(state, 'a1')).toEqual(
-        left === null ? null : [...place, left],
-      )
-      if (left !== null) {
+    (attacking, defending, garrison, outcomes, end) => {
+      const { state, messages } = strike(siege(attacking, defending, garrison))
+      if (end === 'captured') {
         expect(state.heroes.a1).toMatchObject({
-          movementRemaining: 7,
-          activePath: null,
+          status: 'active',
+          position: { x: 13, y: 13 },
         })
+        expect(state.phase).toBe('ended')
+        expect(state.result).toEqual({ winnerId: 'a', reason: 'town' })
+      } else {
+        expect(state.heroes.a1?.status).toBe('defeated')
+        expect(state.phase).toBe('active')
+        expect(state.result).toBeNull()
       }
-      if (defending !== null) {
-        expect(standing(state, 'b1')).toEqual(
-          heroLeft === null ? null : [13, 13, heroLeft],
-        )
-      }
-      expect(countUnits(state.towns['town-b']!.garrison)).toBe(held)
-      expect(state.phase).toBe(end === 'captured' ? 'ended' : 'active')
-      expect(state.result).toEqual(
-        end === 'captured' ? { winnerId: 'a', reason: 'town' } : null,
-      )
-      expect(outcomesOf(messagesTo(update, 'a'))).toEqual(outcomes)
-      expect(outcomesOf(messagesTo(update, 'b'))).toEqual(
+      expect(outcomesFor(messages, 'a')).toEqual(outcomes)
+      expect(outcomesFor(messages, 'b')).toEqual(
         outcomes.map((outcome) => opposite[outcome]),
       )
     },
   )
 
-  it('drops the items of both heroes when the garrison wins', () => {
+  it('drops the items of a defeated attacker around its own tile', () => {
     const start = withHero(
-      withHero(siege(10, 5, 8), 'a1', { inventory: ['i1'] }),
+      withHero(siege(1, 5, 6), 'a1', { inventory: ['i1'] }),
       'b1',
-      { inventory: ['i2', 'i3'] },
+      { inventory: ['i2'] },
     )
     const { state } = strike(start)
-    // The defender falls first, while the attacker still holds 12,12.
-    expect(itemsOnMap(state)).toEqual({
-      i2: '13,12',
-      i3: '12,13',
-      i1: '12,12',
-    })
+    expect(state.heroes.a1?.status).toBe('defeated')
+    expect(state.heroes.b1?.inventory).toEqual(['i2'])
+    expect(itemsOnMap(state)).toEqual({ i1: '12,12' })
   })
 
-  it('gives both stages their own id, shared by both players', () => {
+  it('gives each battle its own id, shared by both players', () => {
     let ids = 0
     const counting = { ...rules, createId: () => `fight-${++ids}` }
-    const start = move(siege(10, 5, 3), 'a1', path([13, 13]))
-    const { messages } = tick(start, counting)
-    expect(
-      messages.map(({ playerId, message }) => [playerId, message.combatId]),
-    ).toEqual([
-      ['a', 'fight-1'],
-      ['b', 'fight-1'],
-      ['a', 'fight-2'],
-      ['b', 'fight-2'],
-    ])
+    const started = tick(move(siege(10, 5, 3), 'a1', path([13, 13])), counting)
+    const played = playBattles(started.state, counting)
+    const battleIds = (playerId: string) =>
+      [...started.messages, ...played.messages]
+        .filter((message) => message.playerId === playerId)
+        .flatMap(({ message }) =>
+          message.type === 'battle.ended' ? [message.battleId] : [],
+        )
+    expect(battleIds('a')).toHaveLength(2)
+    expect(new Set(battleIds('a')).size).toBe(2)
+    expect(battleIds('b')).toEqual(battleIds('a'))
   })
 
-  it('tells the owner nothing about an army that no hero saw', () => {
-    const [unseen] = messagesTo(strike(siege(4, null, 4)), 'b')
-    expect(unseen).toEqual({
-      type: 'combat.resolved',
-      combatId: 'created-id',
-      outcome: 'draw',
-      winnerId: null,
-      ownLosses: lost(2),
-      continuation: 'stopped',
+  it('tells both players the losses of both sides at the end of the battle', () => {
+    const { messages } = strike(siege(10, null, 3))
+    const forA = messages.find((message) => message.playerId === 'a')?.message
+    const forB = messages.find((message) => message.playerId === 'b')?.message
+    expect(forA).toMatchObject({ type: 'battle.ended', enemyLosses: lost(3) })
+    expect(forB).toMatchObject({ type: 'battle.ended', ownLosses: lost(3) })
+    expect(forA).toMatchObject({
+      ownLosses: forB?.type === 'battle.ended' ? forB.enemyLosses : undefined,
     })
-    const watched = siege(4, null, 4, { b2: [8, 12] })
-    expect(messagesTo(strike(watched), 'b')[0]?.enemyLosses).toEqual(lost(2))
-    expect(messagesTo(strike(watched), 'a')[0]?.enemyLosses).toEqual(lost(2))
-  })
-
-  it('judges the sight of the owner anew after its hero has fallen', () => {
-    const lossesSeen = (state: GameState) =>
-      messagesTo(strike(state), 'b').map(({ enemyLosses }) => enemyLosses)
-    expect(lossesSeen(siege(10, 5, 6))).toEqual([lost(4), undefined])
-    const watched = siege(10, 5, 6, { b2: [8, 12] })
-    expect(lossesSeen(watched)).toEqual([lost(4), lost(3)])
   })
 })
 
@@ -555,7 +579,7 @@ describe('after a defeat', () => {
     map: mapWith(),
     heroes: { a1: [5, 5], b1: [6, 6] },
   })
-  const defeated = advance(
+  const defeated = fought(
     move(withMilitia(field, { a1: 1, b1: 9 }), 'a1', path([6, 6])),
   )
   const buyBack = (state: GameState) =>
@@ -593,5 +617,107 @@ describe('after a defeat', () => {
     expect(JSON.stringify(projectPlayer(buyBack(defeated), 'b', rules))).toBe(
       JSON.stringify(projectPlayer(defeated, 'b', rules)),
     )
+  })
+})
+
+describe('a running battle holds its heroes, its town and the turn', () => {
+  const field = drawMatch({
+    map: mapWith(),
+    heroes: { a1: [12, 12], b2: [1, 13] },
+  })
+  /** The step onto the garrisoned town starts the siege; nothing is resolved yet. */
+  const siegeOf = (attacking: number, garrison: number): GameState => {
+    const start = withMilitia(field, { a1: attacking })
+    const garrisoned = deepFreeze({
+      ...start,
+      towns: {
+        ...start.towns,
+        'town-b': { ...start.towns['town-b']!, garrison: militia(garrison) },
+      },
+    })
+    return tick(move(garrisoned, 'a1', path([13, 13]))).state
+  }
+  const sieged = siegeOf(10, 3)
+
+  it('starts the siege', () => {
+    expect(sieged.battle).toMatchObject({
+      status: 'active',
+      defender: { kind: 'town', townId: 'town-b' },
+    })
+  })
+
+  it('refuses to recruit in the town under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      {
+        type: 'town.recruit',
+        townId: 'town-b',
+        unitTypeId: 'militia',
+        count: 1,
+      },
+      rules,
+    )
+    expect(result).toEqual({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This town is under siege',
+      },
+    })
+  })
+
+  it('refuses to exchange units with the garrison under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      {
+        type: 'army.exchange',
+        source: { kind: 'townGarrison', townId: 'town-b' },
+        target: { kind: 'hero', heroId: 'b2' },
+        units: [
+          { unitTypeId: 'militia', count: 1, direction: 'sourceToTarget' },
+        ],
+        items: [],
+      },
+      rules,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.violation.code).toBe('ILLEGAL_ACTION')
+  })
+
+  it('refuses to buy back a hero that is in the battle', () => {
+    const result = executeCommand(
+      sieged,
+      'a',
+      { type: 'hero.buyBack', townId: 'town-a', heroId: 'a1' },
+      rules,
+    )
+    expect(result.ok).toBe(false)
+    expect(result.ok ? '' : result.violation.code).toBe('ILLEGAL_ACTION')
+  })
+
+  it('keeps the turn open while the battle runs, and changes it when the battle ends', () => {
+    // A lost siege, so that the match goes on: a capture would end it.
+    const readied = ready(ready(siegeOf(1, 5), 'a'), 'b')
+    expect(readied.battle).not.toBeNull()
+    expect(readied.turns.turn).toBe(1)
+
+    const played = playBattles(readied, rules)
+    expect(played.state.battle).toBeNull()
+    expect(played.state.phase).toBe('active')
+    expect(played.state.turns.turn).toBe(2)
+  })
+
+  it('ends the match for the other player when one surrenders', () => {
+    const state = execute(sieged, 'b', { type: 'match.surrender' })
+    expect(state.phase).toBe('ended')
+    expect(state.result).toEqual({ winnerId: 'a', reason: 'surrender' })
+  })
+
+  it('ends the match without a winner when a player disconnects', () => {
+    const state = endByDisconnect(sieged)
+    expect(state.phase).toBe('ended')
+    expect(state.result).toEqual({ winnerId: null, reason: 'disconnect' })
   })
 })

@@ -45,6 +45,7 @@ export interface GameControls {
   returnToLobby(): void
   dismissRejection(): void
   dismissCombat(): void
+  dismissBattleResult(): void
 }
 
 export interface GameClientOptions {
@@ -154,6 +155,10 @@ export class GameClient implements GameControls {
     this.#store.dispatch({ type: 'combatDismissed' })
   }
 
+  dismissBattleResult(): void {
+    this.#store.dispatch({ type: 'battleResultDismissed' })
+  }
+
   #joinAfresh(): void {
     this.#store.dispatch({ type: 'connecting', resuming: false })
     void this.#pursue({ kind: 'join', seatFreeAt: 0, former: null })
@@ -220,6 +225,15 @@ export class GameClient implements GameControls {
         return
       case 'combat.resolved':
         this.#store.dispatch({ type: 'combatResolved', combat: message })
+        return
+      case 'battle.ended':
+        this.#store.dispatch({ type: 'battleEnded', battle: message })
+        return
+      case 'battle.dropped':
+        this.#store.dispatch({
+          type: 'battleDropped',
+          reason: message.reason,
+        })
         return
       case 'match.ended':
         this.#store.dispatch({ type: 'matchEnded', result: message.result })

@@ -72,15 +72,27 @@ function growthAfter(state: GameState, unitTypeId: string): number {
 
 /** Losses as reported; those of neutral units are known from the attacker. */
 function lossesIn(messages: PrivateMessage[], unitTypeId: string): number {
+  // A battle reports the losses of both sides; the attacker's copy carries them once.
+  const battles = messages.flatMap(({ playerId, message }) =>
+    message.type === 'battle.ended' && playerId === 'a'
+      ? [message.ownLosses, message.enemyLosses]
+      : [],
+  )
+  const combat = messages.flatMap(({ message }) =>
+    message.type === 'combat.resolved' ? [message] : [],
+  )
   const reportsOf = (combatId: string) =>
-    messages.filter(({ message }) => message.combatId === combatId).length
-  return messages
-    .flatMap(({ message }) =>
-      reportsOf(message.combatId) === 1
-        ? [message.ownLosses, message.enemyLosses ?? []]
-        : [message.ownLosses],
-    )
-    .reduce((sum, stacks) => sum + countOf({ stacks }, unitTypeId), 0)
+    combat.filter((message) => message.combatId === combatId).length
+  return (
+    combat
+      .flatMap((message) =>
+        reportsOf(message.combatId) === 1
+          ? [message.ownLosses, message.enemyLosses ?? []]
+          : [message.ownLosses],
+      )
+      .reduce((sum, stacks) => sum + countOf({ stacks }, unitTypeId), 0) +
+    battles.reduce((sum, stacks) => sum + countOf({ stacks }, unitTypeId), 0)
+  )
 }
 
 function totalOf(state: GameState, resource: ResourceType): number {
@@ -157,6 +169,12 @@ function checkStep(
   }
 }
 
+/** The outcome for the attacker, which is always player a. */
+function outcomeOfBattle(winner: 'attacker' | 'defender' | null): string {
+  if (winner === 'attacker') return 'win'
+  return winner === 'defender' ? 'loss' : 'draw'
+}
+
 function count(counts: Map<string, number>, key: string): void {
   counts.set(key, (counts.get(key) ?? 0) + 1)
 }
@@ -172,17 +190,26 @@ it(
     const exchangedItems = new Set<string>()
     let duels = 0
     let collected = 0
-    for (let seed = 1; seed <= 25; seed += 1) {
+    for (let seed = 1; seed <= 60; seed += 1) {
       const random = createRandom(seed)
       let state = start
-      for (let round = 0; round < 600 && state.phase === 'active'; round += 1) {
+      for (
+        let round = 0;
+        round < 1500 && state.phase === 'active';
+        round += 1
+      ) {
         const before = state
         if (random.integer(0, 2) === 0) {
           const update = tick(state, rules)
           state = update.state
           checkStep(before, state, [], update.messages)
-          for (const { message } of update.messages) {
-            count(outcomes, message.outcome)
+          for (const { playerId, message } of update.messages) {
+            if (message.type === 'combat.resolved') {
+              count(outcomes, message.outcome)
+            }
+            if (message.type === 'battle.ended' && playerId === 'a') {
+              count(outcomes, outcomeOfBattle(message.winner))
+            }
           }
           if (update.messages.length > 1) duels += 1
         } else {
@@ -218,10 +245,15 @@ it(
     expect(accepted.get('army.exchange')).toBeGreaterThan(40)
     expect(exchangedItems.size).toBeGreaterThan(2)
     expect(collected).toBeGreaterThan(20)
-    for (const outcome of ['win', 'loss', 'draw']) {
+    for (const outcome of ['win', 'loss']) {
       expect(outcomes.get(outcome), outcome).toBeGreaterThan(5)
     }
+    // A battle is a draw only at the round limit, so draws are rare here;
+    // the battle rules test them directly.
+    expect(outcomes.get('draw')).toBeGreaterThan(0)
     expect(duels).toBeGreaterThan(10)
-    expect(endings.get('town')).toBeGreaterThan(2)
+    // A capture now needs a battle against the garrison, which a random walk
+    // rarely wins; the match tests cover captures directly.
+    expect(endings.get('town')).toBeGreaterThan(0)
   },
 )

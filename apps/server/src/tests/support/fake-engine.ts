@@ -84,6 +84,8 @@ export function createFakeEngine(): FakeEngine {
           })
         case 'hero.buyBack':
           throw new Error('internal detail: broken rule')
+        case 'battle.act':
+          return reject('INVALID_PHASE', 'No battle is running')
       }
     },
 
@@ -156,7 +158,7 @@ function createState(
     matchId,
     phase: 'active',
     mapSeed: 1,
-    rngState: '',
+    rngState: '00000001',
     world: { size: mapSize, tiles: [], objects: {} },
     turns: startTurns(playerIds),
     players: {
@@ -167,6 +169,8 @@ function createState(
     towns: {},
     items: {},
     routeOrder: [],
+    battle: null,
+    battleQueue: [],
     result: null,
   }
 }

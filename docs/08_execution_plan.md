@@ -2,12 +2,12 @@
 
 **Purpose:** turn `05_implementation_plan.md` into ordered work packages that an orchestrating agent can delegate and verify.  
 **Used by:** `09_implementation_agent_prompt.md`.  
-**Status:** the project owner approved all decisions in section 1 on 2026-12-24.  
+**Status:** the project owner approved the decisions in sections 1.1 and 1.2 on 2026-12-24, and the battle values in section 1.3 on 2026-12-25.  
 **Precedence:** the decisions in section 1 come first, then document 05, then document 06. Document 05 already includes the decisions; the balance values are only here.
 
 ## 1. Decisions
 
-These decisions are approved. The rows marked **protocol** affect the contracts, which document 05 already reflects.
+All sections are approved. The rows marked **protocol** affect the contracts, which document 05 already reflects.
 
 ### 1.1 Rules
 
@@ -20,14 +20,14 @@ These decisions are approved. The rows marked **protocol** affect the contracts,
 | D5  | What if a route is longer than the remaining movement?           | The hero walks as far as the points allow. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects a second one with `ILLEGAL_ACTION`.                                                                                                                       |
 | D6  | Who may exchange, and at what cost?                              | Two of the player's heroes on adjacent tiles (including diagonals), or a hero standing on its own town. It costs no movement. Neither side may have an active route.                                                                                                                          |
 | D7  | `UnitTransfer` has no direction                                  | Add `direction: 'sourceToTarget' \| 'targetToSource'`, as in `ItemTransfer` (**protocol**).                                                                                                                                                                                                   |
-| D8  | Where does the attacker stand after combat?                      | The attacking step always costs its movement point. An attacker that wins enters the tile and stops. On a draw it stays where it was. A defeated hero leaves the board.                                                                                                                       |
+| D8  | Where does the attacker stand after combat?                      | The attacking step always costs its movement point. An attacker that wins enters the tile and stops. On a draw it stays where it was. A defeated hero leaves the board. Between players, the battle decides the outcome first (section 1.3); the consequences here still apply.               |
 | D9  | Where do dropped items go?                                       | One per tile, starting with the tile where the hero stood, then the nearest tiles that are passable and have no object or other hero. Ties break by row, then column. Items without a tile are destroyed. Items drop before a winning attacker enters, so it can pick one up.                 |
-| D10 | What if a hero defends the town tile?                            | The attacker fights the hero first, then the garrison with its survivors. Both happen in one step. Capture requires winning both and having at least one unit left. A draw at either stage ends the attack.                                                                                   |
+| D10 | What if a hero defends the town tile?                            | The attacker fights the hero first, then the garrison with its survivors. Both happen in one step. Capture requires winning both and having at least one unit left. A draw at either stage ends the attack. Between players, each stage is a battle (section 1.3).                            |
 | D11 | Can a hero without units fight?                                  | Its strength is zero. It loses to anything stronger, and draws with another empty army without effect. It cannot capture an empty town; the step is stopped.                                                                                                                                  |
 | D12 | Does the match pause during a disconnect?                        | No. The connected player can keep acting and accepted routes finish. The turn cannot end unless the missing player was already ready. After 60 seconds, the match is a draw.                                                                                                                  |
 | D13 | When exactly does the turn change?                               | When both players are ready and no route is active. Ready cannot be withdrawn during a match. The first turn grants no income. The turn-limit result is calculated when the last turn ends.                                                                                                   |
 | D14 | Which end condition wins if several occur together?              | The first one processed. `ended` is final, and later conditions are ignored.                                                                                                                                                                                                                  |
-| D15 | Shared `phase: 'combat'` reveals the opponent's hidden battles   | Combat resolves within one server step, and `combat` never appears in synchronized state (**protocol**). Participants learn about it from `combat.resolved`.                                                                                                                                  |
+| D15 | Shared `phase: 'combat'` reveals the opponent's hidden battles   | Combat resolves within one server step, and `combat` never appears in synchronized state (**protocol**). Participants learn about it from `combat.resolved`. Battles between players are the exception: they last several steps and reach only their two participants (section 1.3).          |
 | D16 | The lobby and HUD need the opponent's readiness and connection   | Add `seats: { seat, connected, ready }[]` to `PublicRoomState` (**protocol**). `playerView` is absent until a match starts.                                                                                                                                                                   |
 | D17 | What happens to a seat when a player leaves the lobby?           | It is released at once. Resume tokens matter only during a match.                                                                                                                                                                                                                             |
 | D18 | `MatchResult.reason` has both `draw` and causes that end in draw | Remove `'draw'` from `reason` (**protocol**). `winnerId: null` means a draw, and `reason` states the cause.                                                                                                                                                                                   |
@@ -57,14 +57,38 @@ All values live in one validated server configuration. They are a starting point
 | Town placement          | Random within opposite 5 × 5 corners; objects divided evenly between the two map halves |
 | Map generation          | Up to 50 seeds, then an explicit error                                                  |
 
-**Combat formula.** Army strength is the sum of `count × unit strength`.
+**Combat formula (neutral fights only).** Army strength is the sum of `count × unit strength`.
 
 - The stronger side wins and the weaker side loses everything.
 - The winner loses `floor(count × 0.8 × weaker / stronger)` from each stack. It therefore always keeps at least one unit.
 - On equal strength, each side loses `ceil(count × 0.5)` from each stack. No hero is defeated, no reward is granted, and no town is captured.
-- The same formula applies to heroes, garrisons, camp guards, and neutral groups. Units lost by a surviving defender stay lost.
+- The same formula applies to heroes, garrisons, camp guards, and neutral groups. Units lost by a surviving defender stay lost. Fights between players do not use this formula since feature 001-tactical-combat; see section 1.3.
 
 **Known consequence.** Document 05 scores the turn limit as Gold + Wood + number of units. Because every unit costs at least 2 Gold, recruiting lowers a player's score, so hoarding pays off in a match that reaches the limit. This plan keeps the rule; reconsider it after the first playtest.
+
+### 1.3 Tactical battles (feature 001-tactical-combat)
+
+Source: `specs/001-tactical-combat/spec.md`. These rules replace automatic resolution for fights between players. Camps and neutral groups keep the combat formula in section 1.2.
+
+**Approved by the project owner.** The battle unit values and battle settings below were approved (`plan.md` open decision 1, task T044). The values live in the `battle` block of `apps/server/src/config/balance.ts`.
+
+| Unit    | Attack | Health | Damage | Defense | Speed | Initiative | Range |
+| ------- | ------ | ------ | ------ | ------- | ----- | ---------- | ----- |
+| Militia | melee  | 10     | 2      | 1       | 3     | 1          | —     |
+| Archer  | ranged | 8      | 3      | 1       | 2     | 2          | 4     |
+| Knight  | melee  | 30     | 8      | 4       | 4     | 4          | —     |
+
+Other battle settings: 8 × 8 hexes; about 15% of hexes impassable; Defend adds +1 defense; 10% of strikes miss; 10% are critical hits for 150% damage; round limit 30; up to 50 obstacle layouts are tried before the attack is refused.
+
+Rules in short:
+
+- Each army has one stack per unit type. Initiative runs from level 5 down to 0, and each stack acts once per round.
+- Only one battle runs at a time. A further attack waits and starts when the running battle ends. The turn cannot end while a battle runs or waits.
+- The heroes in a battle and a besieged town are locked. The world map keeps running for everything else.
+- Each side sees the battlefield and the stacks in its battle, and nothing else about the opponent (decision D15).
+- A surviving melee stack strikes back once per round. Ranged stacks shoot without moving and draw no strike back.
+- Both players see the winner and the losses at the end.
+- The consequences in D8 and D10 still apply after a battle.
 
 ## 2. Technical design to commit first
 

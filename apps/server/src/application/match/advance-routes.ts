@@ -1,6 +1,7 @@
 import type { Coord, Hero } from '@heroes/shared'
 import { checkStep } from '../../modules/world/index.js'
 import { attack, isHostile } from './attack.js'
+import { tickBattle } from '../battle/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
 import { enterTile } from './enter-tile.js'
 import type { GameState } from './game-state.js'
@@ -27,7 +28,9 @@ export function advanceRoutes(
     current = update.state
     messages.push(...update.messages)
   }
-  return { state: changeTurnWhenDone(current, rules), messages }
+  const battle = tickBattle(current, rules)
+  messages.push(...battle.messages)
+  return { state: changeTurnWhenDone(battle.state, rules), messages }
 }
 
 function takeStep(

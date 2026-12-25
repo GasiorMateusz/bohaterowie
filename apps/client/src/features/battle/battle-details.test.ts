@@ -1,0 +1,117 @@
+import type { BattleStackView } from '@heroes/shared'
+import { describe, expect, it } from 'vitest'
+import {
+  describeUnitDetails,
+  type UnitBattleBalance,
+  type UnitBattleBalanceOf,
+} from './battle-details.js'
+
+const militiaBalance: UnitBattleBalance = {
+  health: 10,
+  damageStrength: 2,
+  defense: 1,
+  speed: 4,
+  initiative: 3,
+  attackType: 'melee',
+}
+
+const archerBalance: UnitBattleBalance = {
+  health: 8,
+  damageStrength: 3,
+  defense: 0,
+  speed: 3,
+  initiative: 2,
+  attackType: 'ranged',
+  range: 5,
+}
+
+const balances: Record<string, UnitBattleBalance> = {
+  militia: militiaBalance,
+  archer: archerBalance,
+}
+
+const balanceOf: UnitBattleBalanceOf = (unitTypeId) => balances[unitTypeId]
+
+function stack(overrides: Partial<BattleStackView> = {}): BattleStackView {
+  return {
+    id: 'B',
+    side: 'defender',
+    unitTypeId: 'militia',
+    count: 3,
+    health: 23,
+    position: { x: 3, y: 1 },
+    hasActed: false,
+    isDefending: false,
+    ...overrides,
+  }
+}
+
+function rowsOf(details: ReturnType<typeof describeUnitDetails>) {
+  return Object.fromEntries(
+    details.rows.map(({ label, value }) => [label, value]),
+  )
+}
+
+describe('describing the details of a unit', () => {
+  it('names the unit and whose it is for the viewer', () => {
+    const own = describeUnitDetails(
+      stack({ side: 'attacker' }),
+      'attacker',
+      balanceOf,
+    )
+    const enemy = describeUnitDetails(stack(), 'attacker', balanceOf)
+    expect(own).toMatchObject({ title: 'Militia', owner: 'Your' })
+    expect(enemy).toMatchObject({ title: 'Militia', owner: 'Enemy' })
+  })
+
+  it('shows the units and the health the stack has left', () => {
+    const details = describeUnitDetails(stack(), 'attacker', balanceOf)
+    expect(rowsOf(details)).toMatchObject({
+      Units: '3',
+      'Health left': '23',
+      'Health per unit': '10',
+    })
+  })
+
+  it('shows the battle stats of the unit type', () => {
+    const rows = rowsOf(describeUnitDetails(stack(), 'attacker', balanceOf))
+    expect(rows).toMatchObject({
+      Damage: '2',
+      Defense: '1',
+      Speed: '4',
+      Initiative: '3',
+      Attack: 'Melee',
+    })
+  })
+
+  it('names the range of a ranged unit', () => {
+    const details = describeUnitDetails(
+      stack({ unitTypeId: 'archer' }),
+      'attacker',
+      balanceOf,
+    )
+    expect(rowsOf(details).Attack).toBe('Ranged, range 5')
+  })
+
+  it('says whether the stack is defending, has acted, or is ready', () => {
+    const status = (overrides: Partial<BattleStackView>) =>
+      rowsOf(describeUnitDetails(stack(overrides), 'attacker', balanceOf))
+        .Status
+    expect(status({})).toBe('Ready')
+    expect(status({ hasActed: true })).toBe('Has acted this level')
+    expect(status({ isDefending: true, hasActed: true })).toBe('Defending')
+  })
+
+  it('keeps the health and the count when the unit has no balance', () => {
+    const details = describeUnitDetails(
+      stack({ unitTypeId: 'unknown' }),
+      'attacker',
+      balanceOf,
+    )
+    expect(details.rows.map(({ label }) => label)).toEqual([
+      'Units',
+      'Health left',
+      'Status',
+    ])
+  })
+})

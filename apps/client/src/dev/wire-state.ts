@@ -18,6 +18,7 @@ export function encodeView(view: PlayerView): WirePlayerView {
     ownPlayer: JSON.stringify(view.ownPlayer),
     visibleEnemies: JSON.stringify(view.visibleEnemies),
     result: view.result === undefined ? '' : JSON.stringify(view.result),
+    battle: view.battle === undefined ? '' : JSON.stringify(view.battle),
   }
 }
 

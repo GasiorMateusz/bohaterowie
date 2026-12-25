@@ -271,12 +271,23 @@ export interface LocalSession {
 - A route longer than the remaining movement ends when the points run out. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects another with `ILLEGAL_ACTION` (D5).
 - Accepting a route checks only what the player knows. An undiscovered obstacle stops the hero when the step is attempted (D4).
 - A step blocked by an obstacle or an allied hero stops the route and costs no movement.
-- Any attempt to enter a tile occupied by an enemy hero starts combat. Heroes never swap places or pass through each other.
-- Combat stops the routes of its participants only; other routes continue.
+- Any attempt to enter a tile occupied by an enemy hero starts combat. Between players this is a tactical battle (see below). Heroes never swap places or pass through each other.
+- Combat stops the routes of its participants only; other routes continue. A running battle also locks its heroes and a besieged town.
+
+### Tactical battles (between players)
+
+- Fights between two heroes, and between a hero and a town garrison, are played on a hex battlefield: 8 × 8 by default, with impassable hexes. Camps and neutral groups keep automatic resolution.
+- Only one battle runs at a time. A further attack waits and starts when the running battle ends. The turn does not end while a battle runs or waits.
+- Each round goes through initiative levels 5 to 0. Each stack acts once per round: move, attack, shoot, wait or defend. Defend adds +1 defense until the stack's next activation.
+- A melee stack that survives an attack strikes back once per round. Ranged stacks shoot without moving and draw no strike back.
+- Both players see the battlefield and the stacks in the battle, and nothing else about the opponent. A player confirms a move or attack before it is sent.
+- Either player may retreat with any unit that can act. The battle ends at once; the other side wins, and the retreating hero is defeated as in any defeat. A hero that stands in a town cannot retreat, on either side. A town garrison cannot retreat.
+- The battle ends when one side has no units left or at the round limit (30). Both players see the winner and the losses.
+- The unit values are proposals until the owner approves them (section 1.3 of `08_execution_plan.md`). The game rules are in `specs/001-tactical-combat/spec.md`.
 
 ### Combat and items
 
-- An attacking step costs its movement point. A winning attacker enters the tile and stops; on a draw, it stays where it was (D8).
+- An attacking step costs its movement point. A winning attacker enters the tile and stops; on a draw, it stays where it was (D8). Between players, the battle decides the outcome first; these consequences apply after it.
 - A hero without units has zero strength. It draws with another empty army without effect and cannot capture an empty town (D11).
 - If a hero defends the town tile, the attacker fights that hero first and then the garrison with its survivors, in one step. Capture requires winning both with at least one unit left (D10).
 - A defeated hero's items drop one per tile, starting with the hero's own tile and then the nearest free tiles; items without a tile are destroyed. They drop before a winning attacker enters (D9).
@@ -400,7 +411,7 @@ export interface MatchEndedMessage {
 }
 ```
 
-Combat and match-end messages are delivered privately in a safe projection for the recipient. They must not reveal enemy data outside the player's visibility. If validation fails and the command was based on an older view, the error is `STALE_STATE`; otherwise, it is the specific error. A view version newer than the current one is `INVALID_REQUEST`. A rejected command has no effect, and the full state never appears in the error. The same `requestId` with the same payload does not reapply the effect; using it with a different payload produces `REQUEST_ID_REUSED`.
+Combat and match-end messages are delivered privately in a safe projection for the recipient. Battles between players use `battle.act`, the battle view in `PlayerView`, and `battle.ended` (see `specs/001-tactical-combat/contracts/battle-protocol.md`). `combat.resolved` stays for neutral fights. They must not reveal enemy data outside the player's visibility. If validation fails and the command was based on an older view, the error is `STALE_STATE`; otherwise, it is the specific error. A view version newer than the current one is `INVALID_REQUEST`. A rejected command has no effect, and the full state never appears in the error. The same `requestId` with the same payload does not reapply the effect; using it with a different payload produces `REQUEST_ID_REUSED`.
 
 ### Minimal room contract
 
@@ -464,7 +475,7 @@ Application
 - **Movement preview:** local route and available range; no authoritative UI mutation. Approval occurs on the second tap.
 - **Movement in progress:** server-confirmed position animation; taps do not change the authoritative position.
 - **Exchange / town:** local form changes until approval; closing/canceling does not send a transfer.
-- **Combat:** blocking result modal with a close button; after closing, the map becomes interactive again and the participant's route remains stopped.
+- **Combat:** blocking result modal with a close button; after closing, the map becomes interactive again and the participant's route remains stopped. Battles between players use the battle screen (portrait board with Wait, Defend, Cancel and Confirm) and a battle result modal.
 - **Reconnect:** non-blocking banner with a reconnection attempt and a waiting indicator. The client does not send commands without an active connection. After 60 seconds, it shows the disconnect result and a new lobby.
 - **Match end:** winner/draw, reason, and result; “Return to lobby” button. A new match requires both players to join again and confirm readiness.
 
@@ -482,7 +493,7 @@ Application
 - **HUD:** Gold, Wood, turn/week number, connection status, readiness status, “Ready” button, shortcuts for up to two heroes and the town.
 - **Town panel:** full screen with Garrison, Recruitment, and Heroes tabs; resources are visible in every tab. The Recruitment tab shows the available pool and prices; bought units go to the garrison. The Heroes tab covers hiring and buyback.
 - **Exchange modal:** source and target, unit stacks and items, `+`/`-` controls, local preview of changes, “Approve” and “Cancel” buttons. Approval sends one `army.exchange`.
-- **Combat modal:** winner/draw, losses, and a brief result; blocks map interaction until explicitly closed. Details are visible only within the permissions of `PlayerView`.
+- **Combat modal:** winner/draw, losses, and a brief result; blocks map interaction until explicitly closed. Details are visible only within the permissions of `PlayerView`. Battles between players show the same winner and losses in the battle result modal.
 - **Match-end screen:** winner or draw, reason (town, turn limit, disconnect), numeric result, and return to lobby.
 
 ### Error and pending states

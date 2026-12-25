@@ -1,4 +1,6 @@
 import type {
+  BattleDroppedMessage,
+  BattleEndedMessage,
   ClientCommand,
   CombatResolvedMessage,
   PlayerId,
@@ -18,7 +20,7 @@ export interface MatchRules {
 /** A message for one player; already limited to what that player may know. */
 export interface PrivateMessage {
   playerId: PlayerId
-  message: CombatResolvedMessage
+  message: BattleDroppedMessage | CombatResolvedMessage | BattleEndedMessage
 }
 
 export interface MatchUpdate {

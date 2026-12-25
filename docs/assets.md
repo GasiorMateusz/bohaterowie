@@ -64,6 +64,10 @@ A terrain type can have several variants: `ground.png`, `ground_1.png`, `ground_
 | `neutral.png`    | Neutral army    |
 | `item.png`       | Item / artefact |
 
+## Battle units (`apps/client/public/assets/battle/units/`)
+
+One sprite per unit type and side: `militia`, `archer`, `knight` × `attacker` (blue), `defender` (red). They are `16×20 px` pixel art, drawn at a larger size on the battle board with nearest-neighbour scaling. A unit type without a sprite is drawn as a plain disc.
+
 ## What this mechanism does not cover
 
 - **Movement range, paths and the selection frame** — drawn dynamically as vectors by the game engine.

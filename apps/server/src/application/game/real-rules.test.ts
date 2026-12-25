@@ -1,6 +1,7 @@
 import type { ClientCommand } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { defaultBalance } from '../../config/balance.js'
+import { createArmy } from '../../modules/heroes/index.js'
 import { ManualClock } from '../../kernel/index.js'
 import {
   deepFreeze,
@@ -54,7 +55,18 @@ const field = drawMatch({
   map: ['A.......', ...Array<string>(6).fill('........'), '.......B'],
   heroes: { a1: [6, 6], b1: [1, 6] },
 })
-const beforeCapture = withMilitia(field, { a1: 50 })
+// No garrison, so that the capture is no battle and ends the match at once.
+const beforeCapture = withEmptyGarrison(withMilitia(field, { a1: 50 }))
+
+function withEmptyGarrison(state: GameState): GameState {
+  const towns = Object.fromEntries(
+    Object.entries(state.towns).map(([id, town]) => [
+      id,
+      { ...town, garrison: createArmy({}) },
+    ]),
+  )
+  return deepFreeze({ ...state, towns })
+}
 const capture: ClientCommand = {
   type: 'hero.move',
   heroId: 'a1',
@@ -78,7 +90,7 @@ it('recruits only once for a repeated request', () => {
   expect(game.viewOf(0)?.viewVersion).toBe(2)
 })
 
-it('finishes the route of a disconnected player, with its fight', () => {
+it('finishes the route of a disconnected player and starts the battle, which waits for its commands', () => {
   const { clock, game, send } = play(
     withMilitia(
       drawMatch({
@@ -95,24 +107,15 @@ it('finishes the route of a disconnected player, with its fight', () => {
     clock.advance(stepIntervalMs)
     return game.tick()
   })
-  expect(deliveries).toMatchObject([
-    [],
-    [],
-    [
-      {
-        connectionId: 'b',
-        message: { type: 'combat.resolved', outcome: 'loss', winnerId: 'a' },
-      },
-    ],
-  ])
+  // The hero stops next to the enemy; the battle is not decided by the steps.
+  expect(deliveries).toEqual([[], [], []])
 
   expect(game.admit('a2', { resumeToken: 'token-1' }).ok).toBe(true)
   expect(JSON.parse(game.viewOf(0)?.ownPlayer ?? '').heroes).toMatchObject([
     {
-      position: { x: 5, y: 2 },
+      position: { x: 4, y: 2 },
       activePath: null,
-      // 9 * 0.8 * 3 / 9 = 2.4 are lost.
-      army: { stacks: [{ unitTypeId: 'militia', count: 7 }] },
+      army: { stacks: [{ unitTypeId: 'militia', count: 9 }] },
     },
   ])
 })
@@ -120,7 +123,7 @@ it('finishes the route of a disconnected player, with its fight', () => {
 describe('the end of a match', () => {
   const result = { winnerId: 'a', reason: 'town' }
 
-  it('follows the report of the last fight, once for each player', () => {
+  it('announces a capture once for each player', () => {
     const { clock, game, send } = play(beforeCapture)
     send('a', capture)
     clock.advance(stepIntervalMs)
@@ -130,10 +133,7 @@ describe('the end of a match', () => {
         deliveries
           .filter(({ connectionId }) => connectionId === id)
           .map(({ message }) => message),
-      ).toMatchObject([
-        { type: 'combat.resolved', winnerId: 'a' },
-        { type: 'match.ended', result },
-      ])
+      ).toEqual([{ type: 'match.ended', result }])
     }
     expect(game.phase).toBe('ended')
 

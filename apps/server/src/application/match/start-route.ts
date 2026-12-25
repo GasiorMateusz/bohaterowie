@@ -3,6 +3,7 @@ import { accept, reject, type Result } from '../../kernel/index.js'
 import { validateRoute } from '../../modules/world/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand } from './match-types.js'
+import { lockedHeroIds } from '../battle/index.js'
 import { checkTurnIsOpen, ownHero } from './ownership.js'
 import { requirePlayer, updateHero } from './state-access.js'
 
@@ -20,6 +21,9 @@ export function startRoute(
   const hero = owned.value
   if (hero.position === null) {
     return reject('ILLEGAL_ACTION', 'This hero is not on the map')
+  }
+  if (lockedHeroIds(state).has(heroId)) {
+    return reject('ILLEGAL_ACTION', 'This hero is in a battle')
   }
   const turn = checkTurnIsOpen(state, playerId)
   if (!turn.ok) return turn

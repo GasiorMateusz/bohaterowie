@@ -1,6 +1,7 @@
 import Phaser from 'phaser'
 import type { AppState, ReadableStore } from '../session/index.js'
 import { listenForGestures } from './map-input.js'
+import { BattleScene } from './scenes/battle-scene.js'
 import { MapScene } from './scenes/map-scene.js'
 import type { UiController } from './ui-controller.js'
 
@@ -27,6 +28,7 @@ export function startMapGame(
   }
 
   const scene = new MapScene(store, ui)
+  const battleScene = new BattleScene(store, ui)
   const game = new Phaser.Game({
     type: Phaser.AUTO,
     parent,
@@ -38,9 +40,16 @@ export function startMapGame(
     input: { keyboard: false, mouse: false, touch: false, gamepad: false },
     banner: false,
     audio: { noAudio: true },
-    scene: [scene],
+    scene: [scene, battleScene],
   })
-  listenForGestures(parent, (gesture) => scene.handleGesture(gesture))
+  // Each scene draws only what the view asks for, so one of them is always idle.
+  listenForGestures(parent, (gesture) => {
+    if (store.getState().view?.battle === undefined) {
+      scene.handleGesture(gesture)
+    } else {
+      battleScene.handleGesture(gesture)
+    }
+  })
   new ResizeObserver(() => {
     if (!game.isBooted) return
     const { width, height, zoom } = measure()

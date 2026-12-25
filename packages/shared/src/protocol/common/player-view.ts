@@ -7,6 +7,7 @@ import type {
   MatchResult,
   Town,
 } from './entities.js'
+import type { BattleView } from './battle.js'
 import type { HeroId, MatchId, PlayerId, ResourceType } from './ids.js'
 
 export type VisibilityState = 'unknown' | 'explored' | 'visible'
@@ -50,5 +51,7 @@ export interface PlayerView {
   tiles: TileView[]
   ownPlayer: OwnPlayerView
   visibleEnemies: VisibleEnemyView[]
+  /** Present only while this player takes part in an active battle. */
+  battle?: BattleView
   result?: MatchResult
 }

@@ -1,4 +1,5 @@
 import type {
+  BattleView,
   Coord,
   Hero,
   MapObject,
@@ -174,4 +175,90 @@ function createTile(
 
 function distance(a: Coord, b: Coord): number {
   return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))
+}
+
+/**
+ * A battle on an 8 by 8 field with a few impassable hexes. Our militia and
+ * archer may act; the enemy archer waits and the enemy militia has acted.
+ */
+export function createFixtureBattle(): BattleView {
+  return {
+    battleId: 'fixture-battle',
+    round: 2,
+    level: 3,
+    status: 'active',
+    viewerSide: 'attacker',
+    log: [],
+    battlefield: {
+      size: 8,
+      impassable: [
+        { x: 3, y: 3 },
+        { x: 3, y: 4 },
+        { x: 4, y: 4 },
+        { x: 5, y: 2 },
+      ],
+    },
+    stacks: [
+      {
+        id: 'a-militia',
+        side: 'attacker',
+        unitTypeId: 'militia',
+        count: 12,
+        health: 10,
+        position: { x: 0, y: 4 },
+        hasActed: false,
+        isDefending: false,
+      },
+      {
+        id: 'a-archer',
+        side: 'attacker',
+        unitTypeId: 'archer',
+        count: 6,
+        health: 8,
+        position: { x: 2, y: 5 },
+        hasActed: false,
+        isDefending: false,
+      },
+      {
+        id: 'd-militia',
+        side: 'defender',
+        unitTypeId: 'militia',
+        count: 9,
+        health: 10,
+        position: { x: 7, y: 2 },
+        hasActed: true,
+        isDefending: false,
+      },
+      {
+        id: 'd-archer',
+        side: 'defender',
+        unitTypeId: 'archer',
+        count: 4,
+        health: 8,
+        position: { x: 4, y: 5 },
+        hasActed: false,
+        isDefending: true,
+      },
+    ],
+    canAct: ['a-militia', 'a-archer'],
+    pendingOpponentStackIds: ['d-archer'],
+    legal: {
+      'a-militia': {
+        moves: [
+          { x: 1, y: 4 },
+          { x: 1, y: 3 },
+          { x: 0, y: 3 },
+          { x: 0, y: 5 },
+        ],
+        targets: [],
+      },
+      'a-archer': {
+        moves: [
+          { x: 1, y: 5 },
+          { x: 2, y: 4 },
+        ],
+        targets: ['d-archer'],
+      },
+    },
+  }
 }

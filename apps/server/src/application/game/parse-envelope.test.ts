@@ -28,7 +28,41 @@ const validCommands: ClientCommand[] = [
   },
   { type: 'town.recruit', townId: 't1', unitTypeId: 'archer', count: 1 },
   { type: 'hero.buyBack', townId: 't1', heroId: 'h2' },
+  {
+    type: 'battle.act',
+    battleId: 'b1',
+    stackId: 's1',
+    action: { kind: 'move', path: [{ x: 1, y: 0 }] },
+  },
+  {
+    type: 'battle.act',
+    battleId: 'b1',
+    stackId: 's1',
+    action: { kind: 'attack', targetStackId: 's2', path: [] },
+  },
+  {
+    type: 'battle.act',
+    battleId: 'b1',
+    stackId: 's1',
+    action: { kind: 'shoot', targetStackId: 's2' },
+  },
+  {
+    type: 'battle.act',
+    battleId: 'b1',
+    stackId: 's1',
+    action: { kind: 'wait' },
+  },
+  {
+    type: 'battle.act',
+    battleId: 'b1',
+    stackId: 's1',
+    action: { kind: 'defend' },
+  },
 ]
+
+function battleAct(action: unknown) {
+  return { type: 'battle.act', battleId: 'b1', stackId: 's1', action }
+}
 
 const move = { type: 'hero.move', heroId: 'h1', path: [{ x: 1, y: 1 }] }
 const exchange = {
@@ -85,6 +119,25 @@ const malformedCommands: [string, unknown][] = [
   ['an unsafe count', { ...recruit, count: 2 ** 53 }],
   ['a bigint count', { ...recruit, count: 1n }],
   ['no hero', { type: 'hero.buyBack', townId: 't1' }],
+  [
+    'a battle without id',
+    { type: 'battle.act', stackId: 's1', action: { kind: 'wait' } },
+  ],
+  ['an unknown battle action', battleAct({ kind: 'charge' })],
+  ['a shot without target', battleAct({ kind: 'shoot' })],
+  ['an attack without target', battleAct({ kind: 'attack', path: [] })],
+  ['an action without kind', battleAct({})],
+  [
+    'a battle path with a negative step',
+    battleAct({ kind: 'move', path: [{ x: -1, y: 0 }] }),
+  ],
+  [
+    'a battle path above the length limit',
+    battleAct({
+      kind: 'move',
+      path: Array.from({ length: 401 }, () => ({ x: 0, y: 0 })),
+    }),
+  ],
 ]
 
 describe('parseEnvelope', () => {

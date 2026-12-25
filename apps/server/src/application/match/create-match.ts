@@ -80,6 +80,8 @@ export function createMatch(
     towns: byId(sides.map(({ town }) => town)),
     items: byId(items),
     routeOrder: [],
+    battle: null,
+    battleQueue: [],
     result: null,
   }
 }

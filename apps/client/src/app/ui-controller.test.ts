@@ -1,4 +1,4 @@
-import type { Coord, PlayerView } from '@heroes/shared'
+import type { BattleView, Coord, PlayerView } from '@heroes/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { inMatch } from '../dev/app-state.js'
 import {
@@ -6,8 +6,12 @@ import {
   createHero,
   fixtureTownPosition,
 } from '../dev/fixture-view.js'
+import type { AttackTypeOf } from '../features/battle/index.js'
 import { createStore, type AppState } from '../session/index.js'
 import { initialUiState, UiController } from './ui-controller.js'
+
+const attackTypeOf: AttackTypeOf = (unitTypeId) =>
+  unitTypeId === 'archer' ? 'ranged' : 'melee'
 
 const heroes = [
   createHero('hero-1', { x: 3, y: 16 }, 8),
@@ -18,7 +22,7 @@ const target: Coord = { x: 5, y: 15 }
 const toHero = { kind: 'hero', heroId: 'hero-2' } as const
 
 describe('UiController', () => {
-  const send = vi.fn(() => 'sent' as const)
+  const send = vi.fn((): 'sent' | 'busy' => 'sent')
   let app: ReturnType<typeof createStore<AppState, AppState>>
   let ui: UiController
 
@@ -26,14 +30,19 @@ describe('UiController', () => {
     vi.useFakeTimers()
     send.mockClear()
     app = createStore<AppState, AppState>((_, next) => next, inMatch(start))
-    ui = new UiController(app, {
-      send,
-      tryAgain: () => {},
-      takeSeatBack: () => {},
-      returnToLobby: () => {},
-      dismissRejection: () => {},
-      dismissCombat: () => {},
-    })
+    ui = new UiController(
+      app,
+      {
+        send,
+        tryAgain: () => {},
+        takeSeatBack: () => {},
+        returnToLobby: () => {},
+        dismissRejection: () => {},
+        dismissCombat: () => {},
+        dismissBattleResult: () => {},
+      },
+      attackTypeOf,
+    )
   })
   afterEach(() => vi.useRealTimers())
 
@@ -106,6 +115,13 @@ describe('UiController', () => {
     expect(state().exchange?.units).toEqual({ militia: 2 })
   })
 
+  it('remembers the turn the player has acknowledged', () => {
+    ui.acknowledgeTurn()
+    expect(state().seenTurn).toBe(start.turn)
+    showView({ turn: start.turn + 1 })
+    expect(state().seenTurn).toBe(start.turn)
+  })
+
   it('closes an exchange whose heroes have moved apart', () => {
     ui.openExchange('hero-1', toHero)
     const apart = [createHero('hero-1', { x: 9, y: 9 }, 1), ...heroes.slice(1)]
@@ -125,5 +141,190 @@ describe('UiController', () => {
     ui.pressReady()
     app.dispatch(next)
     expect(state()).toEqual(initialUiState)
+  })
+})
+
+describe('UiController in a battle', () => {
+  const send = vi.fn((): 'sent' | 'busy' => 'sent')
+  let app: ReturnType<typeof createStore<AppState, AppState>>
+  let ui: UiController
+
+  /** Our militia `A` may step to (2,1) or wait; the enemy `B` stands at (3,1). */
+  const fight: BattleView = {
+    battleId: 'battle-1',
+    round: 1,
+    level: 5,
+    status: 'active',
+    viewerSide: 'attacker',
+    log: [],
+    battlefield: { size: 6, impassable: [] },
+    stacks: [
+      {
+        id: 'A',
+        side: 'attacker',
+        unitTypeId: 'militia',
+        count: 5,
+        health: 10,
+        position: { x: 1, y: 1 },
+        hasActed: false,
+        isDefending: false,
+      },
+      {
+        id: 'B',
+        side: 'defender',
+        unitTypeId: 'militia',
+        count: 5,
+        health: 10,
+        position: { x: 3, y: 1 },
+        hasActed: false,
+        isDefending: false,
+      },
+    ],
+    canAct: ['A'],
+    pendingOpponentStackIds: ['B'],
+    legal: { A: { moves: [{ x: 2, y: 1 }], targets: [] } },
+  }
+  const withBattle = (battle: BattleView | undefined): AppState => {
+    const view = createFixtureView()
+    return inMatch(battle === undefined ? view : { ...view, battle })
+  }
+
+  beforeEach(() => {
+    send.mockClear()
+    send.mockImplementation(() => 'sent')
+    app = createStore<AppState, AppState>((_, next) => next, withBattle(fight))
+    ui = new UiController(
+      app,
+      {
+        send,
+        tryAgain: () => {},
+        takeSeatBack: () => {},
+        returnToLobby: () => {},
+        dismissRejection: () => {},
+        dismissCombat: () => {},
+        dismissBattleResult: () => {},
+      },
+      attackTypeOf,
+    )
+  })
+
+  const state = () => ui.store.getState()
+
+  it('confirms a move when the same hex is tapped twice quickly', () => {
+    vi.useFakeTimers()
+    try {
+      ui.tapBattleStack('A')
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).not.toHaveBeenCalled()
+      vi.advanceTimersByTime(150)
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).toHaveBeenCalledTimes(1)
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'battle.act' }),
+      )
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps the move pending when the second tap comes too late', () => {
+    vi.useFakeTimers()
+    try {
+      ui.tapBattleStack('A')
+      ui.tapBattleHex({ x: 2, y: 1 })
+      vi.advanceTimersByTime(1000)
+      ui.tapBattleHex({ x: 2, y: 1 })
+      expect(send).not.toHaveBeenCalled()
+      expect(state().battle.draft).toEqual({
+        kind: 'move',
+        path: [{ x: 2, y: 1 }],
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('sends nothing until the chosen move is confirmed', () => {
+    ui.tapBattleStack('A')
+    ui.tapBattleHex({ x: 2, y: 1 })
+    expect(state().battle.draft).toEqual({
+      kind: 'move',
+      path: [{ x: 2, y: 1 }],
+    })
+    expect(send).not.toHaveBeenCalled()
+
+    ui.confirmBattleAction()
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith({
+      type: 'battle.act',
+      battleId: 'battle-1',
+      stackId: 'A',
+      action: { kind: 'move', path: [{ x: 2, y: 1 }] },
+    })
+    expect(state().battle.draft).toBeNull()
+  })
+
+  it('keeps the chosen action when the send is refused', () => {
+    send.mockImplementation(() => 'busy')
+    ui.tapBattleStack('A')
+    ui.chooseBattleAction('wait')
+    ui.confirmBattleAction()
+    expect(state().battle.draft).toEqual({ kind: 'wait' })
+  })
+
+  it('cancels the chosen action without sending it', () => {
+    ui.tapBattleStack('A')
+    ui.chooseBattleAction('wait')
+    ui.cancelBattleAction()
+    ui.confirmBattleAction()
+    expect(send).not.toHaveBeenCalled()
+    expect(state().battle.stackId).toBe('A')
+  })
+
+  it('forgets the selection when its stack may no longer act', () => {
+    ui.tapBattleStack('A')
+    app.dispatch(withBattle({ ...fight, canAct: [] }))
+    expect(state().battle).toEqual({
+      stackId: null,
+      draft: null,
+      attackChoice: null,
+      inspectedStackId: 'A',
+    })
+  })
+
+  it('forgets the selection when the battle ends', () => {
+    ui.tapBattleStack('A')
+    app.dispatch(withBattle(undefined))
+    expect(state().battle.stackId).toBeNull()
+    expect(state().battle.inspectedStackId).toBeNull()
+  })
+
+  it('keeps the details of an enemy stack that may not act', () => {
+    ui.tapBattleStack('B')
+    expect(state().battle).toMatchObject({
+      stackId: null,
+      inspectedStackId: 'B',
+    })
+  })
+
+  it('closes the details without changing the selection', () => {
+    ui.tapBattleStack('A')
+    ui.tapBattleStack('B')
+    ui.closeBattleDetails()
+    expect(state().battle).toMatchObject({
+      stackId: 'A',
+      inspectedStackId: null,
+    })
+  })
+
+  it('drops the details when the inspected stack leaves the battle', () => {
+    ui.tapBattleStack('B')
+    app.dispatch(
+      withBattle({
+        ...fight,
+        stacks: fight.stacks.filter(({ id }) => id !== 'B'),
+      }),
+    )
+    expect(state().battle.inspectedStackId).toBeNull()
   })
 })

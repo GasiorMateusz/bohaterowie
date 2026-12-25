@@ -15,6 +15,8 @@ const stateFrameCodes = new Set([14, 15])
 
 const messageTypes: ServerMessage['type'][] = [
   'command.rejected',
+  'battle.ended',
+  'battle.dropped',
   'combat.resolved',
   'match.ended',
 ]

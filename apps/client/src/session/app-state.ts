@@ -1,4 +1,6 @@
 import type {
+  BattleDropReason,
+  BattleEndedMessage,
   ClientCommand,
   ClientSynchronizedState,
   CombatResolvedMessage,
@@ -46,6 +48,10 @@ export interface AppState {
   rejection: GameError | null
   /** Battles that the player has not dismissed yet, oldest first. */
   combatResults: readonly CombatResolvedMessage[]
+  /** Battles with a result that the player has not dismissed yet, oldest first. */
+  battleResults: readonly BattleEndedMessage[]
+  /** Why this player's queued attack did not start; cleared by the next command. */
+  battleDrop: BattleDropReason | null
 }
 
 export type AppEvent =
@@ -57,11 +63,14 @@ export type AppEvent =
   | { type: 'commandSent'; pending: PendingCommand }
   | { type: 'commandRejected'; error: GameError }
   | { type: 'combatResolved'; combat: CombatResolvedMessage }
+  | { type: 'battleEnded'; battle: BattleEndedMessage }
+  | { type: 'battleDropped'; reason: BattleDropReason }
   | { type: 'matchEnded'; result: MatchResult | null }
   | { type: 'connectionLost' }
   | { type: 'replaced' }
   | { type: 'rejectionDismissed' }
   | { type: 'combatDismissed' }
+  | { type: 'battleResultDismissed' }
 
 export const initialAppState: AppState = {
   status: { kind: 'connecting', resuming: false, unreachable: false },
@@ -71,6 +80,8 @@ export const initialAppState: AppState = {
   pending: null,
   rejection: null,
   combatResults: [],
+  battleResults: [],
+  battleDrop: null,
 }
 
 export function reduceAppState(state: AppState, event: AppEvent): AppState {
@@ -98,7 +109,12 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
     case 'synchronized':
       return synchronize(state, event.state)
     case 'commandSent':
-      return { ...state, pending: event.pending, rejection: null }
+      return {
+        ...state,
+        pending: event.pending,
+        rejection: null,
+        battleDrop: null,
+      }
     case 'commandRejected':
       return {
         ...state,
@@ -113,6 +129,15 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         ...state,
         combatResults: [...state.combatResults, event.combat],
       }
+    case 'battleEnded':
+      return {
+        ...state,
+        battleResults: [...state.battleResults, event.battle],
+      }
+    case 'battleDropped':
+      return { ...state, battleDrop: event.reason }
+    case 'battleResultDismissed':
+      return { ...state, battleResults: state.battleResults.slice(1) }
     case 'matchEnded':
       return {
         ...state,
