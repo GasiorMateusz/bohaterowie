@@ -9,7 +9,10 @@ import type {
 import type { BalanceConfig } from '../../config/balance.js'
 import type { GameState } from './game-state.js'
 
-export type MatchCommand = Exclude<ClientCommand, { type: 'lobby.ready' }>
+export type MatchCommand = Exclude<
+  ClientCommand,
+  { type: 'lobby.ready' | 'lobby.configure' | 'lobby.resetSettings' }
+>
 
 export interface MatchRules {
   balance: BalanceConfig

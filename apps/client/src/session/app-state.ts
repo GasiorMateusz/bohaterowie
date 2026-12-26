@@ -45,6 +45,10 @@ export interface AppState {
    * confirmed commands. During a match, use `view.ownPlayer.ready`.
    */
   lobbyReady: boolean
+  /** The settings changed and this player has not pressed Ready since. */
+  settingsChanged: boolean
+  /** No map could be made; until the next command or change of settings. */
+  startFailed: boolean
   pending: PendingCommand | null
   rejection: GameError | null
   /** Battles that the player has not dismissed yet, oldest first. */
@@ -70,6 +74,7 @@ export type AppEvent =
   | { type: 'battleDropped'; reason: BattleDropReason }
   | { type: 'routePreviewed'; preview: RoutePreviewMessage }
   | { type: 'matchEnded'; result: MatchResult | null }
+  | { type: 'matchStartFailed' }
   | { type: 'connectionLost' }
   | { type: 'replaced' }
   | { type: 'rejectionDismissed' }
@@ -81,6 +86,8 @@ export const initialAppState: AppState = {
   room: null,
   view: null,
   lobbyReady: false,
+  settingsChanged: false,
+  startFailed: false,
   pending: null,
   rejection: null,
   combatResults: [],
@@ -110,7 +117,13 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         status: { kind: 'refused', code: event.code },
       }
     case 'joined':
-      return { ...state, lobbyReady: false, pending: null }
+      return {
+        ...state,
+        lobbyReady: false,
+        settingsChanged: false,
+        startFailed: false,
+        pending: null,
+      }
     case 'synchronized':
       return synchronize(state, event.state)
     case 'commandSent':
@@ -119,6 +132,9 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         pending: event.pending,
         rejection: null,
         battleDrop: null,
+        startFailed: false,
+        settingsChanged:
+          event.pending.command.type !== 'lobby.ready' && state.settingsChanged,
       }
     case 'commandRejected':
       return {
@@ -151,6 +167,16 @@ export function reduceAppState(state: AppState, event: AppEvent): AppState {
         status: { kind: 'ended', result: event.result },
         pending: null,
       }
+    // The server has withdrawn all readiness. The other seat, still shown as
+    // ready, may have confirmed our Ready already.
+    case 'matchStartFailed':
+      return {
+        ...state,
+        lobbyReady: false,
+        startFailed: true,
+        pending:
+          state.pending?.command.type === 'lobby.ready' ? null : state.pending,
+      }
     case 'connectionLost':
       return { ...state, status: { kind: 'reconnecting' }, pending: null }
     case 'replaced':
@@ -172,6 +198,20 @@ function synchronize(
     room,
     view,
     status: nextStatus(state, room, playerView),
+  }
+  // A new revision withdraws all readiness. A lobby command that still waits is
+  // then done or will be rejected, and no later state is sure to confirm it.
+  if (
+    state.room !== null &&
+    room.settingsRevision > state.room.settingsRevision
+  ) {
+    return {
+      ...next,
+      lobbyReady: false,
+      settingsChanged: true,
+      startFailed: false,
+      pending: null,
+    }
   }
   const { pending } = state
   if (pending === null || !isConfirmed(pending, room, view)) return next
@@ -201,7 +241,8 @@ function nextStatus(
  * The protocol has no positive acknowledgement. Every accepted command changes
  * the sender's view, so a newer view is taken as confirmation. In the lobby,
  * the state must at least contain a seat with the requested readiness;
- * otherwise an opponent who joins would confirm our command.
+ * otherwise an opponent who joins would confirm our command. A change of
+ * settings is confirmed only by a higher revision, which `synchronize` handles.
  */
 function isConfirmed(
   pending: PendingCommand,
@@ -209,6 +250,12 @@ function isConfirmed(
   view: PlayerView | null,
 ): boolean {
   const { command } = pending
+  if (
+    command.type === 'lobby.configure' ||
+    command.type === 'lobby.resetSettings'
+  ) {
+    return false
+  }
   if (command.type === 'lobby.ready' && room.phase === 'lobby') {
     return room.seats.some(({ ready }) => ready === command.ready)
   }

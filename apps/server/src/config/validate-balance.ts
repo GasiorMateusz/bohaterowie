@@ -141,6 +141,17 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   // At most half the map, so that the two town corners cannot overlap.
   integer('map.townCornerSize', map.townCornerSize, 1, Math.floor(map.size / 2))
   integer('map.maxSeeds', map.maxSeeds, 1)
+  for (const [kind, level] of Object.entries(map.objectLevels)) {
+    if (!['low', 'normal', 'high'].includes(level)) {
+      problems.push(
+        `map.objectLevels.${kind} must be 'low', 'normal' or 'high'; received ${JSON.stringify(level)}`,
+      )
+    }
+  }
+  integer('map.artifacts', map.artifacts, 0)
+  if (map.artifacts % 2 !== 0) {
+    problems.push(`map.artifacts must be even; received ${map.artifacts}`)
+  }
   range('map.goldPiles.amount', map.goldPiles.amount, 1)
   range('map.woodPiles.amount', map.woodPiles.amount, 1)
   range('map.camps.guardStrength', map.camps.guardStrength, 1)

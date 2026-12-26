@@ -3,8 +3,10 @@ import type {
   ClientSynchronizedState,
   CombatResolvedMessage,
   Coord,
+  MatchSettings,
   PlayerView,
 } from '@heroes/shared'
+import { displayMatchSettings } from '../app/display-balance.js'
 import { connectionReplacedCode } from '../network/index.js'
 import { GameClient } from '../session/index.js'
 import { FakeConnection, FakeGateway } from './fake-gateway.js'
@@ -36,10 +38,30 @@ const fixtures: Record<string, Fixture> = {
   lobby: async (gateway) => {
     const connection = await connect(gateway)
     let ready = false
-    const update = () => connection.receiveState(lobbyState(ready))
+    let settings = displayMatchSettings.defaults
+    let revision = 0
+    const update = () =>
+      connection.receiveState(lobbyState(ready, settings, revision))
     connection.onSend = ({ command }) => {
-      if (command.type !== 'lobby.ready') return
-      ready = command.ready
+      if (command.type === 'lobby.ready') ready = command.ready
+      else if (command.type === 'lobby.configure') {
+        const { startingResources, dailyIncome } = command.changes
+        settings = {
+          ...settings,
+          ...command.changes,
+          startingResources: {
+            ...settings.startingResources,
+            ...startingResources,
+          },
+          dailyIncome: { ...settings.dailyIncome, ...dailyIncome },
+        }
+        revision += 1
+        ready = false
+      } else if (command.type === 'lobby.resetSettings') {
+        settings = displayMatchSettings.defaults
+        revision += 1
+        ready = false
+      } else return
       setTimeout(update, 300)
     }
     update()
@@ -335,20 +357,29 @@ function matchState(playerView: PlayerView): ClientSynchronizedState {
         { seat: 0, connected: true, ready: playerView.ownPlayer.ready },
         { seat: 1, connected: true, ready: false },
       ],
+      settings: displayMatchSettings.defaults,
+      settingsRevision: 0,
     },
     playerView,
   }
 }
 
-function lobbyState(ready: boolean): ClientSynchronizedState {
+function lobbyState(
+  ready: boolean,
+  settings: MatchSettings,
+  settingsRevision: number,
+): ClientSynchronizedState {
   return {
     public: {
       phase: 'lobby',
       playerCount: 2,
       seats: [
-        { seat: 0, connected: true, ready: true },
+        // The other player agrees to whatever the settings are, until a change.
+        { seat: 0, connected: true, ready: settingsRevision === 0 },
         { seat: 1, connected: true, ready },
       ],
+      settings,
+      settingsRevision,
     },
   }
 }

@@ -1,6 +1,11 @@
-import type { ClientCommand } from '@heroes/shared'
+import type {
+  ClientCommand,
+  MatchSettingChanges,
+  TileView,
+} from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { defaultBalance } from '../../config/balance.js'
+import { defaultMatchSettings } from '../../config/match-settings.js'
 import { createArmy } from '../../modules/heroes/index.js'
 import { ManualClock } from '../../kernel/index.js'
 import {
@@ -11,7 +16,7 @@ import {
 } from '../../tests/support/match-fixture.js'
 import { createRecordingLog } from '../../tests/support/recording-log.js'
 import type { GameState } from '../match/index.js'
-import { createMatchEngine, GameSession } from './index.js'
+import { createMatchEngine, createSettingsStore, GameSession } from './index.js'
 
 const { reconnectWindowMs, stepIntervalMs, turnLimit } = defaultBalance
 
@@ -20,15 +25,18 @@ function play(start: GameState) {
   const clock = new ManualClock()
   let players = 0
   let requests = 0
-  const engine = createMatchEngine({
-    balance: defaultBalance,
-    createId: () => 'created-id',
-    createSeed: () => 1,
-  })
   const game = new GameSession({
     balance: defaultBalance,
     clock,
-    engine: { ...engine, start: () => start },
+    createEngine: (balance) => ({
+      ...createMatchEngine({
+        balance,
+        createId: () => 'created-id',
+        createSeed: () => 1,
+      }),
+      start: () => start,
+    }),
+    settings: createSettingsStore(defaultMatchSettings(defaultBalance)),
     log: createRecordingLog(),
     createPlayerId: () => (players++ === 0 ? 'a' : 'b'),
     createResumeToken: () => `token-${players}`,
@@ -46,7 +54,7 @@ function play(start: GameState) {
     })
   for (const id of ['a', 'b'] as const) game.admit(id, {})
   for (const id of ['a', 'b'] as const) {
-    send(id, { type: 'lobby.ready', ready: true })
+    send(id, { type: 'lobby.ready', ready: true, settingsRevision: 0 })
   }
   return { clock, game, send }
 }
@@ -173,5 +181,86 @@ describe('the end of a match', () => {
       },
     ])
     expect(game.tick()).toEqual([])
+  })
+})
+
+/** A match that the real rules start with these settings. */
+function startWith(changes: MatchSettingChanges) {
+  let players = 0
+  let ids = 0
+  let requests = 0
+  const game = new GameSession({
+    balance: defaultBalance,
+    clock: new ManualClock(),
+    createEngine: (balance) =>
+      createMatchEngine({
+        balance,
+        createId: () => `id-${++ids}`,
+        createSeed: () => 1,
+      }),
+    settings: createSettingsStore(defaultMatchSettings(defaultBalance)),
+    log: createRecordingLog(),
+    createPlayerId: () => (players++ === 0 ? 'a' : 'b'),
+    createResumeToken: () => `token-${players}`,
+  })
+  const send = (connectionId: 'a' | 'b', command: ClientCommand) =>
+    game.receive(connectionId, {
+      requestId: `request-${++requests}`,
+      expectedViewVersion:
+        game.viewOf(connectionId === 'a' ? 0 : 1)?.viewVersion ?? 0,
+      command,
+    })
+  for (const id of ['a', 'b'] as const) game.admit(id, {})
+  send('a', { type: 'lobby.configure', changes })
+  for (const id of ['a', 'b'] as const) {
+    send(id, { type: 'lobby.ready', ready: true, settingsRevision: 1 })
+  }
+  const view = () => {
+    const serialized = game.viewOf(0)
+    if (serialized === undefined) throw new Error('No match started')
+    const tiles: TileView[] = serialized.tiles.map((tile) => JSON.parse(tile))
+    return {
+      week: serialized.week,
+      own: JSON.parse(serialized.ownPlayer),
+      visibleTiles: tiles.filter((tile) => tile.visibility === 'visible')
+        .length,
+    }
+  }
+  const endTurn = () => {
+    for (const id of ['a', 'b'] as const) send(id, { type: 'turn.ready' })
+  }
+  return { view, endTurn }
+}
+
+describe('the rule settings of a match', () => {
+  it('reach its start and every turn change', () => {
+    const { view, endTurn } = startWith({
+      movementPerTurn: 12,
+      turnsPerWeek: 2,
+      startingResources: { gold: 50, wood: 7 },
+      dailyIncome: { gold: 9, wood: 0 },
+    })
+    expect(view().own).toMatchObject({
+      resources: { gold: 50, wood: 7 },
+      heroes: [{ movementRemaining: 12 }, {}],
+    })
+
+    endTurn()
+    expect(view()).toMatchObject({
+      week: 1,
+      own: {
+        resources: { gold: 59, wood: 7 },
+        heroes: [{ movementRemaining: 12 }, {}],
+      },
+    })
+
+    endTurn()
+    expect(view().week).toBe(2)
+  })
+
+  it('decide how far the players see', () => {
+    const seen = (visionRadius: number) =>
+      startWith({ visionRadius }).view().visibleTiles
+    expect(seen(2)).toBeLessThan(seen(8))
   })
 })

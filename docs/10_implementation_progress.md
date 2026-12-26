@@ -153,3 +153,18 @@ Run in two tabs of the built-in browser, with the real client and match engine o
 - One tap assigns a point for good; there is no confirmation.
 - A random retreat direction is drawn at most 4 times. A hero with few free neighbours can still stay: with one, in about 59% of retreats.
 - The owner of a town may get no `enemyExperience` for the attacker, as `contracts/protocol.md` describes. This is stricter than FR-014.
+
+## Feature 004: game settings in the lobby
+
+All tasks in `specs/004-lobby-game-settings/tasks.md` are done on the branch `claude/game-settings-lobby-tab-123a03`.
+
+**Checks on 2026-12-26**
+
+- `npm run check` (343 client and 940 server tests) and `npm run build` pass.
+- A review with fresh context found that a newcomer saw no sign of changed settings on the Players tab; the lobby now says so.
+- The two-device steps of `quickstart.md` passed in two browser tabs at phone size against the built server. A start failure was checked over a real socket. Phones were not used.
+
+**Behavior to know about**
+
+- "Cancel ready" sent while the other player changes a setting can show "You are not ready yet".
+- The "Settings changed" notice sits below the settings list, so a player scrolled to the top does not see it at once.

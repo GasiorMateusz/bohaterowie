@@ -1,6 +1,7 @@
 import type { ClientCommand } from '@heroes/shared'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { defaultBalance } from '../../config/balance.js'
+import { defaultBalance, type BalanceConfig } from '../../config/balance.js'
+import { defaultMatchSettings } from '../../config/match-settings.js'
 import { ManualClock } from '../../kernel/index.js'
 import {
   createFakeEngine,
@@ -11,29 +12,44 @@ import {
   createRecordingLog,
   type RecordingLog,
 } from '../../tests/support/recording-log.js'
-import { GameSession } from './index.js'
+import {
+  createSettingsStore,
+  GameSession,
+  type SettingsStore,
+} from './index.js'
 
 let clock: ManualClock
 let engine: FakeEngine
 let log: RecordingLog
 let game: GameSession
 let requests: number
+let matchBalances: BalanceConfig[]
+let settingsStore: SettingsStore
+let createGame: () => GameSession
 
 beforeEach(() => {
   clock = new ManualClock()
   engine = createFakeEngine()
   log = createRecordingLog()
   requests = 0
+  matchBalances = []
   let players = 0
   let tokens = 0
-  game = new GameSession({
-    balance: defaultBalance,
-    clock,
-    engine,
-    log,
-    createPlayerId: () => `player-${++players}`,
-    createResumeToken: () => `token-${++tokens}`,
-  })
+  settingsStore = createSettingsStore(defaultMatchSettings(defaultBalance))
+  createGame = () =>
+    new GameSession({
+      balance: defaultBalance,
+      clock,
+      createEngine: (balance) => {
+        matchBalances.push(balance)
+        return engine
+      },
+      settings: settingsStore,
+      log,
+      createPlayerId: () => `player-${++players}`,
+      createResumeToken: () => `token-${++tokens}`,
+    })
+  game = createGame()
 })
 
 function send(
@@ -61,8 +77,8 @@ function goldOf(seat: 0 | 1): number {
 function startMatch(): void {
   game.admit('a', {})
   game.admit('b', {})
-  send('a', { type: 'lobby.ready', ready: true })
-  send('b', { type: 'lobby.ready', ready: true })
+  send('a', { type: 'lobby.ready', ready: true, settingsRevision: 0 })
+  send('b', { type: 'lobby.ready', ready: true, settingsRevision: 0 })
   expect(game.phase).toBe('active')
 }
 
@@ -165,12 +181,16 @@ describe('starting a match', () => {
     ])
   })
 
-  it('keeps the lobby usable when no map can be generated', () => {
+  it('keeps the lobby usable when starting a match fails', () => {
     game.admit('a', {})
     game.admit('b', {})
     engine.failNextStart = true
-    send('a', { type: 'lobby.ready', ready: true })
-    const answer = send('b', { type: 'lobby.ready', ready: true })
+    send('a', { type: 'lobby.ready', ready: true, settingsRevision: 0 })
+    const answer = send('b', {
+      type: 'lobby.ready',
+      ready: true,
+      settingsRevision: 0,
+    })
 
     expect(answer).toMatchObject(rejection('b', 'INTERNAL_ERROR'))
     expect(JSON.stringify(answer)).not.toContain('internal detail')
@@ -180,7 +200,36 @@ describe('starting a match', () => {
       seats: [{ ready: true }, { ready: false }],
     })
 
-    send('b', { type: 'lobby.ready', ready: true })
+    send('b', { type: 'lobby.ready', ready: true, settingsRevision: 0 })
+    expect(game.phase).toBe('active')
+  })
+
+  it('tells both players, both unready, when no map can be generated', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    send('a', { type: 'lobby.configure', changes: { artifacts: 12 } })
+    const ready: ClientCommand = {
+      type: 'lobby.ready',
+      ready: true,
+      settingsRevision: 1,
+    }
+    engine.failNextMap = true
+    send('a', ready)
+
+    expect(send('b', ready)).toEqual([
+      { connectionId: 'a', message: { type: 'match.startFailed' } },
+      { connectionId: 'b', message: { type: 'match.startFailed' } },
+    ])
+    expect(log.failures).toHaveLength(1)
+    expect(game.publicState).toMatchObject({
+      phase: 'lobby',
+      seats: [{ ready: false }, { ready: false }],
+      settings: { artifacts: 12 },
+      settingsRevision: 1,
+    })
+
+    send('a', ready)
+    send('b', ready)
     expect(game.phase).toBe('active')
   })
 })
@@ -200,17 +249,21 @@ describe('commands', () => {
     expect(send('a', spend(1))).toMatchObject(rejection('a', 'INVALID_PHASE'))
     game.drop('a')
     startMatch()
-    expect(send('a', { type: 'lobby.ready', ready: false })).toMatchObject(
-      rejection('a', 'INVALID_PHASE'),
-    )
+    expect(
+      send('a', { type: 'lobby.ready', ready: false, settingsRevision: 0 }),
+    ).toMatchObject(rejection('a', 'INVALID_PHASE'))
   })
 
   it('repeats a rejection even when the command has become legal', () => {
     game.admit('a', {})
-    const unready: ClientCommand = { type: 'lobby.ready', ready: false }
+    const unready: ClientCommand = {
+      type: 'lobby.ready',
+      ready: false,
+      settingsRevision: 0,
+    }
     const first = send('a', unready, { requestId: 'r' })
     expect(first).toMatchObject(rejection('a', 'ILLEGAL_ACTION'))
-    send('a', { type: 'lobby.ready', ready: true })
+    send('a', { type: 'lobby.ready', ready: true, settingsRevision: 0 })
     expect(send('a', unready, { requestId: 'r' })).toEqual(first)
     expect(game.publicState.seats[0]?.ready).toBe(true)
   })
@@ -400,7 +453,7 @@ describe('after the end', () => {
     const late: ClientCommand[] = [
       spend(1),
       win,
-      { type: 'lobby.ready', ready: true },
+      { type: 'lobby.ready', ready: true, settingsRevision: 0 },
     ]
     for (const command of late) {
       expect(send('a', command)).toMatchObject(rejection('a', 'INVALID_PHASE'))
@@ -467,5 +520,149 @@ describe('route previews', () => {
     }
     expect(send('a', preview, { requestId: 'same' })).toHaveLength(1)
     expect(send('a', preview, { requestId: 'same' })).toHaveLength(1)
+  })
+})
+
+describe('lobby settings', () => {
+  const configure: ClientCommand = {
+    type: 'lobby.configure',
+    changes: { turnLimit: 25, mapSize: 28 },
+  }
+
+  it('starts with the defaults', () => {
+    expect(game.publicState.settings).toEqual(
+      defaultMatchSettings(defaultBalance),
+    )
+  })
+
+  it('changes in the lobby and shapes the match', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    expect(send('a', configure)).toEqual([])
+    expect(game.publicState.settings).toMatchObject({
+      turnLimit: 25,
+      mapSize: 28,
+      movementPerTurn: defaultBalance.movementPerTurn,
+    })
+
+    send('a', { type: 'lobby.ready', ready: true, settingsRevision: 1 })
+    send('b', { type: 'lobby.ready', ready: true, settingsRevision: 1 })
+    expect(matchBalances).toHaveLength(1)
+    expect(matchBalances[0]).toMatchObject({
+      turnLimit: 25,
+      map: { size: 28 },
+    })
+    expect(game.publicState.settings).toMatchObject({ turnLimit: 25 })
+  })
+
+  it('keeps edits of the two resources of one pair', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    send('a', {
+      type: 'lobby.configure',
+      changes: { startingResources: { gold: 30 } },
+    })
+    send('b', {
+      type: 'lobby.configure',
+      changes: { startingResources: { wood: 40 }, dailyIncome: { wood: 4 } },
+    })
+
+    expect(game.publicState.settings).toMatchObject({
+      startingResources: { gold: 30, wood: 40 },
+      dailyIncome: { gold: 5, wood: 4 },
+    })
+  })
+
+  it('cannot change during a match', () => {
+    startMatch()
+    expect(send('a', configure)).toMatchObject(rejection('a', 'INVALID_PHASE'))
+    expect(game.publicState.settings.turnLimit).toBe(15)
+    expect(versionOf(0)).toBe(1)
+  })
+
+  it('rejects a change that alters nothing', () => {
+    game.admit('a', {})
+    const same: ClientCommand = {
+      type: 'lobby.configure',
+      changes: { turnLimit: 15 },
+    }
+    expect(send('a', same)).toMatchObject(rejection('a', 'ILLEGAL_ACTION'))
+  })
+
+  const ready = (settingsRevision: number): ClientCommand => ({
+    type: 'lobby.ready',
+    ready: true,
+    settingsRevision,
+  })
+  const reset: ClientCommand = { type: 'lobby.resetSettings' }
+  const readiness = () => game.publicState.seats.map((seat) => seat.ready)
+
+  it('counts every change and reset, and withdraws all readiness', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    expect(game.publicState.settingsRevision).toBe(0)
+
+    send('a', ready(0))
+    send('b', configure)
+    expect(game.publicState.settingsRevision).toBe(1)
+    expect(readiness()).toEqual([false, false])
+
+    send('b', ready(1))
+    expect(send('a', reset)).toEqual([])
+    expect(game.publicState.settingsRevision).toBe(2)
+    expect(game.publicState.settings).toEqual(
+      defaultMatchSettings(defaultBalance),
+    )
+    expect(readiness()).toEqual([false, false])
+  })
+
+  it('keeps the revision and readiness after a rejected change', () => {
+    game.admit('a', {})
+    send('a', ready(0))
+
+    expect(send('a', reset)).toMatchObject(rejection('a', 'ILLEGAL_ACTION'))
+    expect(game.publicState.settingsRevision).toBe(0)
+    expect(readiness()).toEqual([true])
+  })
+
+  it('refuses readiness for settings that the player has not seen', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    send('a', ready(0))
+    send('a', configure)
+
+    expect(send('b', ready(0))).toMatchObject(rejection('b', 'STALE_STATE'))
+    expect(readiness()).toEqual([false, false])
+    expect(game.phase).toBe('lobby')
+  })
+
+  it('cannot be reset during a match', () => {
+    startMatch()
+    expect(send('a', reset)).toMatchObject(rejection('a', 'INVALID_PHASE'))
+  })
+
+  it('keeps the edits of different settings by both players', () => {
+    game.admit('a', {})
+    game.admit('b', {})
+    send('a', { type: 'lobby.configure', changes: { turnLimit: 25 } })
+    send('b', { type: 'lobby.configure', changes: { mapSize: 28 } })
+
+    expect(game.publicState.settings).toMatchObject({
+      turnLimit: 25,
+      mapSize: 28,
+    })
+  })
+
+  it('survive a leaving player and a new room, which counts from 0', () => {
+    game.admit('a', {})
+    send('a', configure)
+    game.drop('a')
+    expect(game.publicState.settings).toMatchObject({ turnLimit: 25 })
+
+    const next = createGame()
+    expect(next.publicState).toMatchObject({
+      settings: { turnLimit: 25, mapSize: 28 },
+      settingsRevision: 0,
+    })
   })
 })

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { Result } from '../../kernel/index.js'
 import {
   canStartMatch,
+  clearLobbyReady,
   createSession,
   disconnect,
   endMatch,
@@ -289,6 +290,23 @@ describe('setLobbyReady', () => {
 
     expectRejection(setLobbyReady(match, 'a', true), 'INVALID_PHASE')
     expectRejection(setLobbyReady(endMatch(match), 'a', true), 'INVALID_PHASE')
+  })
+})
+
+describe('clearLobbyReady', () => {
+  it('withdraws the readiness of both players and keeps their seats', () => {
+    const ready = readied(lobbyWith('a', 'b'), 'a', 'b')
+
+    const cleared = clearLobbyReady(ready)
+
+    expect(cleared.seats).toEqual(lobbyWith('a', 'b').seats)
+    expect(canStartMatch(cleared)).toBe(false)
+  })
+
+  it('leaves a lobby without ready players as it is', () => {
+    const lobby = lobbyWith('a')
+
+    expect(clearLobbyReady(lobby)).toEqual(lobby)
   })
 })
 
