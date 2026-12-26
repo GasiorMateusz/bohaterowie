@@ -99,6 +99,9 @@ export function mountOverlay(
       close: () => ui.closeTown(),
       setRecruitCount: (id, count) => ui.setRecruitCount(id, count),
       send: (command) => void controls.send(command),
+      askBuild: (buildingId) => ui.askBuild(buildingId),
+      cancelBuild: () => ui.cancelBuild(),
+      confirmBuild: () => ui.confirmBuild(),
     },
     [townNotices.element],
   )
@@ -190,7 +193,13 @@ export function mountOverlay(
       ),
     )
     town.update(
-      local.town && describeTown(app, local.town.counts, matchBalance),
+      local.town &&
+        describeTown(
+          app,
+          local.town.counts,
+          matchBalance,
+          local.town.pendingBuild,
+        ),
       local.town?.tab ?? 'garrison',
     )
     exchange.update(

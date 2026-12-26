@@ -1,6 +1,7 @@
 import type {
   BattleView,
   ItemId,
+  OwnTown,
   PlayerId,
   TileView,
   Town,
@@ -15,7 +16,7 @@ import { projectBattle } from '../battle/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
-import { orderRecruits, orderStacks } from './unit-order.js'
+import { orderBuildings, orderRecruits, orderStacks } from './unit-order.js'
 import { visibleTo } from './vision.js'
 
 /**
@@ -44,7 +45,7 @@ export function projectPlayer(
       ready: state.turns.ready[playerId] ?? false,
       resources: player.resources,
       heroes,
-      town: townOf(state, player),
+      town: ownTownView(townOf(state, player), rules),
       artifacts: artifactTypes(
         state,
         heroes.flatMap(({ inventory, equipment }) => [
@@ -127,10 +128,20 @@ function projectEnemy(
 }
 
 /** All of an enemy town is visible, but not how it came to be so. */
-function projectTown(town: Town, rules: MatchRules): Town {
+function projectTown(town: OwnTown, rules: MatchRules): Town {
+  const { builtToday: _, ...visible } = ownTownView(town, rules)
+  void _
   return {
-    ...town,
+    ...visible,
     garrison: { stacks: orderStacks(town.garrison.stacks, rules) },
     availableRecruits: orderRecruits(town.availableRecruits, rules),
+  }
+}
+
+function ownTownView(town: OwnTown, rules: MatchRules): OwnTown {
+  return {
+    ...town,
+    buildings: orderBuildings(town.buildings, rules),
+    weeklyGrowth: orderRecruits(town.weeklyGrowth, rules),
   }
 }

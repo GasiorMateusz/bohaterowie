@@ -1,6 +1,7 @@
 import type {
   ArmyEndpoint,
   ArtifactSlot,
+  BuildingId,
   Coord,
   HeroId,
   ItemId,
@@ -46,7 +47,12 @@ import {
 /** Local choices of the player. None of them is confirmed game state. */
 export interface UiState {
   interaction: MapInteraction
-  town: { tab: TownTab; counts: RecruitCounts } | null
+  town: {
+    tab: TownTab
+    counts: RecruitCounts
+    /** The building that waits for a confirmation. */
+    pendingBuild?: BuildingId
+  } | null
   exchange: ExchangeForm | null
   /** The hero whose screen is open. */
   hero: HeroId | null
@@ -225,7 +231,34 @@ export class UiController {
 
   showTownTab(tab: TownTab): void {
     const { town } = this.#store.getState()
-    if (town !== null) this.#change({ town: { ...town, tab } })
+    if (town !== null) {
+      this.#change({ town: { tab, counts: town.counts } })
+    }
+  }
+
+  askBuild(buildingId: BuildingId): void {
+    const { town } = this.#store.getState()
+    if (town !== null) {
+      this.#change({ town: { ...town, pendingBuild: buildingId } })
+    }
+  }
+
+  cancelBuild(): void {
+    const { town } = this.#store.getState()
+    if (town !== null) {
+      this.#change({ town: { tab: town.tab, counts: town.counts } })
+    }
+  }
+
+  /** The question stays while the send is refused. */
+  confirmBuild(): void {
+    const { town } = this.#store.getState()
+    const townId = this.#app.getState().view?.ownPlayer.town.id
+    if (town?.pendingBuild === undefined || townId === undefined) return
+    const buildingId = town.pendingBuild
+    const command = { type: 'town.build', townId, buildingId } as const
+    if (this.#controls.send(command) !== 'sent') return
+    this.cancelBuild()
   }
 
   closeTown(): void {

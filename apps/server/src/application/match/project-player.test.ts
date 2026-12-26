@@ -169,6 +169,22 @@ describe('what the player sees of the enemy', () => {
   })
 })
 
+it('shows the buildings of an enemy town in sight, but not if it built today', () => {
+  const near = drawMatch({
+    map: wideMap,
+    heroes: { a1: [11, 11], b1: [1, 9] },
+  })
+  const enemyTown = enemiesOf(near, 'a')[0]?.town
+  expect(enemyTown?.buildings).toEqual({
+    townhall: 0,
+    militia: 1,
+    archer: 1,
+    knight: 1,
+  })
+  expect(enemyTown).not.toHaveProperty('builtToday')
+  expect(projectPlayer(near, 'a', rules).ownPlayer.town.builtToday).toBe(false)
+})
+
 it('shows both players the first result only', () => {
   const start = drawMatch({ map: wideMap, heroes: { a1: [1, 1] } })
   const ended = endByDisconnect(start)

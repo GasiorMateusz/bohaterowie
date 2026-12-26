@@ -42,9 +42,53 @@ describe('validateBalance', () => {
       /winnerLossPercent/,
     ],
     [
-      'a starting pool above its cap',
-      (b) => (b.recruitPoolWeeks.starting = 3),
-      /recruitPoolWeeks.starting/,
+      'a Townhall without its third level',
+      (b) => b.buildings.townhall.pop(),
+      /townhall must have 3 levels/,
+    ],
+    [
+      'a unit building with a third level',
+      (b) =>
+        b.buildings.units.militia!.push({
+          cost: { gold: 30, wood: 30 },
+          weeklyGrowth: 30,
+        }),
+      /militia must have 2 levels/,
+    ],
+    [
+      'a unit without a building',
+      (b) => delete b.buildings.units.knight,
+      /buildings.units.knight is missing/,
+    ],
+    [
+      'a building of an unknown unit',
+      (b) => (b.buildings.units.dragon = []),
+      /unknown unit "dragon"/,
+    ],
+    [
+      'a unit called townhall',
+      (b) => (b.units.townhall = b.units.knight!),
+      /must not name a unit "townhall"/,
+    ],
+    [
+      'a level that costs no more Gold',
+      (b) => (b.buildings.townhall[1]!.cost.gold = 5),
+      /townhall\[1\].cost/,
+    ],
+    [
+      'a level that costs less Wood',
+      (b) => (b.buildings.units.archer![1]!.cost.wood = 4),
+      /archer\[1\].cost/,
+    ],
+    [
+      'an effect that does not rise',
+      (b) => (b.buildings.units.knight![1]!.weeklyGrowth = 2),
+      /knight\[1\].weeklyGrowth must rise/,
+    ],
+    [
+      'a level without an effect',
+      (b) => (b.buildings.townhall[0]!.dailyGold = 0),
+      /townhall\[0\].dailyGold/,
     ],
     [
       'a reversed range',

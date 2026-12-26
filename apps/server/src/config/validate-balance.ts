@@ -1,4 +1,9 @@
-import type { BalanceConfig, IntegerRange, UnitAmounts } from './balance.js'
+import type {
+  BalanceConfig,
+  IntegerRange,
+  ResourceAmounts,
+  UnitAmounts,
+} from './balance.js'
 import {
   builtInLayout,
   layoutProblems,
@@ -43,6 +48,33 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   function range(path: string, value: IntegerRange, minimum: number): void {
     integer(`${path}.minimum`, value.minimum, minimum)
     integer(`${path}.maximum`, value.maximum, value.minimum)
+  }
+
+  /** Each level costs more Gold, no less Wood, and has a larger effect. */
+  function levels(
+    path: string,
+    value: readonly { cost: ResourceAmounts; effect: number }[],
+    count: number,
+    effectName: string,
+  ): void {
+    if (value.length !== count) {
+      problems.push(
+        `${path} must have ${count} levels; received ${value.length}`,
+      )
+    }
+    value.forEach(({ cost, effect }, index) => {
+      const level = `${path}[${index}]`
+      resources(`${level}.cost`, cost)
+      integer(`${level}.${effectName}`, effect, 1)
+      const below = value[index - 1]
+      if (below === undefined) return
+      if (cost.gold <= below.cost.gold || cost.wood < below.cost.wood) {
+        problems.push(`${level}.cost must be higher than the level below`)
+      }
+      if (effect <= below.effect) {
+        problems.push(`${level}.${effectName} must rise with the level`)
+      }
+    })
   }
 
   function artifacts(): void {
@@ -118,7 +150,6 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   }
   for (const [unitTypeId, unit] of unitTypes) {
     integer(`units.${unitTypeId}.strength`, unit.strength, 1)
-    integer(`units.${unitTypeId}.weeklyGrowth`, unit.weeklyGrowth, 0)
     resources(`units.${unitTypeId}.cost`, unit.cost)
     const battle = unit.battle
     const battlePath = `units.${unitTypeId}.battle`
@@ -142,12 +173,39 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   units('startingHeroArmy', balance.startingHeroArmy)
   units('startingGarrison', balance.startingGarrison)
   integer('recruitPoolWeeks.maximum', balance.recruitPoolWeeks.maximum, 0)
-  integer(
-    'recruitPoolWeeks.starting',
-    balance.recruitPoolWeeks.starting,
-    0,
-    balance.recruitPoolWeeks.maximum,
+  const { townhall, units: unitBuildings } = balance.buildings
+  levels(
+    'buildings.townhall',
+    townhall.map(({ cost, dailyGold }) => ({ cost, effect: dailyGold })),
+    3,
+    'dailyGold',
   )
+  // The Townhall shares its id space with the unit buildings.
+  if (Object.hasOwn(balance.units, 'townhall')) {
+    problems.push('units must not name a unit "townhall"')
+  }
+  for (const unitTypeId of Object.keys(unitBuildings)) {
+    if (!Object.hasOwn(balance.units, unitTypeId)) {
+      problems.push(`buildings.units names the unknown unit "${unitTypeId}"`)
+    }
+  }
+  for (const [unitTypeId] of unitTypes) {
+    const path = `buildings.units.${unitTypeId}`
+    const building = unitBuildings[unitTypeId]
+    if (building === undefined) {
+      problems.push(`${path} is missing`)
+      continue
+    }
+    levels(
+      path,
+      building.map(({ cost, weeklyGrowth }) => ({
+        cost,
+        effect: weeklyGrowth,
+      })),
+      2,
+      'weeklyGrowth',
+    )
+  }
   resources('heroPrice', balance.heroPrice)
   integer('activeHeroLimit', balance.activeHeroLimit, 1)
   integer('inventoryLimit', balance.inventoryLimit, 0)

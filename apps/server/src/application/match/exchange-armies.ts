@@ -1,4 +1,4 @@
-import type { ArmyEndpoint, Hero, PlayerId, Town } from '@heroes/shared'
+import type { ArmyEndpoint, Hero, OwnTown, PlayerId } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
 import { exchange, type ExchangeSide } from '../../modules/heroes/index.js'
 import { distance } from '../../modules/world/index.js'
@@ -8,7 +8,8 @@ import { lockedHeroIds, lockedTownIds } from '../battle/index.js'
 import { checkTurnIsOpen, ownHero, ownTown } from './ownership.js'
 import { updateHero, updateTown } from './state-access.js'
 
-type Participant = { kind: 'hero'; hero: Hero } | { kind: 'town'; town: Town }
+type Participant =
+  { kind: 'hero'; hero: Hero } | { kind: 'town'; town: OwnTown }
 
 export function exchangeArmies(
   state: GameState,

@@ -1,4 +1,4 @@
-import type { Hero, MatchId, PlayerId, Town } from '@heroes/shared'
+import type { Hero, MatchId, OwnTown, PlayerId } from '@heroes/shared'
 import {
   activateHero,
   createArmy,
@@ -37,7 +37,7 @@ export function createMatch(
 
   function settle(seat: 0 | 1): {
     player: MatchPlayer
-    town: Town
+    town: OwnTown
     heroes: Hero[]
   } {
     const id = playerIds[seat]
@@ -47,8 +47,7 @@ export function createMatch(
       ownerId: id,
       position,
       garrison: createArmy(balance.startingGarrison),
-      units: balance.units,
-      startingPoolWeeks: balance.recruitPoolWeeks.starting,
+      unitTypeIds: Object.keys(balance.units),
     })
     const heroes = [
       activateHero(

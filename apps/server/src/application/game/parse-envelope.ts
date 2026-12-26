@@ -127,6 +127,13 @@ function readCommand(
         ? { type: 'town.recruit', townId, unitTypeId, count }
         : undefined
     }
+    case 'town.build': {
+      const townId = readId(fields.townId)
+      const buildingId = readId(fields.buildingId)
+      return townId !== undefined && buildingId !== undefined
+        ? { type: 'town.build', townId, buildingId }
+        : undefined
+    }
     case 'hero.buyBack': {
       const townId = readId(fields.townId)
       const heroId = readId(fields.heroId)

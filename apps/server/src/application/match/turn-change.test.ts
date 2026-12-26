@@ -9,6 +9,7 @@ import { changeTurnWhenDone } from './change-turn.js'
 import {
   advance,
   move,
+  execute,
   nextTurn,
   ready,
 } from '../../tests/support/play-match.js'
@@ -84,6 +85,62 @@ describe('the start of a turn', () => {
       archer: 10,
       knight: 3,
     })
+  })
+})
+
+describe('a building', () => {
+  const built = execute(start, 'a', {
+    type: 'town.build',
+    townId: 'town-a',
+    buildingId: 'militia',
+  })
+
+  it('can be bought again on the next day', () => {
+    expect(built.towns['town-a']?.builtToday).toBe(true)
+    expect(nextTurn(built).towns['town-a']?.builtToday).toBe(false)
+  })
+
+  it('adds its growth from the next week, up to two weeks', () => {
+    let state = built
+    while (state.turns.turn < 6) state = nextTurn(state)
+    expect(poolOf(state)?.militia).toBe(20)
+    expect(state.towns['town-a']?.builtToday).toBe(false)
+  })
+})
+
+describe('the Townhall', () => {
+  const buildTownhall = (state: GameState) =>
+    execute(state, 'a', {
+      type: 'town.build',
+      townId: 'town-a',
+      buildingId: 'townhall',
+    })
+
+  it.each([
+    [1, 6],
+    [3, 8],
+  ])('at level %i pays %i Gold a day, to its owner only', (level, income) => {
+    let state: GameState = {
+      ...start,
+      players: {
+        ...start.players,
+        a: { ...start.players.a!, resources: { gold: 100, wood: 0 } },
+      },
+    }
+    for (let bought = 1; bought <= level; bought += 1) {
+      if (bought > 1) state = nextTurn(state)
+      state = buildTownhall(state)
+    }
+    const [before, enemy] = goldOf(state)
+    const after = nextTurn(state)
+    expect(goldOf(after)).toEqual([before! + income, enemy! + 5])
+    expect(after.players.a?.resources.wood).toBe(
+      state.players.a!.resources.wood + 2,
+    )
+  })
+
+  it('pays nothing on the day it is bought', () => {
+    expect(goldOf(buildTownhall(start))).toEqual([15, 20])
   })
 })
 

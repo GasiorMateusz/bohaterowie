@@ -1,4 +1,4 @@
-import type { Army, Hero, Town } from '@heroes/shared'
+import type { Army, Hero, OwnTown } from '@heroes/shared'
 import { expect, it } from 'vitest'
 import { createRandom, type RandomSource } from '../../kernel/index.js'
 import {
@@ -105,16 +105,29 @@ function changeHidden(
       army: { stacks: [{ unitTypeId: 'knight', count: 77 }] },
     }
   })
-  const towns = Object.values(state.towns).map((town): Town => {
+  const towns = Object.values(state.towns).map((town): OwnTown => {
     if (town.ownerId === playerId) return town
-    const recruits = Object.entries(town.availableRecruits)
+    const reversed = <T extends object>(counts: T) =>
+      Object.fromEntries(Object.entries(counts).reverse()) as T
+    // Whether the enemy built today is never part of a view.
+    const builtToday = !town.builtToday
     return isIn(sight, town.position)
       ? {
           ...town,
           garrison: reordered(town.garrison),
-          availableRecruits: Object.fromEntries(recruits.reverse()),
+          buildings: reversed(town.buildings),
+          weeklyGrowth: reversed(town.weeklyGrowth),
+          availableRecruits: reversed(town.availableRecruits),
+          builtToday,
         }
-      : { ...town, garrison: { stacks: [] }, availableRecruits: {} }
+      : {
+          ...town,
+          garrison: { stacks: [] },
+          buildings: { townhall: 3 },
+          weeklyGrowth: {},
+          availableRecruits: {},
+          builtToday,
+        }
   })
   const players = Object.values(state.players).map((player) =>
     player.id === playerId
@@ -171,7 +184,10 @@ it(
         expect(viewOf(changed, playerId)).toBe(view)
         const [enemy] = projectPlayer(state, playerId, rules).visibleEnemies
         if (enemy !== undefined && enemy.heroes.length > 0) seen.heroes += 1
-        if (enemy?.town !== undefined) seen.towns += 1
+        if (enemy?.town !== undefined) {
+          expect(enemy.town).not.toHaveProperty('builtToday')
+          seen.towns += 1
+        }
 
         // A step leads to a neighbouring tile, which the player can see.
         const reports = [original, changed].map((variant) =>

@@ -20,7 +20,7 @@ The POC should enable two players to play a short match on phones connected to t
 - A Settings tab in the lobby, where either player chooses the map and pacing values of the next match (section 1.6 of `08_execution_plan.md`). Both players see the same values; any change withdraws their readiness.
 - Server-side Fog of War: discovered terrain remains explored, while enemy units are visible only within the current line of sight.
 - Heroes: each player starts with one active hero and one that can be hired in town; each hero has a separate army. At most two heroes are active. A defeated hero disappears from the board, their army is lost, and their items are dropped. They can be bought back for the same price as the first hire. Hired and bought-back heroes arrive without an army or equipment (D2).
-- Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1).
+- Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1). Buildings give each unit type its growth, and a Townhall adds daily Gold.
 - Economy: Gold and Wood; resources from the map and the town's daily income.
 - Parallel, two-step movement: the first tap shows the route, the second approves it. The server executes and validates every step; a step costs the movement cost of the tile it enters, diagonal steps included (grassland and forest 1, swamp 2). The server prices the route and sends it back for the first tap; the second tap approves it. A route may cross undiscovered tiles (D4).
 - Automatic resolution of an object upon entering a tile. Camps have a guard, and winning grants the indicated units; neutral monsters award a configurable resource reward.
@@ -124,9 +124,17 @@ export interface Town {
   ownerId: PlayerId
   position: Coord
   garrison: Army
+  /** Level of the Townhall and of each unit building; 0 means not bought. */
+  buildings: Partial<Record<BuildingId, number>>
+  /** 0 for a unit until its building is bought. */
   weeklyGrowth: Partial<Record<UnitTypeId, number>>
   /** Units that can be bought; holds at most two weeks of growth. */
   availableRecruits: Partial<Record<UnitTypeId, number>>
+}
+
+/** What only the owner knows; the opponent gets a plain `Town`. */
+export interface OwnTown extends Town {
+  builtToday: boolean
 }
 
 export interface Player {
@@ -247,7 +255,7 @@ export interface PlayerView {
     ready: boolean
     resources: Record<ResourceType, number>
     heroes: Hero[]
-    town: Town
+    town: OwnTown
   }
   visibleEnemies: Array<{
     playerId: PlayerId
@@ -357,6 +365,7 @@ export type ClientCommand =
       unitTypeId: UnitTypeId
       count: number
     }
+  | { type: 'town.build'; townId: TownId; buildingId: BuildingId }
   | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
   | { type: 'hero.equip'; heroId: HeroId; itemId: ItemId }
   | { type: 'hero.unequip'; heroId: HeroId; slot: ArtifactSlot }
@@ -528,7 +537,7 @@ Application
 ### Panels and modals
 
 - **HUD:** Gold, Wood, turn/week number, connection status, readiness status, “Ready” button, shortcuts for up to two heroes and the town.
-- **Town panel:** full screen with Garrison, Recruitment, and Heroes tabs; resources are visible in every tab. The Recruitment tab shows the available pool and prices; bought units go to the garrison. The Heroes tab covers hiring and buyback.
+- **Town panel:** full screen with Garrison, Recruitment, and Heroes tabs; resources are visible in every tab. The Recruitment tab shows the available pool and prices; bought units go to the garrison. It also shows the Townhall and each unit's building with the level, effect, and next price; a purchase is confirmed, and a town builds once a day. The Heroes tab covers hiring and buyback.
 - **Exchange modal:** source and target, unit stacks and items, `+`/`-` controls, local preview of changes, “Approve” and “Cancel” buttons. Approval sends one `army.exchange`.
 - **Hero screen:** opened with “Hero” in the selection panel; a silhouette with six slots, the inventory, the summed changes, and Equip and Take off. An artifact on a visible tile shows its name, slot and level, not its changes.
 - **Combat modal:** winner/draw, losses, and a brief result; blocks map interaction until explicitly closed. Details are visible only within the permissions of `PlayerView`. Battles between players show the same winner and losses in the battle result modal.

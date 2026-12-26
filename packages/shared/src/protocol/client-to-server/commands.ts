@@ -1,6 +1,12 @@
 import type { ArtifactSlot, Coord } from '../common/entities.js'
 import type { BattleAction } from '../common/battle.js'
-import type { HeroId, ItemId, TownId, UnitTypeId } from '../common/ids.js'
+import type {
+  BuildingId,
+  HeroId,
+  ItemId,
+  TownId,
+  UnitTypeId,
+} from '../common/ids.js'
 import type { MatchSettingChanges } from '../common/match-settings.js'
 
 export interface ClientCommandEnvelope {
@@ -38,6 +44,8 @@ export type ClientCommand =
       unitTypeId: UnitTypeId
       count: number
     }
+  /** Buys the next level of a building; one purchase for each town and day. */
+  | { type: 'town.build'; townId: TownId; buildingId: BuildingId }
   | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
   /** Spends level points for good; allowed also after `turn.ready`. */
   | {
