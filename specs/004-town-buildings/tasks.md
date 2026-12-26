@@ -12,7 +12,7 @@ Paths starting `server/` and `client/` are under `apps/server/src/` and `apps/cl
 
 ## Phase 1: Setup
 
-- [ ] T001 Run `npm run check` in the repository root and note any failure that exists before the change
+- [x] T001 Run `npm run check` in the repository root and note any failure that exists before the change
 
 ---
 
@@ -20,14 +20,14 @@ Paths starting `server/` and `client/` are under `apps/server/src/` and `apps/cl
 
 **Purpose**: New contract, balance and empty starting town. The project type-checks and tests pass at the end.
 
-- [ ] T002 Add `BuildingId` in `shared/common/ids.ts`; add `Town.buildings` and `OwnTown` (`data-model.md`: `Town.buildings`, `Town.weeklyGrowth`, `OwnTown.builtToday`) in `shared/common/entities.ts`; use `OwnTown` for `OwnPlayerView.town` in `shared/common/player-view.ts`; export the new types from `packages/shared/src/index.ts` if it lists types by name
-- [ ] T003 Add `buildings` to `server/config/balance.ts` with the values from the spec's Balance Values (`data-model.md`: `BuildingsBalance.townhall`, `BuildingsBalance.units`); remove `units.*.weeklyGrowth` and `recruitPoolWeeks.starting`; update `server/config/balance.test.ts`
-- [ ] T004 Apply `data-model.md` "Validation at start-up" in `server/config/validate-balance.ts`, with cases in `server/config/validate-balance.test.ts` (level counts, unknown unit, unit named `townhall`, cost and effect not rising); drop the `recruitPoolWeeks.starting` check
-- [ ] T005 Change `createTown` in `server/modules/settlement/town.ts` to take the unit type ids and return `OwnTown` with no buildings, zero growth and pool, and `builtToday: false`; drop `weeklyGrowth` from `RecruitableUnit`; let `recruit` and `growRecruits` keep the `OwnTown` type; update `server/modules/settlement/settlement.test.ts`
-- [ ] T006 Use `OwnTown` in `server/application/match/game-state.ts`, `state-access.ts`, `ownership.ts` and `create-match.ts`; update `create-match.test.ts` to expect the empty town
-- [ ] T007 In `server/application/match/project-player.ts` and `unit-order.ts`, remove `builtToday` from the enemy town and send `buildings` and `weeklyGrowth` with keys in balance order (`contracts/protocol.md`, Views); cover in `project-player.test.ts` and extend `hidden-information.test.ts` so that changing an unseen enemy town's buildings leaves the view unchanged and no enemy view has `builtToday`
-- [ ] T008 In `server/tests/support/match-fixture.ts`, give fixture towns level 1 unit buildings with one week of growth in the pool, so existing tests keep their recruits; add the new fields in `server/tests/support/fake-engine.ts`, `server/application/game/player-view.test.ts` and `client/dev/fixture-view.ts`
-- [ ] T009 Fix the remaining uses of the removed fields: `client/features/settlement/town-view-model.ts` and its test (show `town.weeklyGrowth`), and tests under `server/application/` that rely on a starting pool from `createMatch` (`conservation.test.ts`, `real-rules.test.ts`); run `npm run check`
+- [x] T002 Add `BuildingId` in `shared/common/ids.ts`; add `Town.buildings` and `OwnTown` (`data-model.md`: `Town.buildings`, `Town.weeklyGrowth`, `OwnTown.builtToday`) in `shared/common/entities.ts`; use `OwnTown` for `OwnPlayerView.town` in `shared/common/player-view.ts`; export the new types from `packages/shared/src/index.ts` if it lists types by name
+- [x] T003 Add `buildings` to `server/config/balance.ts` with the values from the spec's Balance Values (`data-model.md`: `BuildingsBalance.townhall`, `BuildingsBalance.units`); remove `units.*.weeklyGrowth` and `recruitPoolWeeks.starting`; update `server/config/balance.test.ts`
+- [x] T004 Apply `data-model.md` "Validation at start-up" in `server/config/validate-balance.ts`, with cases in `server/config/validate-balance.test.ts` (level counts, unknown unit, unit named `townhall`, cost and effect not rising); drop the `recruitPoolWeeks.starting` check
+- [x] T005 Change `createTown` in `server/modules/settlement/town.ts` to take the unit type ids and return `OwnTown` with no buildings, zero growth and pool, and `builtToday: false`; drop `weeklyGrowth` from `RecruitableUnit`; let `recruit` and `growRecruits` keep the `OwnTown` type; update `server/modules/settlement/settlement.test.ts`
+- [x] T006 Use `OwnTown` in `server/application/match/game-state.ts`, `state-access.ts`, `ownership.ts` and `create-match.ts`; update `create-match.test.ts` to expect the empty town
+- [x] T007 In `server/application/match/project-player.ts` and `unit-order.ts`, remove `builtToday` from the enemy town and send `buildings` and `weeklyGrowth` with keys in balance order (`contracts/protocol.md`, Views); cover in `project-player.test.ts` and extend `hidden-information.test.ts` so that changing an unseen enemy town's buildings leaves the view unchanged and no enemy view has `builtToday`
+- [x] T008 In `server/tests/support/match-fixture.ts`, give fixture towns level 1 unit buildings with one week of growth in the pool, so existing tests keep their recruits; add the new fields in `server/tests/support/fake-engine.ts`, `server/application/game/player-view.test.ts` and `client/dev/fixture-view.ts`
+- [x] T009 Fix the remaining uses of the removed fields: `client/features/settlement/town-view-model.ts` and its test (show `town.weeklyGrowth`), and tests under `server/application/` that rely on a starting pool from `createMatch` (`conservation.test.ts`, `real-rules.test.ts`); run `npm run check`
 
 **Checkpoint**: Towns start empty; nothing can be built yet.
 

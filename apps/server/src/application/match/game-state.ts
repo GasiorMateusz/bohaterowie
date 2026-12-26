@@ -5,9 +5,9 @@ import type {
   ItemId,
   MatchId,
   MatchResult,
+  OwnTown,
   PlayerId,
   SeatIndex,
-  Town,
   TownId,
 } from '@heroes/shared'
 import type { Resources } from '../../modules/economy/index.js'
@@ -53,7 +53,7 @@ export interface GameState {
   turns: TurnState
   players: Readonly<Record<PlayerId, MatchPlayer>>
   heroes: Readonly<Record<HeroId, Hero>>
-  towns: Readonly<Record<TownId, Town>>
+  towns: Readonly<Record<TownId, OwnTown>>
   /** An item is on the map or in an inventory; otherwise it was destroyed. */
   items: Readonly<Record<ItemId, { id: ItemId; typeId: string }>>
   /** Heroes with an active route, in the order the routes were accepted. */

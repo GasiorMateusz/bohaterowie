@@ -25,9 +25,15 @@ export type UnitBattleBalance =
 export interface UnitBalance {
   strength: number
   cost: ResourceAmounts
-  weeklyGrowth: number
   /** Tactical battle values. Proposals awaiting owner approval (plan.md decision 1). */
   battle: UnitBattleBalance
+}
+
+/** One list entry for each level of a building, from level 1 up. */
+export interface BuildingsBalance {
+  /** `dailyGold` is the total at that level, not an addition. */
+  townhall: { cost: ResourceAmounts; dailyGold: number }[]
+  units: Record<UnitTypeId, { cost: ResourceAmounts; weeklyGrowth: number }[]>
 }
 
 export interface BattleBalance {
@@ -104,8 +110,10 @@ export interface BalanceConfig {
   units: Record<UnitTypeId, UnitBalance>
   startingHeroArmy: UnitAmounts
   startingGarrison: UnitAmounts
-  /** Weeks of growth in the recruit pool: at the start, and at most. */
-  recruitPoolWeeks: { starting: number; maximum: number }
+  /** Weeks of growth that the recruit pool holds at most. */
+  recruitPoolWeeks: { maximum: number }
+  /** Approved values: specs/004-town-buildings/spec.md. */
+  buildings: BuildingsBalance
   heroPrice: ResourceAmounts
   activeHeroLimit: number
   inventoryLimit: number
@@ -131,7 +139,6 @@ export const defaultBalance: BalanceConfig = {
     militia: {
       strength: 1,
       cost: { gold: 2, wood: 0 },
-      weeklyGrowth: 8,
       battle: {
         attackType: 'melee',
         initiative: 1,
@@ -144,7 +151,6 @@ export const defaultBalance: BalanceConfig = {
     archer: {
       strength: 2,
       cost: { gold: 4, wood: 1 },
-      weeklyGrowth: 5,
       battle: {
         attackType: 'ranged',
         initiative: 2,
@@ -158,7 +164,6 @@ export const defaultBalance: BalanceConfig = {
     knight: {
       strength: 5,
       cost: { gold: 10, wood: 2 },
-      weeklyGrowth: 2,
       battle: {
         attackType: 'melee',
         initiative: 4,
@@ -171,7 +176,28 @@ export const defaultBalance: BalanceConfig = {
   },
   startingHeroArmy: { militia: 10, archer: 3 },
   startingGarrison: { militia: 5, archer: 2 },
-  recruitPoolWeeks: { starting: 1, maximum: 2 },
+  recruitPoolWeeks: { maximum: 2 },
+  buildings: {
+    townhall: [
+      { cost: { gold: 5, wood: 0 }, dailyGold: 1 },
+      { cost: { gold: 7, wood: 0 }, dailyGold: 2 },
+      { cost: { gold: 9, wood: 0 }, dailyGold: 3 },
+    ],
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+      archer: [
+        { cost: { gold: 8, wood: 5 }, weeklyGrowth: 5 },
+        { cost: { gold: 12, wood: 8 }, weeklyGrowth: 8 },
+      ],
+      knight: [
+        { cost: { gold: 14, wood: 8 }, weeklyGrowth: 2 },
+        { cost: { gold: 20, wood: 12 }, weeklyGrowth: 3 },
+      ],
+    },
+  },
   heroPrice: { gold: 15, wood: 0 },
   activeHeroLimit: 2,
   inventoryLimit: 3,

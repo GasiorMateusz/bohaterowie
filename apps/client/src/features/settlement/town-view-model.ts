@@ -18,10 +18,7 @@ type Resources = Record<ResourceType, number>
 
 /** Prices and limits for display; see displayBalance. */
 export interface TownRules {
-  units: Record<
-    UnitTypeId,
-    { strength: number; cost: Resources; weeklyGrowth: number }
-  >
+  units: Record<UnitTypeId, { strength: number; cost: Resources }>
   heroPrice: Resources
   activeHeroLimit: number
 }
@@ -84,7 +81,7 @@ export function describeTown(
       return {
         key: unitTypeId,
         name: unitName(unitTypeId),
-        details: `${describeResources(unit.cost)} each · Strength ${unit.strength} · ${pool} available, +${unit.weeklyGrowth} per week`,
+        details: `${describeResources(unit.cost)} each · Strength ${unit.strength} · ${pool} available, +${town.weeklyGrowth[unitTypeId] ?? 0} per week`,
         count,
         maximum,
         total:

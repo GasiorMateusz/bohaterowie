@@ -24,36 +24,41 @@ function deepFreeze<T>(value: T): T {
 }
 
 const units: UnitCatalog = deepFreeze({
-  militia: { cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
-  archer: { cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
+  militia: { cost: { gold: 2, wood: 0 } },
+  archer: { cost: { gold: 4, wood: 1 } },
 })
 
-function townWithPool(startingPoolWeeks: number) {
-  return deepFreeze(
-    createTown({
-      id: 'town-1',
-      ownerId: 'player-1',
-      position: { x: 2, y: 3 },
-      garrison: createArmy({ militia: 5 }),
-      units,
-      startingPoolWeeks,
-    }),
-  )
-}
+const emptyTown = deepFreeze(
+  createTown({
+    id: 'town-1',
+    ownerId: 'player-1',
+    position: { x: 2, y: 3 },
+    garrison: createArmy({ militia: 5 }),
+    unitTypeIds: Object.keys(units),
+  }),
+)
 
-const town = townWithPool(1)
+/** A town with both unit buildings and one week of growth in the pool. */
+const town = deepFreeze({
+  ...emptyTown,
+  buildings: { townhall: 0, militia: 1, archer: 1 },
+  weeklyGrowth: { militia: 8, archer: 5 },
+  availableRecruits: { militia: 8, archer: 5 },
+})
 
 describe('createTown', () => {
-  it('starts with the given weeks of growth in the pool', () => {
-    expect(townWithPool(2)).toEqual({
+  it('starts without buildings, growth, or recruits', () => {
+    expect(emptyTown).toEqual({
       id: 'town-1',
       ownerId: 'player-1',
       position: { x: 2, y: 3 },
       garrison: createArmy({ militia: 5 }),
-      weeklyGrowth: { militia: 8, archer: 5 },
-      availableRecruits: { militia: 16, archer: 10 },
+      buildings: { townhall: 0, militia: 0, archer: 0 },
+      weeklyGrowth: { militia: 0, archer: 0 },
+      availableRecruits: { militia: 0, archer: 0 },
+      builtToday: false,
     })
-    expect(townWithPool(0).availableRecruits).toEqual({ militia: 0, archer: 0 })
+    expect(growRecruits(emptyTown, 2)).toEqual(emptyTown)
   })
 })
 

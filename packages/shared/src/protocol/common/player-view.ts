@@ -5,6 +5,7 @@ import type {
   Hero,
   MapObject,
   MatchResult,
+  OwnTown,
   Town,
 } from './entities.js'
 import type { BattleView } from './battle.js'
@@ -34,7 +35,7 @@ export interface OwnPlayerView {
   ready: boolean
   resources: Record<ResourceType, number>
   heroes: Hero[]
-  town: Town
+  town: OwnTown
 }
 
 export interface VisibleEnemyView {

@@ -62,12 +62,10 @@ const poolOf = (town: Town, unitTypeId: string) =>
 
 /** What the new week adds to the pools of both towns. */
 function growthAfter(state: GameState, unitTypeId: string): number {
-  const weekly = defaultBalance.units[unitTypeId]!.weeklyGrowth
-  return Object.values(state.towns).reduce(
-    (sum, town) =>
-      sum + Math.min(weekly, 2 * weekly - poolOf(town, unitTypeId)),
-    0,
-  )
+  return Object.values(state.towns).reduce((sum, town) => {
+    const weekly = town.weeklyGrowth[unitTypeId] ?? 0
+    return sum + Math.min(weekly, 2 * weekly - poolOf(town, unitTypeId))
+  }, 0)
 }
 
 /** Losses as reported; those of neutral units are known from the attacker. */

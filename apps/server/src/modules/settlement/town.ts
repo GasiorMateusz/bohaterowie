@@ -1,6 +1,7 @@
 import type {
   Army,
   Coord,
+  OwnTown,
   PlayerId,
   Town,
   TownId,
@@ -12,38 +13,37 @@ import { addUnits } from '../heroes/index.js'
 
 export interface RecruitableUnit {
   cost: Resources
-  weeklyGrowth: number
 }
 
 export type UnitCatalog = Readonly<Record<UnitTypeId, RecruitableUnit>>
 
-export function createTown(options: {
+/** A town without any building, so it offers no recruits yet. */
+export function createTown({
+  unitTypeIds,
+  ...town
+}: {
   id: TownId
   ownerId: PlayerId
   position: Coord
   garrison: Army
-  units: UnitCatalog
-  /** Weeks of growth that are in the pool from the start. */
-  startingPoolWeeks: number
-}): Town {
-  const { units, startingPoolWeeks, ...town } = options
-  const growth = Object.entries(units).map(
-    ([unitTypeId, { weeklyGrowth }]) => [unitTypeId, weeklyGrowth] as const,
-  )
+  unitTypeIds: readonly UnitTypeId[]
+}): OwnTown {
+  const none = (ids: readonly string[]) =>
+    Object.fromEntries(ids.map((id) => [id, 0]))
   return {
     ...town,
-    weeklyGrowth: Object.fromEntries(growth),
-    availableRecruits: Object.fromEntries(
-      growth.map(([unitTypeId, weekly]) => [
-        unitTypeId,
-        weekly * startingPoolWeeks,
-      ]),
-    ),
+    buildings: none(['townhall', ...unitTypeIds]),
+    weeklyGrowth: none(unitTypeIds),
+    availableRecruits: none(unitTypeIds),
+    builtToday: false,
   }
 }
 
 /** Adds one week of growth, up to `maximumPoolWeeks` weeks for each unit. */
-export function growRecruits(town: Town, maximumPoolWeeks: number): Town {
+export function growRecruits<T extends Town>(
+  town: T,
+  maximumPoolWeeks: number,
+): T {
   const availableRecruits = { ...town.availableRecruits }
   for (const [unitTypeId, weekly = 0] of Object.entries(town.weeklyGrowth)) {
     availableRecruits[unitTypeId] = Math.min(
@@ -59,12 +59,12 @@ export function growRecruits(town: Town, maximumPoolWeeks: number): Town {
  * for an unknown unit, a count that is not a positive integer, or a count above
  * the pool; INSUFFICIENT_RESOURCES when the player cannot pay.
  */
-export function recruit(
-  town: Town,
+export function recruit<T extends Town>(
+  town: T,
   resources: Resources,
   order: { unitTypeId: UnitTypeId; count: number },
   units: UnitCatalog,
-): Result<{ town: Town; resources: Resources }> {
+): Result<{ town: T; resources: Resources }> {
   const { unitTypeId, count } = order
   // The id comes from a client, so 'constructor' must not match a prototype.
   const unit = Object.hasOwn(units, unitTypeId) ? units[unitTypeId] : undefined

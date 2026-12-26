@@ -1,4 +1,5 @@
 import type {
+  BuildingId,
   HeroId,
   ItemId,
   PlayerId,
@@ -53,9 +54,17 @@ export interface Town {
   ownerId: PlayerId
   position: Coord
   garrison: Army
+  /** Level of each building; 0 means not bought. */
+  buildings: Partial<Record<BuildingId, number>>
+  /** 0 for a unit until its building is bought. */
   weeklyGrowth: Partial<Record<UnitTypeId, number>>
   /** Units that can be bought; holds at most two weeks of growth. */
   availableRecruits: Partial<Record<UnitTypeId, number>>
+}
+
+/** What only the owner of a town knows about it. */
+export interface OwnTown extends Town {
+  builtToday: boolean
 }
 
 export type MapObject =

@@ -22,7 +22,7 @@ describe('defaultBalance', () => {
     expect(defaultBalance).toMatchObject({
       startingResources: { gold: 20, wood: 10 },
       dailyIncome: { gold: 5, wood: 2 },
-      recruitPoolWeeks: { starting: 1, maximum: 2 },
+      recruitPoolWeeks: { maximum: 2 },
       heroPrice: { gold: 15, wood: 0 },
       activeHeroLimit: 2,
       inventoryLimit: 3,
@@ -33,7 +33,6 @@ describe('defaultBalance', () => {
       militia: {
         strength: 1,
         cost: { gold: 2, wood: 0 },
-        weeklyGrowth: 8,
         battle: {
           attackType: 'melee',
           initiative: 1,
@@ -46,7 +45,6 @@ describe('defaultBalance', () => {
       archer: {
         strength: 2,
         cost: { gold: 4, wood: 1 },
-        weeklyGrowth: 5,
         battle: {
           attackType: 'ranged',
           initiative: 2,
@@ -60,7 +58,6 @@ describe('defaultBalance', () => {
       knight: {
         strength: 5,
         cost: { gold: 10, wood: 2 },
-        weeklyGrowth: 2,
         battle: {
           attackType: 'melee',
           initiative: 4,
@@ -80,6 +77,25 @@ describe('defaultBalance', () => {
       criticalDamagePercent: 150,
       roundLimit: 30,
       maxGenerationAttempts: 50,
+    })
+  })
+
+  it('has the approved buildings', () => {
+    const level = (gold: number, wood: number, weeklyGrowth: number) => ({
+      cost: { gold, wood },
+      weeklyGrowth,
+    })
+    expect(defaultBalance.buildings).toEqual({
+      townhall: [
+        { cost: { gold: 5, wood: 0 }, dailyGold: 1 },
+        { cost: { gold: 7, wood: 0 }, dailyGold: 2 },
+        { cost: { gold: 9, wood: 0 }, dailyGold: 3 },
+      ],
+      units: {
+        militia: [level(6, 3, 8), level(10, 5, 12)],
+        archer: [level(8, 5, 5), level(12, 8, 8)],
+        knight: [level(14, 8, 2), level(20, 12, 3)],
+      },
     })
   })
 

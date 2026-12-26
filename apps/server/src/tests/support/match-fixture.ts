@@ -1,4 +1,4 @@
-import type { Coord, Hero, MapObject, PlayerId } from '@heroes/shared'
+import type { Coord, Hero, MapObject, OwnTown, PlayerId } from '@heroes/shared'
 import type {
   GameState,
   MatchPlayer,
@@ -76,14 +76,15 @@ export function drawMatch({
     }
   })
   const towns = players.map(({ id, townId }) =>
-    createTown({
-      id: townId,
-      ownerId: id,
-      position: positionOf(world, townId),
-      garrison: createArmy(defaultBalance.startingGarrison),
-      units: defaultBalance.units,
-      startingPoolWeeks: defaultBalance.recruitPoolWeeks.starting,
-    }),
+    stockedTown(
+      createTown({
+        id: townId,
+        ownerId: id,
+        position: positionOf(world, townId),
+        garrison: createArmy(defaultBalance.startingGarrison),
+        unitTypeIds: Object.keys(defaultBalance.units),
+      }),
+    ),
   )
   return deepFreeze({
     matchId: 'match',
@@ -108,6 +109,23 @@ export function drawMatch({
     trails: {},
     result: null,
   })
+}
+
+/** The town with every unit building at level 1 and one week of recruits. */
+export function stockedTown(town: OwnTown): OwnTown {
+  const levels = Object.entries(defaultBalance.buildings.units)
+  const weekly = Object.fromEntries(
+    levels.map(([id, [first]]) => [id, first?.weeklyGrowth ?? 0]),
+  )
+  return {
+    ...town,
+    buildings: {
+      ...town.buildings,
+      ...Object.fromEntries(levels.map(([id]) => [id, 1])),
+    },
+    weeklyGrowth: weekly,
+    availableRecruits: { ...weekly },
+  }
 }
 
 /** The same match with a changed hero. */
