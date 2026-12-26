@@ -168,3 +168,19 @@ All tasks in `specs/004-lobby-game-settings/tasks.md` are done on the branch `cl
 
 - "Cancel ready" sent while the other player changes a setting can show "You are not ready yet".
 - The "Settings changed" notice sits below the settings list, so a player scrolled to the top does not see it at once.
+
+## Feature 004: hero equipment and artifacts
+
+All tasks in `specs/004-hero-equipment/tasks.md` are done.
+
+**Checks on 2026-12-26**
+
+- `npm run check` (357 client and 1007 server tests) and `npm run build` pass after merging the match settings.
+- The full map settings sweep (`SWEEP_FULL=1`) passes.
+- A review with fresh context found one minor display issue, listed below.
+- The project owner ran the two-phone scenario of `quickstart.md` against the built server and reported that everything worked.
+
+**Behavior to know about**
+
+- The match setting "Neutral-zone artifacts" (default 8) does not change the two level-1 artifacts of each start zone or the camp rewards.
+- After changing boots during a turn, the movement counter can show values such as "9/6": the maximum updates at once, the remaining movement at the next turn.
