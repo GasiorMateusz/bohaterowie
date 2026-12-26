@@ -78,7 +78,7 @@ place with its changes, and equip and unequip update it.
 
 ## Phase 6: Polish
 
-- [ ] T034 [P] Update scope, contracts and the items rules in `docs/05_implementation_plan.md`
+- [x] T034 [P] Update scope, contracts and the items rules in `docs/05_implementation_plan.md`
 - [x] T035 [P] Add `hero.equip` and `hero.unequip` to the random commands in `server/tests/support/random-command.ts`
 - [x] T036 Run `npm run check` and `npm run build` from the root `package.json`
 - [ ] T037 Run the two-phone scenario in quickstart.md and record the result in `docs/10_implementation_progress.md`

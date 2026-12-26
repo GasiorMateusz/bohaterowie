@@ -16,14 +16,14 @@ The POC should enable two players to play a short match on phones connected to t
 
 - A single Colyseus lobby/room for a maximum of two players; once both are ready, the match starts automatically.
 - An authoritative match state in RAM. Restarting the process ends the current session and does not restore it from disk.
-- A random 20 × 20 map with obstacles, resources, camps, items, neutral monsters, and one starting town per player.
+- A random 20 × 20 map with obstacles, resources, camps, artifacts, neutral monsters, and one starting town per player.
 - Server-side Fog of War: discovered terrain remains explored, while enemy units are visible only within the current line of sight.
 - Heroes: each player starts with one active hero and one that can be hired in town; each hero has a separate army. At most two heroes are active. A defeated hero disappears from the board, their army is lost, and their items are dropped. They can be bought back for the same price as the first hire. Hired and bought-back heroes arrive without an army or equipment (D2).
 - Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1).
 - Economy: Gold and Wood; resources from the map and the town's daily income.
 - Parallel, two-step movement: the first tap shows the route, the second approves it. The server executes and validates every step; a step costs the movement cost of the tile it enters, diagonal steps included (grassland and forest 1, swamp 2). The server prices the route and sends it back for the first tap; the second tap approves it. A route may cross undiscovered tiles (D4).
 - Automatic resolution of an object upon entering a tile. Camps have a guard, and winning grants the indicated units; neutral monsters award a configurable resource reward.
-- Paid recruitment from the pool into the garrison, hero hiring and buyback, and exchange of units/items. Items do not affect stats; a hero's inventory is limited to three items.
+- Paid recruitment from the pool into the garrison, hero hiring and buyback, and exchange of units/items. Items are artifacts that change stats while worn: six slots, three levels, and an inventory of six (section 1.6 of `08_execution_plan.md`).
 - Parallel turns ended by the “Ready” button by both players. A new turn renews movement and collects income; the recruit pool grows in a configurable weekly cycle.
 - Auto-resolve comparing army strength; loss size depends on the advantage. In a draw, both sides suffer losses and remain on their tiles. The formula is in section 1.2 of `08_execution_plan.md`.
 - End of the match upon capture of the opponent's town, reaching a configurable turn limit, or loss of reconnect for 60 seconds. At the turn limit, the result is the sum of Gold, Wood, and unit quantities; an equal score is a draw.
@@ -114,6 +114,7 @@ export interface Hero {
   movementRemaining: number
   army: Army
   inventory: ItemId[]
+  equipment: Partial<Record<ArtifactSlot, ItemId>>
   activePath: Coord[] | null
 }
 
@@ -147,7 +148,7 @@ export interface Item {
   id: ItemId
   typeId: string
   location: ItemLocation
-  /** POC: items do not modify stats. */
+  /** `typeId` names an entry of the artifact catalogue in the balance. */
 }
 
 export type MapObject =
@@ -157,8 +158,15 @@ export type MapObject =
       amount: number
       collected: boolean
     }
-  | { kind: 'camp'; guard: Army; reward: Army; cleared: boolean }
-  | { kind: 'item'; itemId: ItemId }
+  | {
+      kind: 'camp'
+      guard: Army
+      reward: Army
+      cleared: boolean
+      artifactId?: ItemId
+      artifactType?: string // player views only
+    }
+  | { kind: 'item'; itemId: ItemId; artifactType?: string }
   | {
       kind: 'neutral'
       army: Army
@@ -204,7 +212,7 @@ export interface CachedCommandResult {
 }
 ```
 
-The domain validator ensures that `Army.stacks` contains no duplicate `unitTypeId`, counts are not negative, a hero has no more than three items, and an active hero has a position on the board. The limit of two applies to active heroes; a defeated hero does not occupy a slot and can be bought back when the player has a free slot.
+The domain validator ensures that `Army.stacks` contains no duplicate `unitTypeId`, counts are not negative, a hero carries no more than six artifacts and wears one per slot, and an active hero has a position on the board. The limit of two applies to active heroes; a defeated hero does not occupy a slot and can be bought back when the player has a free slot.
 
 ### Client view and local session
 
@@ -292,8 +300,10 @@ export interface LocalSession {
 - An attacking step costs its movement point. A winning attacker enters the tile and stops; on a draw, it stays where it was (D8). Between players, the battle decides the outcome first; these consequences apply after it.
 - A hero without units has zero strength. It draws with another empty army without effect and cannot capture an empty town (D11).
 - If a hero defends the town tile, the attacker fights that hero first and then the garrison with its survivors, in one step. Capture requires winning both with at least one unit left (D10).
-- A defeated hero's items drop one per tile, starting with the hero's own tile and then the nearest free tiles; items without a tile are destroyed. They drop before a winning attacker enters (D9).
-- Inventory is limited to three items; if it is full, the item remains on the map.
+- A defeated hero's artifacts, worn and carried, drop one per tile, starting with the hero's own tile and then the nearest free tiles; items without a tile are destroyed. They drop before a winning attacker enters (D9).
+- The inventory is limited to six artifacts; if it is full, the artifact remains on the map. Worn artifacts do not count.
+- A hero can equip, swap and take off artifacts outside a battle, also after Ready. Only worn artifacts have an effect (section 1.6 of `08_execution_plan.md`).
+- Exchanges move carried artifacts only; garrisons hold none.
 
 ### Town, exchange, and turns
 
@@ -343,6 +353,8 @@ export type ClientCommand =
       count: number
     }
   | { type: 'hero.buyBack'; townId: TownId; heroId: HeroId }
+  | { type: 'hero.equip'; heroId: HeroId; itemId: ItemId }
+  | { type: 'hero.unequip'; heroId: HeroId; slot: ArtifactSlot }
 
 export type ArmyEndpoint =
   { kind: 'hero'; heroId: HeroId } | { kind: 'townGarrison'; townId: TownId }
@@ -467,6 +479,7 @@ Application
         ├── SelectionPanel
         ├── TownScreen (full screen; tabs)
         ├── ExchangeModal
+        ├── HeroScreen
         ├── CombatResultModal
         └── MatchEndScreen
 ```
@@ -496,6 +509,7 @@ Application
 - **HUD:** Gold, Wood, turn/week number, connection status, readiness status, “Ready” button, shortcuts for up to two heroes and the town.
 - **Town panel:** full screen with Garrison, Recruitment, and Heroes tabs; resources are visible in every tab. The Recruitment tab shows the available pool and prices; bought units go to the garrison. The Heroes tab covers hiring and buyback.
 - **Exchange modal:** source and target, unit stacks and items, `+`/`-` controls, local preview of changes, “Approve” and “Cancel” buttons. Approval sends one `army.exchange`.
+- **Hero screen:** opened with “Hero” in the selection panel; a silhouette with six slots, the inventory, the summed changes, and Equip and Take off. An artifact on a visible tile shows its name, slot and level, not its changes.
 - **Combat modal:** winner/draw, losses, and a brief result; blocks map interaction until explicitly closed. Details are visible only within the permissions of `PlayerView`. Battles between players show the same winner and losses in the battle result modal.
 - **Match-end screen:** winner or draw, reason (town, turn limit, disconnect), numeric result, and return to lobby.
 
