@@ -19,7 +19,7 @@ describe('defaultMatchSettings', () => {
     expect(defaultMatchSettings(defaultBalance)).toEqual({
       turnLimit: 15,
       mapSize: 20,
-      artifacts: 4,
+      artifacts: 8,
       obstaclePercent: 30,
       resourcePiles: 'normal',
       guardedObjects: 'normal',
@@ -122,7 +122,7 @@ describe('map settings', () => {
     const map = apply({
       resourcePiles: 'high',
       guardedObjects: 'low',
-      artifacts: 8,
+      artifacts: 12,
       obstaclePercent: 35,
     })
 
@@ -130,7 +130,10 @@ describe('map settings', () => {
       resourcePiles: 'high',
       guardedObjects: 'low',
     })
-    expect(map.artifacts).toBe(8)
+    expect(map.artifacts).toEqual({
+      ...defaultBalance.map.artifacts,
+      perNeutralZone: 6,
+    })
     expect(map.obstaclePercent).toBe(35)
   })
 

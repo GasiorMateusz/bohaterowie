@@ -10,7 +10,6 @@ export interface ZoneContents {
   wood: number
   camps: number
   neutralGroups: number
-  items: number
 }
 
 export interface LayoutZone {
@@ -38,7 +37,6 @@ const startContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 1,
-  items: 0,
 }
 
 const neutralContents: ZoneContents = {
@@ -46,8 +44,6 @@ const neutralContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 2,
-  // Replaced by the artifact count of the map rules.
-  items: 0,
 }
 
 /** The fixed ring: start A, neutral 1, start B, neutral 2. Fixed in code (FR-013). */
@@ -66,13 +62,10 @@ export const builtInLayout: MapLayout = {
   ],
 }
 
-/**
- * What a zone holds on one map: the layout's counts at the chosen levels, and
- * in a neutral zone its half of the artifacts.
- */
+/** What a zone holds on one map: the layout's counts at the chosen levels. */
 export function zoneContents(
-  { role, contents }: LayoutZone,
-  { objectLevels, artifacts }: Pick<MapRules, 'objectLevels' | 'artifacts'>,
+  { contents }: LayoutZone,
+  { objectLevels }: Pick<MapRules, 'objectLevels'>,
 ): ZoneContents {
   const { resourcePiles, guardedObjects } = objectLevels
   return {
@@ -80,7 +73,6 @@ export function zoneContents(
     wood: atLevel(contents.wood, resourcePiles),
     camps: atLevel(contents.camps, guardedObjects),
     neutralGroups: atLevel(contents.neutralGroups, guardedObjects),
-    items: role === 'neutral' ? artifacts / 2 : contents.items,
   }
 }
 
@@ -114,12 +106,6 @@ export function layoutProblems(layout: MapLayout): string[] {
       problems.push(
         `start zones ${zoneA} and ${zoneB} must not be connected directly`,
       )
-    }
-  }
-  for (const zone of roles) {
-    // Start zones are drawn once and used twice; items have ids, so they cannot be copied.
-    if (zone.contents.items > 0) {
-      problems.push(`start zone ${zone.id} must not hold items`)
     }
   }
   for (const zone of layout.zones) {

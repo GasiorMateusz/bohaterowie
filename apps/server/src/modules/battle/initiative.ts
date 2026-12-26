@@ -1,4 +1,9 @@
-import type { BattleStack, UnitCombatProfile } from './stack.js'
+import {
+  effectiveProfile,
+  maxInitiative,
+  type BattleStack,
+  type UnitCombatProfile,
+} from './stack.js'
 
 /** Schedule of one battle: the current round and initiative level. */
 export interface Schedule {
@@ -6,13 +11,11 @@ export interface Schedule {
   level: number
 }
 
-export const MAX_LEVEL = 5
-
 export function initiativeOf(
   stack: BattleStack,
   profiles: Readonly<Record<string, UnitCombatProfile>>,
 ): number {
-  return profileOf(stack, profiles).initiative
+  return effectiveProfile(stack, profileOf(stack, profiles)).initiative
 }
 
 function profileOf(
@@ -93,7 +96,7 @@ export function advanceSchedule(
     if (!hasSide(working, 'attacker') || !hasSide(working, 'defender')) {
       return { schedule: current, stacks: working }
     }
-    current = { round: current.round + 1, level: MAX_LEVEL }
+    current = { round: current.round + 1, level: maxInitiative }
     // Level 5 opens here directly, so it must clear Defend the same way.
     working = openLevel(
       working.map((stack) => ({
@@ -102,7 +105,7 @@ export function advanceSchedule(
         hasStruckBack: false,
       })),
       profiles,
-      MAX_LEVEL,
+      maxInitiative,
     )
   }
 }

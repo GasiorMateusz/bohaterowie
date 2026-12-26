@@ -1,5 +1,6 @@
 import type { HeroId } from '@heroes/shared'
 import { describeActionBlock, type AppState } from '../../session/index.js'
+import { movementMaximum, type ArtifactCatalogue } from '../../ui/artifacts.js'
 import { heroName } from '../../ui/labels.js'
 import type { Selection } from '../map/index.js'
 
@@ -114,7 +115,7 @@ export function describeBottomHud(
   selection: Selection | null,
   confirmation: ReadyConfirmation | null,
   surrenderConfirmation: number | null,
-  rules: { movementPerTurn: number },
+  rules: { movementPerTurn: number; artifacts: ArtifactCatalogue },
 ): BottomHudModel | null {
   const { view } = app
   if (view === null) return null
@@ -127,7 +128,7 @@ export function describeBottomHud(
       detail: {
         active:
           hero.activePath === null
-            ? `${hero.movementRemaining}/${rules.movementPerTurn} moves`
+            ? `${hero.movementRemaining}/${movementMaximum(hero, view.ownPlayer.artifacts, rules)} moves`
             : 'Moving…',
         available: 'For hire',
         defeated: 'Defeated',

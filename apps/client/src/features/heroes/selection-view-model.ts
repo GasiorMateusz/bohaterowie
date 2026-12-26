@@ -1,6 +1,18 @@
-import type { ArmyEndpoint, Coord, HeroId, PlayerView } from '@heroes/shared'
+import type {
+  ArmyEndpoint,
+  Coord,
+  HeroId,
+  MapObject,
+  PlayerView,
+} from '@heroes/shared'
 import { describeActionBlock, type AppState } from '../../session/index.js'
 import { describeArmy, describeResources, heroName } from '../../ui/labels.js'
+import {
+  describeArtifact,
+  describeKind,
+  movementMaximum,
+  type ArtifactCatalogue,
+} from '../../ui/artifacts.js'
 import type { MapInteraction } from '../map/index.js'
 import { findExchangePartners } from './exchange-form.js'
 
@@ -14,6 +26,13 @@ export type SelectionAction =
       target: ArmyEndpoint
     }
   | { key: string; label: string; isEnabled: boolean; kind: 'openTown' }
+  | {
+      key: string
+      label: string
+      isEnabled: boolean
+      kind: 'openHero'
+      heroId: HeroId
+    }
   | {
       key: string
       label: string
@@ -35,7 +54,7 @@ export interface SelectionModel {
 export function describeSelection(
   app: AppState,
   interaction: MapInteraction,
-  rules: { movementPerTurn: number },
+  rules: { movementPerTurn: number; artifacts: ArtifactCatalogue },
 ): SelectionModel | null {
   const { view } = app
   const { selection, hint } = interaction
@@ -58,7 +77,7 @@ export function describeSelection(
         ],
       }
     case 'tile': {
-      const thing = describeThing(view, selection.coord)
+      const thing = describeThing(view, selection.coord, rules.artifacts)
       return thing === null ? null : { ...thing, hint, actions: [] }
     }
   }
@@ -69,15 +88,16 @@ function describeHero(
   view: PlayerView,
   heroId: HeroId,
   { preview, planning, hint }: MapInteraction,
-  rules: { movementPerTurn: number },
+  rules: { movementPerTurn: number; artifacts: ArtifactCatalogue },
 ): SelectionModel | null {
   const index = view.ownPlayer.heroes.findIndex(({ id }) => id === heroId)
   const hero = view.ownPlayer.heroes[index]
   if (hero === undefined) return null
 
   const items = hero.inventory.length
+  const maximum = movementMaximum(hero, view.ownPlayer.artifacts, rules)
   const lines = [
-    `Movement: ${hero.movementRemaining} of ${rules.movementPerTurn}`,
+    `Movement: ${hero.movementRemaining} of ${maximum}`,
     `Army: ${describeArmy(hero.army)}`,
     ...(items === 0 ? [] : [`Items: ${items}`]),
     `Level: ${hero.level}`,
@@ -131,6 +151,8 @@ function describeHero(
           target,
         }),
       ),
+      // Looking is always possible; the screen disables what cannot be sent.
+      { key: 'hero', kind: 'openHero', label: 'Hero', isEnabled: true, heroId },
     ],
   }
 }
@@ -138,6 +160,7 @@ function describeHero(
 function describeThing(
   view: PlayerView,
   coord: Coord,
+  artifacts: ArtifactCatalogue,
 ): { title: string; lines: string[] } | null {
   const isHere = ({ position }: { position: Coord }) =>
     position.x === coord.x && position.y === coord.y
@@ -175,7 +198,7 @@ function describeThing(
         title: 'Camp',
         lines: [
           `Guard: ${describeArmy(object.guard)}`,
-          `Reward: ${describeArmy(object.reward)}`,
+          `Reward: ${describeCampReward(object, artifacts)}`,
         ],
       }
     case 'neutral':
@@ -186,11 +209,27 @@ function describeThing(
           `Reward: ${describeResources(object.reward)}`,
         ],
       }
-    case 'item':
-      return { title: 'Item', lines: ['A hero can pick it up.'] }
+    case 'item': {
+      const type = artifacts[object.artifactType ?? '']
+      return {
+        title: type?.name ?? 'Artifact',
+        lines: [
+          ...(type === undefined ? [] : [describeKind(type)]),
+          'A hero can pick it up.',
+        ],
+      }
+    }
     case 'town':
       return { title: 'Enemy town', lines: [] }
   }
+}
+
+function describeCampReward(
+  camp: Extract<MapObject, { kind: 'camp' }>,
+  artifacts: ArtifactCatalogue,
+): string {
+  const type = artifacts[camp.artifactType ?? '']
+  return type === undefined ? describeArmy(camp.reward) : describeArtifact(type)
 }
 
 function count(amount: number, noun: string): string {

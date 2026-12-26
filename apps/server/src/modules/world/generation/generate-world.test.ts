@@ -7,6 +7,7 @@ import {
 } from '../index.js'
 import { deepFreeze } from '../world.test-support.js'
 import {
+  defaultArtifactTypes as artifactTypes,
   defaultMapRules,
   defaultUnitStrength as unitStrength,
 } from '../../../tests/support/map-defaults.js'
@@ -23,6 +24,7 @@ function generate(
     firstSeed,
     townIds,
     unitStrength,
+    artifactTypes,
   })
 }
 
@@ -100,23 +102,24 @@ describe('generateWorld', () => {
     )
   })
 
-  // Recorded before object levels and artifacts became settings.
+  // Recorded with the default artifacts of both zone kinds.
   it.each([
-    [1, 475690905],
-    [7, 174125102],
-    [42, 1818103221],
+    [1, 36341200],
+    [7, 91593402],
+    [42, 1801291568],
   ])('gives the same default map as before for seed %i', (seed, expected) => {
     expect(hashOf(JSON.stringify(generate(seed)))).toBe(expected)
   })
 
   it.each([1, 2, 3, 4, 5])(
-    'gives a map with all-low objects and no artifacts, from seed %i',
+    'gives a map with all-low objects and no neutral-zone artifacts, from seed %i',
     (seed) => {
       const { items } = generate(seed, {
         objectLevels: { resourcePiles: 'low', guardedObjects: 'low' },
-        artifacts: 0,
+        artifacts: { perStartZone: 2, perNeutralZone: 0, campPercent: 0 },
       })
-      expect(items).toEqual([])
+      // Only the two artifacts of each start zone are left.
+      expect(items).toHaveLength(4)
     },
   )
 

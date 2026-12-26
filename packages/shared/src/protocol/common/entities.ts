@@ -12,6 +12,19 @@ export type GamePhase = 'lobby' | 'active' | 'ended'
 
 export type SeatIndex = 0 | 1
 
+export type ArtifactSlot =
+  'helmet' | 'chestplate' | 'trousers' | 'boots' | 'leftArm' | 'rightArm'
+
+export type ArtifactStat =
+  'damage' | 'defense' | 'health' | 'speed' | 'initiative' | 'movement'
+
+export interface ArtifactType {
+  name: string
+  slot: ArtifactSlot
+  level: 1 | 2 | 3
+  modifiers: Partial<Record<ArtifactStat, number>>
+}
+
 export interface Coord {
   x: number
   y: number
@@ -37,6 +50,8 @@ export interface Hero {
   movementRemaining: number
   army: Army
   inventory: ItemId[]
+  /** Worn artifacts by slot; a worn id is not also in the inventory. */
+  equipment: Partial<Record<ArtifactSlot, ItemId>>
   /** Steps that remain; never includes the current position. */
   activePath: Coord[] | null
   /** Only grows; a defeated hero loses it. */
@@ -65,8 +80,18 @@ export type MapObject =
       amount: number
       collected: boolean
     }
-  | { kind: 'camp'; guard: Army; reward: Army; cleared: boolean }
-  | { kind: 'item'; itemId: ItemId }
+  | {
+      kind: 'camp'
+      guard: Army
+      reward: Army
+      cleared: boolean
+      /** The artifact that the camp gives instead of units; `reward` is empty. */
+      artifactId?: ItemId
+      /** Set in player views only. */
+      artifactType?: string
+    }
+  /** `artifactType` is set in player views only. */
+  | { kind: 'item'; itemId: ItemId; artifactType?: string }
   | {
       kind: 'neutral'
       army: Army

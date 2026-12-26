@@ -1,6 +1,8 @@
 import type {
   BattleView,
+  ItemId,
   PlayerId,
+  TileView,
   Town,
   VisibleEnemyView,
 } from '@heroes/shared'
@@ -34,13 +36,22 @@ export function projectPlayer(
     phase: state.phase,
     turn: state.turns.turn,
     week: state.turns.week,
-    tiles: projectTiles(state.world, player.explored, visible),
+    tiles: projectTiles(state.world, player.explored, visible).map((tile) =>
+      nameArtifact(state, tile),
+    ),
     ownPlayer: {
       id: playerId,
       ready: state.turns.ready[playerId] ?? false,
       resources: player.resources,
       heroes,
       town: townOf(state, player),
+      artifacts: artifactTypes(
+        state,
+        heroes.flatMap(({ inventory, equipment }) => [
+          ...inventory,
+          ...Object.values(equipment),
+        ]),
+      ),
     },
     visibleEnemies: Object.values(state.players)
       .filter(({ id }) => id !== playerId)
@@ -48,6 +59,38 @@ export function projectPlayer(
     ...(state.result === null ? {} : { result: state.result }),
     ...withBattle(state, playerId, rules),
   }
+}
+
+function artifactTypes(
+  state: GameState,
+  itemIds: readonly ItemId[],
+): Record<ItemId, string> {
+  return Object.fromEntries(
+    [...itemIds].sort().map((id) => [id, typeIdOf(state, id)]),
+  )
+}
+
+/** Adds the type of an artifact that lies on a tile or waits in a camp. */
+function nameArtifact(state: GameState, tile: TileView): TileView {
+  const object = tile.visibleObject
+  const itemId =
+    object?.kind === 'item'
+      ? object.itemId
+      : object?.kind === 'camp'
+        ? object.artifactId
+        : undefined
+  if (itemId === undefined) return tile
+  if (object?.kind !== 'item' && object?.kind !== 'camp') return tile
+  return {
+    ...tile,
+    visibleObject: { ...object, artifactType: typeIdOf(state, itemId) },
+  }
+}
+
+function typeIdOf(state: GameState, itemId: ItemId): string {
+  const item = state.items[itemId]
+  if (item === undefined) throw new Error(`The match has no item "${itemId}"`)
+  return item.typeId
 }
 
 function withBattle(

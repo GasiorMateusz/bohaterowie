@@ -5,6 +5,7 @@ import {
   createHero,
   fixtureTownPosition,
 } from '../../dev/fixture-view.js'
+import { artifacts } from '../../dev/artifact-fixture.js'
 import {
   describeExchange,
   findExchangePartners,
@@ -18,6 +19,7 @@ import {
 const rules = {
   unitTypeIds: ['militia', 'archer', 'knight'],
   inventoryLimit: 3,
+  artifacts,
 }
 const nextToTown = { x: 3, y: 16 }
 
@@ -171,5 +173,22 @@ describe('an exchange form after a newer view', () => {
   it('closes when the two no longer meet', () => {
     const apart = viewWith({ position: { x: 9, y: 9 } }, {}, 2)
     expect(reconcileExchange(filled, apart)).toBeNull()
+  })
+})
+
+describe('artifacts in an exchange', () => {
+  it('names each carried artifact with its slot and level, not as a number', () => {
+    const own = viewWith({ inventory: ['a'] }, { inventory: ['c'] })
+    const named = {
+      ...own,
+      ownPlayer: {
+        ...own.ownPlayer,
+        artifacts: { a: 'horned-helm', c: 'worn-boots' },
+      },
+    }
+    expect(modelOf(form, named).items.map(({ name }) => name)).toEqual([
+      'Horned Helm (Helmet, level 2)',
+      'Worn Boots (Boots, level 1)',
+    ])
   })
 })

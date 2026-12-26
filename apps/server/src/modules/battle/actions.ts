@@ -18,7 +18,7 @@ import {
 } from './battle-state.js'
 import { initiativeOf } from './initiative.js'
 import { logEvent } from './battle-log.js'
-import type { BattleStack } from './stack.js'
+import { effectiveProfile, type BattleStack } from './stack.js'
 
 /** A command for one stack, with domain coordinates (x and y are q and r). */
 export type StackAction =
@@ -65,7 +65,10 @@ export function act(
       'That stack cannot act at this initiative level',
     )
   }
-  const profile = profileFor(profiles, stack.unitTypeId)
+  const profile = effectiveProfile(
+    stack,
+    profileFor(profiles, stack.unitTypeId),
+  )
   const occupied = occupiedBy(battle, stack.id)
   const action = command.action
 

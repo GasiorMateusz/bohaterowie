@@ -22,7 +22,8 @@ export interface Contender {
   position: Coord
   army: Army
   /**
-   * The level points that the hero has assigned. Null without a hero: a
+   * The level points that the hero has assigned, plus the damage and defense
+   * changes of worn artifacts. Null without a hero: a
    * garrison and neutral units earn no experience and get no bonus.
    */
   assignedPoints: number | null
@@ -55,7 +56,8 @@ export function fight(
   )
   // Both sides are scaled from 100, so the loss ratio stays exact.
   const scaleOf = ({ assignedPoints }: Contender) =>
-    100 + heroes.formulaBonusPercent * (assignedPoints ?? 0)
+    // Lowered values can cancel the strength, but never turn it negative.
+    Math.max(0, 100 + heroes.formulaBonusPercent * (assignedPoints ?? 0))
   const result = resolveCombat(
     attacker.army,
     defender.army,

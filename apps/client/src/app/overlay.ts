@@ -9,8 +9,10 @@ import {
 } from '../features/battle/index.js'
 import {
   createExchangeModal,
+  createHeroScreen,
   createSelectionPanel,
   describeExchange,
+  describeHeroScreen,
   describeSelection,
 } from '../features/heroes/index.js'
 import {
@@ -64,6 +66,9 @@ export function mountOverlay(
         case 'openTown':
           ui.openTown()
           break
+        case 'openHero':
+          ui.openHero(action.heroId)
+          break
         case 'exchange':
           ui.openExchange(action.heroId, action.target)
           break
@@ -105,6 +110,11 @@ export function mountOverlay(
     },
     cancel: () => ui.closeExchange(),
   })
+  const hero = createHeroScreen({
+    equip: (itemId) => ui.equip(itemId),
+    unequip: (slot) => ui.unequip(slot),
+    close: () => ui.closeHero(),
+  })
   const combat = createCombatModal(() => controls.dismissCombat())
   const turnNotice = createTurnNotice(() => ui.acknowledgeTurn())
   const statusDialog = createStatusDialog(controls)
@@ -139,6 +149,7 @@ export function mountOverlay(
     screen,
     town.element,
     exchange.element,
+    hero.element,
     combat.element,
     turnNotice.element,
     lobby.element,
@@ -151,6 +162,7 @@ export function mountOverlay(
     screen,
     town.element,
     exchange.element,
+    hero.element,
     combat.element,
     turnNotice.element,
     battleHud.element,
@@ -187,8 +199,14 @@ export function mountOverlay(
         describeExchange(local.exchange, view, {
           unitTypeIds,
           inventoryLimit: displayBalance.inventoryLimit,
+          artifacts: displayBalance.artifacts,
         }),
       block && { text: block.text, isShown: block.kind !== 'pending' },
+    )
+    hero.update(
+      local.hero === null
+        ? null
+        : describeHeroScreen(app, local.hero, displayBalance),
     )
     combat.update(describeCombat(app))
     turnNotice.update(describeTurnNotice(app, local.seenTurn, matchBalance))

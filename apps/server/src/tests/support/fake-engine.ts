@@ -95,6 +95,8 @@ export function createFakeEngine(): FakeEngine {
         case 'battle.act':
           return reject('INVALID_PHASE', 'No battle is running')
         case 'hero.assignPoints':
+        case 'hero.equip':
+        case 'hero.unequip':
           return reject('ILLEGAL_ACTION', 'The fake engine has no heroes')
         case 'hero.previewRoute':
           return reject('INVALID_PHASE', 'Previews are not executed')
@@ -141,6 +143,7 @@ export function createFakeEngine(): FakeEngine {
           ready: state.turns.ready[playerId] ?? false,
           resources,
           heroes: [],
+          artifacts: {},
           town: {
             id: townId,
             ownerId: playerId,

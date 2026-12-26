@@ -6,6 +6,7 @@ import type {
 } from '@heroes/shared'
 import {
   actableStacks,
+  effectiveProfile,
   hexDistance,
   neighbours,
   occupiedBy,
@@ -81,8 +82,9 @@ function legalOptions(
   profiles: Readonly<Record<string, UnitCombatProfile>>,
   stack: BattleStack,
 ): { moves: Coord[]; targets: string[] } {
-  const profile = profiles[stack.unitTypeId]
-  if (!profile) throw new Error(`No combat profile for ${stack.unitTypeId}`)
+  const base = profiles[stack.unitTypeId]
+  if (!base) throw new Error(`No combat profile for ${stack.unitTypeId}`)
+  const profile = effectiveProfile(stack, base)
   const reachable = reachableHexes(
     battle.battlefield,
     occupiedBy(battle, stack.id),
@@ -107,8 +109,9 @@ function toStackView(
   stack: BattleStack,
   profiles: Readonly<Record<string, UnitCombatProfile>>,
 ): BattleStackView {
-  const profile = profiles[stack.unitTypeId]
-  if (!profile) throw new Error(`No combat profile for ${stack.unitTypeId}`)
+  const base = profiles[stack.unitTypeId]
+  if (!base) throw new Error(`No combat profile for ${stack.unitTypeId}`)
+  const profile = effectiveProfile(stack, base)
   return {
     id: stack.id,
     side: stack.side,
@@ -116,8 +119,11 @@ function toStackView(
     count: stack.count,
     health: stack.health,
     position: toCoord(stack.position),
-    damage: profile.damageStrength + stack.damageBonus,
-    defense: profile.defense + stack.defenseBonus,
+    damage: profile.damageStrength,
+    defense: profile.defense,
+    unitHealth: profile.unitHealth,
+    speed: profile.speed,
+    initiative: profile.initiative,
     hasActed: stack.hasActed,
     isDefending: stack.isDefending,
   }

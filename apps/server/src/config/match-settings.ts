@@ -85,7 +85,7 @@ export function defaultMatchSettings(balance: BalanceConfig): MatchSettings {
   return {
     turnLimit: balance.turnLimit,
     mapSize: balance.map.size,
-    artifacts: balance.map.artifacts,
+    artifacts: balance.map.artifacts.perNeutralZone * 2,
     obstaclePercent: balance.map.obstaclePercent,
     ...balance.map.objectLevels,
     guardStrength: 'normal',
@@ -162,7 +162,7 @@ export function applyMatchSettings(
       size: mapSize,
       obstaclePercent,
       objectLevels: { resourcePiles, guardedObjects },
-      artifacts,
+      artifacts: { ...balance.map.artifacts, perNeutralZone: artifacts / 2 },
     },
   }
 }

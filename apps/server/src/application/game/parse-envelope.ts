@@ -1,5 +1,6 @@
 import type {
   ArmyEndpoint,
+  ArtifactSlot,
   BattleAction,
   ClientCommand,
   ClientCommandEnvelope,
@@ -31,6 +32,14 @@ export type ParsedEnvelope =
   | { ok: false; requestId: string }
 
 const maxIdLength = 64
+const artifactSlots: readonly ArtifactSlot[] = [
+  'helmet',
+  'chestplate',
+  'trousers',
+  'boots',
+  'leftArm',
+  'rightArm',
+]
 /** Far above the few unit types and items that two armies can hold. */
 const maxTransfers = 32
 
@@ -135,6 +144,20 @@ function readCommand(
         ? { type: 'hero.assignPoints', heroId, damage, defense }
         : undefined
     }
+    case 'hero.equip': {
+      const heroId = readId(fields.heroId)
+      const itemId = readId(fields.itemId)
+      return heroId !== undefined && itemId !== undefined
+        ? { type: 'hero.equip', heroId, itemId }
+        : undefined
+    }
+    case 'hero.unequip': {
+      const heroId = readId(fields.heroId)
+      const slot = readSlot(fields.slot)
+      return heroId !== undefined && slot !== undefined
+        ? { type: 'hero.unequip', heroId, slot }
+        : undefined
+    }
     case 'battle.act': {
       const battleId = readId(fields.battleId)
       const stackId = readId(fields.stackId)
@@ -228,6 +251,10 @@ function readBattleAction(
     default:
       return undefined
   }
+}
+
+function readSlot(value: unknown): ArtifactSlot | undefined {
+  return artifactSlots.find((slot) => slot === value)
 }
 
 function readEndpoint(value: unknown): ArmyEndpoint | undefined {

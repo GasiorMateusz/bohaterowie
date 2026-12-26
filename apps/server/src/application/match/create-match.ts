@@ -6,7 +6,11 @@ import {
 } from '../../modules/heroes/index.js'
 import { createTown } from '../../modules/settlement/index.js'
 import { startTurns } from '../../modules/turns/index.js'
-import { generateWorld, visibleCells } from '../../modules/world/index.js'
+import {
+  artifactTypesByLevel,
+  generateWorld,
+  visibleCells,
+} from '../../modules/world/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules } from './match-types.js'
 
@@ -25,6 +29,7 @@ export function createMatch(
     rules: balance.map,
     firstSeed,
     townIds,
+    artifactTypes: artifactTypesByLevel(balance.artifacts),
     unitStrength: Object.fromEntries(
       Object.entries(balance.units).map(([id, { strength }]) => [id, strength]),
     ),

@@ -1,3 +1,4 @@
+import type { ItemId } from './ids.js'
 import type {
   Army,
   Coord,
@@ -35,6 +36,8 @@ export interface OwnPlayerView {
   resources: Record<ResourceType, number>
   heroes: Hero[]
   town: Town
+  /** The catalogue type of every artifact that own heroes wear or carry. */
+  artifacts: Record<ItemId, string>
 }
 
 export interface VisibleEnemyView {

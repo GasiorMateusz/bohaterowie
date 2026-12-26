@@ -72,7 +72,7 @@ const rows: RowSpec[] = [
     label: 'Map size',
     format: (size) => `${size} × ${size}`,
   },
-  { key: 'artifacts', label: 'Artifacts', format: String },
+  { key: 'artifacts', label: 'Neutral-zone artifacts', format: String },
   {
     key: 'obstaclePercent',
     label: 'Obstacles',

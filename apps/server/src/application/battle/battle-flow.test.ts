@@ -8,7 +8,11 @@ import {
 } from '../../config/balance.js'
 import { createRandom } from '../../kernel/index.js'
 import type { GameState, MatchRules } from '../match/consequences.js'
-import { drawMatch, testRules } from '../../tests/support/match-fixture.js'
+import {
+  drawMatch,
+  testRules,
+  withHero,
+} from '../../tests/support/match-fixture.js'
 import { actInBattle } from './act-in-battle.js'
 import { combatProfiles } from './combat-profiles.js'
 import {
@@ -699,5 +703,58 @@ describe('settling a retreat', () => {
         message: { type: 'battle.dropped', reason: 'notAdjacent' },
       },
     ])
+  })
+})
+
+describe('worn artifacts in a battle', () => {
+  /** a1 wears a chestplate (health +5, defense +3) and boots (speed +1). */
+  function armed(): GameState {
+    const base = fightState()
+    const items = {
+      c: { id: 'c', typeId: 'dragon-cuirass' },
+      w: { id: 'w', typeId: 'winged-boots' },
+    }
+    return withHero({ ...base, items }, 'a1', {
+      equipment: { chestplate: 'c', boots: 'w' },
+    })
+  }
+
+  const militiaOf = (state: GameState, side: string) => {
+    const found = state.battle?.stacks.find(
+      (stack) => stack.side === side && stack.unitTypeId === 'militia',
+    )
+    if (!found) throw new Error('no militia stack')
+    return found
+  }
+
+  it('reaches the stacks of the wearer only', () => {
+    const state = startFight(armed())
+    expect(militiaOf(state, 'attacker')).toMatchObject({
+      healthBonus: 5,
+      defenseBonus: 3,
+      speedBonus: 1,
+      health: 10 * 15,
+    })
+    expect(militiaOf(state, 'defender')).toMatchObject({
+      healthBonus: 0,
+      speedBonus: 0,
+      health: 10 * 10,
+    })
+  })
+
+  it('counts only damage actually lost when health was raised', () => {
+    const state = startFight(armed())
+    const battle = state.battle
+    if (!battle) throw new Error('no battle')
+    const ended: GameState = {
+      ...state,
+      battle: {
+        ...battle,
+        status: 'draw',
+        result: { winner: null, reason: 'roundLimit' },
+      },
+    }
+    const settled = settleBattle(ended, shortRules)
+    expect(settled.messages[0]?.message).toMatchObject({ ownExperience: 0 })
   })
 })
