@@ -1,4 +1,4 @@
-import type { Coord } from '@heroes/shared'
+import type { Coord, MapObject } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
 import { inMatch } from '../../dev/app-state.js'
 import {
@@ -6,11 +6,12 @@ import {
   createHero,
   fixtureTownPosition,
 } from '../../dev/fixture-view.js'
+import { artifacts } from '../../dev/artifact-fixture.js'
 import { basisOf, type AppState } from '../../session/index.js'
 import { select, type Selection } from '../map/index.js'
 import { describeSelection } from './selection-view-model.js'
 
-const rules = { movementPerTurn: 8 }
+const rules = { movementPerTurn: 8, artifacts }
 const app = inMatch(createFixtureView())
 const show = (selection: Selection, state: AppState = app) =>
   describeSelection(state, select(selection).interaction, rules)
@@ -27,7 +28,7 @@ describe('describeSelection', () => {
         'Level: 1',
         'Experience: 0',
       ],
-      actions: [],
+      actions: [{ kind: 'openHero', label: 'Hero', isEnabled: true }],
     })
   })
 
@@ -59,12 +60,15 @@ describe('describeSelection', () => {
     expect(model?.actions).toMatchObject([
       { kind: 'assignPoints', damage: 1, defense: 0, isEnabled: true },
       { kind: 'assignPoints', damage: 0, defense: 1, isEnabled: true },
+      { kind: 'openHero' },
     ])
   })
 
   it('offers nothing to assign without unassigned points', () => {
     const view = withProgress({ statPoints: 0, damageBonus: 2 })
-    expect(show(selected, inMatch(view))?.actions).toEqual([])
+    expect(show(selected, inMatch(view))?.actions).toMatchObject([
+      { kind: 'openHero' },
+    ])
   })
 
   it('still offers points after the turn has ended, but not offline', () => {
@@ -131,11 +135,13 @@ describe('describeSelection', () => {
     expect(actions(inMatch(view))).toEqual([
       ['Exchange with Hero 1', true],
       ['Exchange with Garrison', true],
+      ['Hero', true],
     ])
     const status = { kind: 'reconnecting' } as const
     expect(actions(inMatch(view, { status }))).toEqual([
       ['Exchange with Hero 1', false],
       ['Exchange with Garrison', false],
+      ['Hero', true],
     ])
   })
 
@@ -144,7 +150,7 @@ describe('describeSelection', () => {
     ['Wood', 7, 15, 'Contains 4 Wood.'],
     ['Camp', 7, 11, 'Reward: 3 Archer'],
     ['Neutral group', 3, 10, 'Reward: 8 Gold, 4 Wood'],
-    ['Item', 6, 17, 'A hero can pick it up.'],
+    ['Artifact', 6, 17, 'A hero can pick it up.'],
     ['Enemy hero', 8, 13, 'Army: 10 Militia'],
   ])('describes what is in sight: %s', (title, x, y, line) => {
     const model = showTile(x, y)
@@ -154,5 +160,57 @@ describe('describeSelection', () => {
 
   it('says nothing about a tile without anything in sight', () => {
     expect(showTile(17, 2)).toBeNull()
+  })
+})
+
+describe('artifacts in the selection', () => {
+  it('shows the movement that the worn boots give', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      equipment: { boots: 'b' },
+    }
+    const view = createFixtureView({
+      ownPlayer: { heroes: [hero], artifacts: { b: 'worn-boots' } },
+    })
+    expect(
+      show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines,
+    ).toContain('Movement: 8 of 9')
+  })
+
+  const onTile = (visibleObject: MapObject & object) => {
+    const view = createFixtureView()
+    const tiles = view.tiles.map((tile) =>
+      tile.coord.x === 5 && tile.coord.y === 13
+        ? { ...tile, visibility: 'visible' as const, visibleObject }
+        : tile,
+    )
+    return show(
+      { kind: 'tile', coord: { x: 5, y: 13 } },
+      inMatch({ ...view, tiles }),
+    )
+  }
+
+  it('names an artifact on a tile without its changes', () => {
+    const model = onTile({
+      kind: 'item',
+      itemId: 'i',
+      artifactType: 'horned-helm',
+    })
+    expect(model).toMatchObject({
+      title: 'Horned Helm',
+      lines: ['Helmet, level 2', 'A hero can pick it up.'],
+    })
+  })
+
+  it('names the artifact that a camp gives', () => {
+    const model = onTile({
+      kind: 'camp',
+      guard: { stacks: [{ unitTypeId: 'militia', count: 6 }] },
+      reward: { stacks: [] },
+      cleared: false,
+      artifactId: 'i',
+      artifactType: 'horned-helm',
+    })
+    expect(model?.lines).toContain('Reward: Horned Helm (Helmet, level 2)')
   })
 })

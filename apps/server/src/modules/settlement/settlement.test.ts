@@ -183,6 +183,7 @@ describe('hireHero', () => {
           movementRemaining: 8,
           army: { stacks: [] },
           inventory: [],
+          equipment: {},
           activePath: null,
           experience: 0,
           level: 1,

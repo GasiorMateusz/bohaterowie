@@ -1,6 +1,7 @@
 import type { RandomSource } from '../../kernel/index.js'
 import {
   damageStack,
+  effectiveProfile,
   type BattleStack,
   type UnitCombatProfile,
 } from './stack.js'
@@ -19,7 +20,7 @@ export function effectiveDefense(
   rules: StrikeRules,
 ): number {
   const defend = stack.isDefending ? rules.defendBonus : 0
-  return profile.defense + stack.defenseBonus + defend
+  return effectiveProfile(stack, profile).defense + defend
 }
 
 /**
@@ -38,8 +39,7 @@ export function strikeDamage(
     attacker.count *
     Math.max(
       1,
-      attackerProfile.damageStrength +
-        attacker.damageBonus -
+      effectiveProfile(attacker, attackerProfile).damageStrength -
         effectiveDefense(target, targetProfile, rules),
     )
   const roll = random.integer(1, 100)

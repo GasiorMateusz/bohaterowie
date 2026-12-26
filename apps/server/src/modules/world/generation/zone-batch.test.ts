@@ -3,7 +3,11 @@ import { defaultMapRules } from '../../../tests/support/map-defaults.js'
 import type { World } from '../model.js'
 import { checkMap } from './fairness-check.js'
 import { generateWorld, type GeneratedWorld } from './generate-world.js'
-import { planFor, unitStrength } from './map-plan.test-support.js'
+import {
+  artifactTypes,
+  planFor,
+  unitStrength,
+} from './map-plan.test-support.js'
 
 /** A fixed batch, so that the result is the same on every run (SC-001 to SC-003). */
 const batchSize = 1000
@@ -31,6 +35,7 @@ function generateBatch(): Batch {
           firstSeed: seed * 7919,
           townIds: ['town-a', 'town-b'],
           unitStrength,
+          artifactTypes,
         }),
       )
     } catch (error) {

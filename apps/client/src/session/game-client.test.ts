@@ -5,6 +5,8 @@ import type {
   PublicSeat,
 } from '@heroes/shared'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { displayMatchSettings } from '../app/display-balance.js'
+import { describeLobby } from '../features/lobby/lobby-view-model.js'
 import { FakeConnection, FakeGateway } from '../dev/fake-gateway.js'
 import { createFixtureView } from '../dev/fixture-view.js'
 import type { ConnectResult } from '../network/index.js'
@@ -35,7 +37,31 @@ function lobby(...ready: boolean[]): ClientSynchronizedState {
     connected: true,
     ready: isReady,
   }))
-  return { public: { phase: 'lobby', playerCount: seats.length, seats } }
+  return {
+    public: {
+      phase: 'lobby',
+      playerCount: seats.length,
+      seats,
+      settings: displayMatchSettings.defaults,
+      settingsRevision: 0,
+    },
+  }
+}
+
+function changed(
+  state: ClientSynchronizedState,
+  settingsRevision: number,
+  turnLimit = 25,
+): ClientSynchronizedState {
+  const { public: room } = state
+  return {
+    ...state,
+    public: {
+      ...room,
+      settings: { ...room.settings, turnLimit },
+      settingsRevision,
+    },
+  }
 }
 
 function match(playerView: PlayerView): ClientSynchronizedState {
@@ -166,10 +192,115 @@ describe('GameClient', () => {
     })
   })
 
+  describe('changing a setting', () => {
+    it('waits for a new revision, whatever values it shows', async () => {
+      const connection = await enterLobby()
+      client.send({ type: 'lobby.configure', changes: { turnLimit: 25 } })
+
+      connection.receiveState(lobby(false, false))
+      expect(state().pending).not.toBeNull()
+
+      // The other player overwrote the same setting in the same patch.
+      connection.receiveState(changed(lobby(false, false), 2, 30))
+      expect(state().pending).toBeNull()
+    })
+
+    it('waits for a new revision after a reset', async () => {
+      const connection = await enterLobby()
+      connection.receiveState(changed(lobby(false), 1))
+      client.send({ type: 'lobby.resetSettings' })
+
+      connection.receiveState(changed(lobby(false, false), 1))
+      expect(state().pending).not.toBeNull()
+      connection.receiveState(changed(lobby(false, false), 2, 15))
+      expect(state().pending).toBeNull()
+    })
+  })
+
+  describe('a new settings revision', () => {
+    it('withdraws local readiness and says that the settings changed', async () => {
+      const connection = await enterLobby()
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
+      connection.receiveState(lobby(true, false))
+      expect(state().lobbyReady).toBe(true)
+
+      connection.receiveState(changed(lobby(false, false), 1))
+      expect(state().lobbyReady).toBe(false)
+      expect(state().settingsChanged).toBe(true)
+
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 1 })
+      expect(state().settingsChanged).toBe(false)
+    })
+
+    // The server rejects such a Ready, or has already withdrawn it.
+    it.each([true, false])(
+      'ends the wait of a Ready for the old settings (%s)',
+      async (ready) => {
+        const connection = await enterLobby()
+        client.send({ type: 'lobby.ready', ready, settingsRevision: 0 })
+
+        connection.receiveState(changed(lobby(false, true), 1))
+        expect(state().pending).toBeNull()
+        expect(state().lobbyReady).toBe(false)
+      },
+    )
+
+    it('is not news to a player who has just joined', async () => {
+      client.start()
+      const connection = await connect('a')
+      connection.receiveState(changed(lobby(false), 4))
+
+      expect(state().settingsChanged).toBe(false)
+    })
+  })
+
+  describe('a match that cannot start', () => {
+    const ready = {
+      type: 'lobby.ready',
+      ready: true,
+      settingsRevision: 0,
+    } as const
+
+    it('withdraws readiness and says why until the next command', async () => {
+      const connection = await enterLobby()
+      client.send(ready)
+      // The other seat still shows ready, which confirms our Ready early.
+      connection.receiveState(lobby(false, true))
+      expect(state().lobbyReady).toBe(true)
+
+      connection.receiveMessage({ type: 'match.startFailed' })
+      expect(state().lobbyReady).toBe(false)
+      expect(describeLobby(state())?.notice).toBe(
+        'No map could be made with these settings. Change them and try again.',
+      )
+
+      client.send(ready)
+      expect(state().startFailed).toBe(false)
+    })
+
+    it('ends the wait of the Ready that started it', async () => {
+      const connection = await enterLobby()
+      client.send(ready)
+
+      connection.receiveMessage({ type: 'match.startFailed' })
+      expect(state().pending).toBeNull()
+      expect(state().lobbyReady).toBe(false)
+    })
+
+    it('is over once the settings change', async () => {
+      const connection = await enterLobby()
+      connection.receiveState(lobby(false, false))
+      connection.receiveMessage({ type: 'match.startFailed' })
+
+      connection.receiveState(changed(lobby(false, false), 1))
+      expect(state().startFailed).toBe(false)
+    })
+  })
+
   describe('losing the connection in the lobby', () => {
     it('joins afresh, not ready, after the old seat is refused', async () => {
       const connection = await enterLobby()
-      client.send({ type: 'lobby.ready', ready: true })
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
       connection.receiveState(lobby(true))
       expect(state().lobbyReady).toBe(true)
 
@@ -384,14 +515,16 @@ describe('GameClient', () => {
 
       expect(state()).toBe(before)
       expect(saved).toEqual(next.session)
-      expect(client.send({ type: 'lobby.ready', ready: true })).toBe('sent')
+      expect(
+        client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 }),
+      ).toBe('sent')
     })
   })
 
   describe('commands', () => {
     it('carry the version of the view on screen', async () => {
       const connection = await enterLobby()
-      client.send({ type: 'lobby.ready', ready: true })
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
       connection.receiveState(match(createFixtureView({ viewVersion: 7 })))
       client.send({ type: 'turn.ready' })
 
@@ -470,7 +603,7 @@ describe('GameClient', () => {
   describe('readiness in the lobby', () => {
     it('follows the confirmed command, not the opponent', async () => {
       const connection = await enterLobby()
-      client.send({ type: 'lobby.ready', ready: true })
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
       expect(state().lobbyReady).toBe(false)
 
       connection.receiveState(lobby(false, false))
@@ -479,14 +612,14 @@ describe('GameClient', () => {
       expect(state().pending).toBeNull()
       expect(state().lobbyReady).toBe(true)
 
-      client.send({ type: 'lobby.ready', ready: false })
+      client.send({ type: 'lobby.ready', ready: false, settingsRevision: 0 })
       connection.receiveState(lobby(false, false))
       expect(state().lobbyReady).toBe(false)
     })
 
     it('stays unchanged after a rejection', async () => {
       const connection = await enterLobby()
-      client.send({ type: 'lobby.ready', ready: true })
+      client.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
       const requestId = connection.sent[0]?.requestId ?? ''
       connection.receiveMessage({
         type: 'command.rejected',

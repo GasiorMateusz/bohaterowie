@@ -5,6 +5,7 @@ import express from 'express'
 import { config as loadDotEnv } from 'dotenv'
 import { defaultBalance } from './config/balance.js'
 import { loadEnvironment } from './config/environment.js'
+import { checkDefaultMatchSettings } from './config/match-settings.js'
 import { validateBalance } from './config/validate-balance.js'
 import { startGameServer } from './transport/colyseus/game-server.js'
 import { registerHealthRoute } from './transport/http/health-route.js'
@@ -15,6 +16,7 @@ loadDotEnv({ path: resolve(projectRoot, '.env'), quiet: true })
 
 const { host, port } = loadEnvironment()
 const balance = validateBalance(defaultBalance)
+checkDefaultMatchSettings(balance)
 const clientDist = resolve(process.cwd(), '../client/dist')
 const hasClientBuild = existsSync(clientDist)
 

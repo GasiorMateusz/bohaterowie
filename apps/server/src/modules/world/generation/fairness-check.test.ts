@@ -5,7 +5,11 @@ import type { World } from '../model.js'
 import { checkMap, type PlannedMap } from './fairness-check.js'
 import { generateWorld } from './generate-world.js'
 import { defaultMapRules } from '../../../tests/support/map-defaults.js'
-import { planFor, unitStrength } from './map-plan.test-support.js'
+import {
+  artifactTypes,
+  planFor,
+  unitStrength,
+} from './map-plan.test-support.js'
 
 function generatedPlan(seed: number): PlannedMap {
   const generated = generateWorld({
@@ -13,6 +17,7 @@ function generatedPlan(seed: number): PlannedMap {
     firstSeed: seed,
     townIds: ['town-a', 'town-b'],
     unitStrength,
+    artifactTypes,
   })
   return planFor(generated)
 }

@@ -13,10 +13,12 @@ import {
 
 export function writePublicState(
   target: RoomStateSchema,
-  { phase, playerCount, seats }: PublicRoomState,
+  { phase, playerCount, seats, settings, settingsRevision }: PublicRoomState,
 ): void {
   target.phase = phase
   target.playerCount = playerCount
+  target.settings = JSON.stringify(settings)
+  target.settingsRevision = settingsRevision
   seats.forEach((seat, index) => {
     const entry = target.seats[index]
     if (entry === undefined) {

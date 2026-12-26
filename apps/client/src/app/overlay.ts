@@ -9,8 +9,10 @@ import {
 } from '../features/battle/index.js'
 import {
   createExchangeModal,
+  createHeroScreen,
   createSelectionPanel,
   describeExchange,
+  describeHeroScreen,
   describeSelection,
 } from '../features/heroes/index.js'
 import {
@@ -34,7 +36,12 @@ import {
   type ReadableStore,
 } from '../session/index.js'
 import { createElement } from '../ui/index.js'
-import { displayBalance, unitBattleOf } from './display-balance.js'
+import {
+  displayBalance,
+  displayMatchSettings,
+  matchDisplayBalance,
+  unitBattleOf,
+} from './display-balance.js'
 import type { UiController, UiState } from './ui-controller.js'
 
 const unitTypeIds: UnitTypeId[] = Object.keys(displayBalance.units)
@@ -49,6 +56,7 @@ export function mountOverlay(
   const lobby = createLobbyScreen(
     controls,
     window.location.origin + window.location.pathname,
+    displayMatchSettings,
   )
   const topHud = createTopHud()
   const mapNotices = createNotices(controls)
@@ -57,6 +65,9 @@ export function mountOverlay(
       switch (action.kind) {
         case 'openTown':
           ui.openTown()
+          break
+        case 'openHero':
+          ui.openHero(action.heroId)
           break
         case 'exchange':
           ui.openExchange(action.heroId, action.target)
@@ -102,6 +113,11 @@ export function mountOverlay(
     },
     cancel: () => ui.closeExchange(),
   })
+  const hero = createHeroScreen({
+    equip: (itemId) => ui.equip(itemId),
+    unequip: (slot) => ui.unequip(slot),
+    close: () => ui.closeHero(),
+  })
   const combat = createCombatModal(() => controls.dismissCombat())
   const turnNotice = createTurnNotice(() => ui.acknowledgeTurn())
   const statusDialog = createStatusDialog(controls)
@@ -136,6 +152,7 @@ export function mountOverlay(
     screen,
     town.element,
     exchange.element,
+    hero.element,
     combat.element,
     turnNotice.element,
     lobby.element,
@@ -148,6 +165,7 @@ export function mountOverlay(
     screen,
     town.element,
     exchange.element,
+    hero.element,
     combat.element,
     turnNotice.element,
     battleHud.element,
@@ -159,18 +177,19 @@ export function mountOverlay(
   const update = (app: AppState, local: UiState) => {
     const { view } = app
     const block = describeActionBlock(app)
+    const matchBalance = matchDisplayBalance(app.room)
     lobby.update(app)
-    topHud.update(describeTopHud(app, displayBalance))
+    topHud.update(describeTopHud(app, matchBalance))
     mapNotices.update(app)
     townNotices.update(app)
-    selection.update(describeSelection(app, local.interaction, displayBalance))
+    selection.update(describeSelection(app, local.interaction, matchBalance))
     bottomHud.update(
       describeBottomHud(
         app,
         local.interaction.selection,
         local.readyConfirmation,
         local.surrenderConfirmation,
-        displayBalance,
+        matchBalance,
       ),
     )
     town.update(
@@ -178,7 +197,7 @@ export function mountOverlay(
         describeTown(
           app,
           local.town.counts,
-          displayBalance,
+          matchBalance,
           local.town.pendingBuild,
         ),
       local.town?.tab ?? 'garrison',
@@ -189,11 +208,17 @@ export function mountOverlay(
         describeExchange(local.exchange, view, {
           unitTypeIds,
           inventoryLimit: displayBalance.inventoryLimit,
+          artifacts: displayBalance.artifacts,
         }),
       block && { text: block.text, isShown: block.kind !== 'pending' },
     )
+    hero.update(
+      local.hero === null
+        ? null
+        : describeHeroScreen(app, local.hero, displayBalance),
+    )
     combat.update(describeCombat(app))
-    turnNotice.update(describeTurnNotice(app, local.seenTurn, displayBalance))
+    turnNotice.update(describeTurnNotice(app, local.seenTurn, matchBalance))
     const battle = describeBattle(app, local.battle)
     parent.classList.toggle('is-battle', battle !== null)
     battleHud.update(battle, app)

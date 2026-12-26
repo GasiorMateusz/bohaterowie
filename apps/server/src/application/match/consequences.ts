@@ -6,6 +6,7 @@
 export { enterTile } from './enter-tile.js'
 export { endMatch } from './end-match.js'
 export { loseHero } from './lose-hero.js'
+export { artifactModifiers } from './equipment.js'
 export { retreatHero } from './retreat.js'
 export {
   heroesOf,

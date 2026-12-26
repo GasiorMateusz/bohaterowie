@@ -11,8 +11,20 @@ function envelope(command: unknown) {
 }
 
 const validCommands: ClientCommand[] = [
-  { type: 'lobby.ready', ready: false },
+  { type: 'lobby.ready', ready: false, settingsRevision: 2 },
+  { type: 'lobby.resetSettings' },
   { type: 'turn.ready' },
+  { type: 'lobby.configure', changes: { turnLimit: 25, mapSize: 28 } },
+  {
+    type: 'lobby.configure',
+    changes: {
+      movementPerTurn: 12,
+      visionRadius: 6,
+      turnsPerWeek: 3,
+      startingResources: { gold: 0 },
+      dailyIncome: { gold: 20, wood: 9 },
+    },
+  },
   { type: 'hero.move', heroId: 'h1', path: [] },
   {
     type: 'hero.move',
@@ -30,6 +42,8 @@ const validCommands: ClientCommand[] = [
   { type: 'town.build', townId: 't1', buildingId: 'militia' },
   { type: 'hero.buyBack', townId: 't1', heroId: 'h2' },
   { type: 'hero.assignPoints', heroId: 'h1', damage: 2, defense: 0 },
+  { type: 'hero.equip', heroId: 'h1', itemId: 'item-1' },
+  { type: 'hero.unequip', heroId: 'h1', slot: 'boots' },
   {
     type: 'battle.act',
     battleId: 'b1',
@@ -93,7 +107,15 @@ const malformedCommands: [string, unknown][] = [
   ['an unknown type', { type: 'match.win' }],
   ['a type from the prototype', { type: 'constructor' }],
   ['inherited properties only', Object.create({ type: 'turn.ready' })],
-  ['a readiness that is no boolean', { type: 'lobby.ready', ready: 1 }],
+  [
+    'a readiness that is no boolean',
+    { type: 'lobby.ready', ready: 1, settingsRevision: 0 },
+  ],
+  ['a readiness without a revision', { type: 'lobby.ready', ready: true }],
+  [
+    'a negative revision',
+    { type: 'lobby.ready', ready: true, settingsRevision: -1 },
+  ],
   ['no path', { ...move, path: undefined }],
   ['a path that is no array', { ...move, path: { length: 1 } }],
   [
@@ -134,6 +156,8 @@ const malformedCommands: [string, unknown][] = [
     { type: 'hero.assignPoints', heroId: 'h1', damage: 0.5, defense: 0 },
   ],
   ['missing points', { type: 'hero.assignPoints', heroId: 'h1', damage: 1 }],
+  ['equip without an item', { type: 'hero.equip', heroId: 'h1' }],
+  ['an unknown slot', { type: 'hero.unequip', heroId: 'h1', slot: 'ring' }],
   [
     'a battle without id',
     { type: 'battle.act', stackId: 's1', action: { kind: 'wait' } },
@@ -206,5 +230,57 @@ describe('parseEnvelope', () => {
       limits,
     )
     expect(JSON.stringify(second)).toBe(JSON.stringify(first))
+  })
+})
+
+describe('lobby.configure', () => {
+  const parse = (changes: unknown) =>
+    parseEnvelope(envelope({ type: 'lobby.configure', changes }), limits)
+
+  it('sends only known fields onward', () => {
+    expect(parse({ mapSize: 24, seed: 7 })).toMatchObject({
+      ok: true,
+      envelope: {
+        command: { type: 'lobby.configure', changes: { mapSize: 24 } },
+      },
+    })
+  })
+
+  it('accepts every map setting', () => {
+    const changes = {
+      artifacts: 0,
+      obstaclePercent: 25,
+      resourcePiles: 'low',
+      guardedObjects: 'high',
+      guardStrength: 'strong',
+    }
+    expect(parse(changes)).toMatchObject({
+      ok: true,
+      envelope: { command: { type: 'lobby.configure', changes } },
+    })
+  })
+
+  it.each([
+    { artifacts: 5 },
+    { obstaclePercent: 24 },
+    { resourcePiles: 'weak' },
+    { guardStrength: 2 },
+    undefined,
+    null,
+    [],
+    {},
+    { seed: 7 },
+    { turnLimit: '25' },
+    { turnLimit: 4 },
+    { mapSize: 33 },
+    { turnLimit: 25, mapSize: 19 },
+    { movementPerTurn: 21 },
+    { startingResources: 5 },
+    { startingResources: {} },
+    { startingResources: { stone: 1 } },
+    { startingResources: { gold: 101 } },
+    { dailyIncome: { gold: 5, wood: 21 } },
+  ])('refuses the changes %j as a whole', (changes) => {
+    expect(parse(changes)).toEqual({ ok: false, requestId: 'r1' })
   })
 })

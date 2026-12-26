@@ -1,5 +1,6 @@
 export {
   canStartMatch,
+  clearLobbyReady,
   createSession,
   disconnect,
   endMatch,

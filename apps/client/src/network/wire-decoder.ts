@@ -2,6 +2,7 @@ import type {
   BattleView,
   ClientSynchronizedState,
   MatchResult,
+  MatchSettings,
   OwnPlayerView,
   PlayerView,
   PublicRoomState,
@@ -20,16 +21,23 @@ export type WireDecoder = (wire: WireRoomState) => ClientSynchronizedState
  */
 export function createWireDecoder(): WireDecoder {
   const decodeView = createViewDecoder()
+  const settings = createSectionDecoder<MatchSettings>()
   return (wire) => {
     const playerView = decodeView(ownSlot(wire))
-    const room = decodePublicState(wire)
+    const room: PublicRoomState = {
+      ...decodeSeats(wire),
+      settings: settings(wire.settings),
+      settingsRevision: wire.settingsRevision,
+    }
     return playerView === undefined
       ? { public: room }
       : { public: room, playerView }
   }
 }
 
-function decodePublicState(wire: WireRoomState): PublicRoomState {
+function decodeSeats(
+  wire: WireRoomState,
+): Pick<PublicRoomState, 'phase' | 'playerCount' | 'seats'> {
   return {
     phase: wire.phase,
     playerCount: wire.playerCount,

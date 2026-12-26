@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { generateWorld, type GeneratedWorld, type MapRules } from '../index.js'
+import {
+  generateWorld,
+  MapGenerationError,
+  type GeneratedWorld,
+  type MapRules,
+} from '../index.js'
 import { deepFreeze } from '../world.test-support.js'
 import {
+  defaultArtifactTypes as artifactTypes,
   defaultMapRules,
   defaultUnitStrength as unitStrength,
 } from '../../../tests/support/map-defaults.js'
@@ -18,7 +24,17 @@ function generate(
     firstSeed,
     townIds,
     unitStrength,
+    artifactTypes,
   })
+}
+
+/** FNV-1a: domain tests must not import `node:crypto`. */
+function hashOf(text: string): number {
+  let hash = 0x811c9dc5
+  for (let index = 0; index < text.length; index += 1) {
+    hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0
+  }
+  return hash
 }
 
 describe('generateWorld', () => {
@@ -80,10 +96,50 @@ describe('generateWorld', () => {
       passageGuardStrength: { minimum: 5, maximum: 5 },
       maxSeeds: 3,
     }
+    expect(() => generate(1, impossible)).toThrow(MapGenerationError)
     expect(() => generate(1, impossible)).toThrow(
       /No valid map found within 3 seeds; the last one failed: .*start zone guard/,
     )
   })
+
+  // Recorded with the default artifacts of both zone kinds.
+  it.each([
+    [1, 36341200],
+    [7, 91593402],
+    [42, 1801291568],
+  ])('gives the same default map as before for seed %i', (seed, expected) => {
+    expect(hashOf(JSON.stringify(generate(seed)))).toBe(expected)
+  })
+
+  it.each([1, 2, 3, 4, 5])(
+    'gives a map with all-low objects and no neutral-zone artifacts, from seed %i',
+    (seed) => {
+      const { items } = generate(seed, {
+        objectLevels: { resourcePiles: 'low', guardedObjects: 'low' },
+        artifacts: { perStartZone: 2, perNeutralZone: 0, campPercent: 0 },
+      })
+      // Only the two artifacts of each start zone are left.
+      expect(items).toHaveLength(4)
+    },
+  )
+
+  // Without clamping, rounding can push the share outside 25 to 35%, which then
+  // fails every seed: at 35% on sizes like 26, at 25% on every odd size.
+  it.each(
+    Array.from({ length: 13 }, (_, index) => 20 + index).flatMap((size) => [
+      [size, 25],
+      [size, 35],
+    ]),
+  )(
+    'gives a map of size %i with an obstacle share of %i%%',
+    (size, obstaclePercent) => {
+      const { world } = generate(1, { size, obstaclePercent })
+      const blocked = world.tiles.flat().filter((tile) => tile.blocked).length
+      expect(blocked).toBeGreaterThanOrEqual(Math.ceil(size ** 2 * 0.25))
+      expect(blocked).toBeLessThanOrEqual(Math.floor(size ** 2 * 0.35))
+    },
+    30_000,
+  )
 
   it('places four passages, one per connection, with one guard strength', () => {
     const { world } = generate(5)

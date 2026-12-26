@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { drawMatch, path } from '../../tests/support/match-fixture.js'
+import {
+  drawMatch,
+  path,
+  testRules,
+  withHero,
+} from '../../tests/support/match-fixture.js'
+import { changeTurnWhenDone } from './change-turn.js'
 import {
   advance,
   move,
@@ -135,5 +141,32 @@ describe('the Townhall', () => {
 
   it('pays nothing on the day it is bought', () => {
     expect(goldOf(buildTownhall(start))).toEqual([15, 20])
+  })
+})
+
+describe('movement with worn artifacts', () => {
+  const wearing = (typeId: string) =>
+    withHero({ ...start, items: { x: { id: 'x', typeId } } }, 'a1', {
+      equipment: { boots: 'x' },
+    })
+
+  it('applies only when movement is renewed', () => {
+    const booted = wearing('winged-boots')
+    expect(booted.heroes.a1?.movementRemaining).toBe(8)
+    expect(nextTurn(booted).heroes.a1?.movementRemaining).toBe(11)
+    expect(nextTurn(booted).heroes.b1?.movementRemaining).toBe(8)
+  })
+
+  it('never renews below 1', () => {
+    const slowed: GameState = wearing('winged-boots')
+    const rules = {
+      ...testRules,
+      balance: { ...testRules.balance, movementPerTurn: -5 },
+    }
+    const next = changeTurnWhenDone(
+      { ...slowed, turns: { ...slowed.turns, ready: { a: true, b: true } } },
+      rules,
+    )
+    expect(next.heroes.a1?.movementRemaining).toBe(1)
   })
 })

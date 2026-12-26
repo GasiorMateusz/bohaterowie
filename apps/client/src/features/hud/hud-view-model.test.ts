@@ -1,11 +1,17 @@
 import type { Hero, PlayerView, PublicSeat } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
+import {
+  displayMatchSettings,
+  matchDisplayBalance,
+} from '../../app/display-balance.js'
 import { aPendingCommand, inMatch } from '../../dev/app-state.js'
 import { createFixtureView } from '../../dev/fixture-view.js'
 import type { AppState } from '../../session/index.js'
+import { artifacts } from '../../dev/artifact-fixture.js'
 import {
   describeBottomHud,
   describeTopHud,
+  describeTurnNotice,
   pressReady,
   readyConfirmationMs,
 } from './hud-view-model.js'
@@ -88,7 +94,7 @@ describe('describeBottomHud', () => {
       { kind: 'hero', heroId: 'hero-2' },
       isAsking ? { since: 0 } : null,
       null,
-      { movementPerTurn: 8 },
+      { movementPerTurn: 8, artifacts },
     )
     if (model === null) throw new Error('There is no HUD')
     return model
@@ -98,6 +104,21 @@ describe('describeBottomHud', () => {
     expect(bottom(inMatch(view)).heroes).toMatchObject([
       { name: 'Hero 1', detail: '5/8 moves', isSelected: false },
       { name: 'Hero 2', detail: '8/8 moves', isSelected: true },
+    ])
+  })
+
+  it('counts the movement of worn boots, for that hero only', () => {
+    const { ownPlayer } = view
+    const heroes = ownPlayer.heroes.map((hero, index) =>
+      index === 0 ? { ...hero, equipment: { boots: 'b' } } : hero,
+    )
+    const booted = {
+      ...view,
+      ownPlayer: { ...ownPlayer, heroes, artifacts: { b: 'worn-boots' } },
+    }
+    expect(bottom(inMatch(booted)).heroes).toMatchObject([
+      { detail: '5/9 moves' },
+      { detail: '8/8 moves' },
     ])
   })
 
@@ -147,5 +168,27 @@ describe('describeBottomHud', () => {
     ['waiting for a confirmation', { pending: aPendingCommand }],
   ])('disables Ready while %s', (_, change) => {
     expect(bottom(inMatch(view, change)).ready.isEnabled).toBe(false)
+  })
+})
+
+describe('the values of the match', () => {
+  const app = inMatch(view)
+  const balance = matchDisplayBalance(
+    app.room && {
+      ...app.room,
+      settings: {
+        ...displayMatchSettings.defaults,
+        turnLimit: 25,
+        movementPerTurn: 12,
+      },
+    },
+  )
+
+  it('appear in the in-game screens instead of the defaults', () => {
+    expect(describeTopHud(app, balance)?.turn).toBe('Turn 3/25 · Week 1')
+    expect(describeTurnNotice(app, null, balance)?.title).toBe('Turn 3 of 25')
+    expect(
+      describeBottomHud(app, null, null, null, balance)?.heroes[0]?.detail,
+    ).toBe('5/12 moves')
   })
 })

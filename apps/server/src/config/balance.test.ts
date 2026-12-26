@@ -25,7 +25,7 @@ describe('defaultBalance', () => {
       recruitPoolWeeks: { maximum: 2 },
       heroPrice: { gold: 15, wood: 0 },
       activeHeroLimit: 2,
-      inventoryLimit: 3,
+      inventoryLimit: 6,
     })
     expect(defaultBalance.startingHeroArmy).toEqual({ militia: 10, archer: 3 })
     expect(defaultBalance.startingGarrison).toEqual({ militia: 5, archer: 2 })
@@ -112,6 +112,7 @@ describe('defaultBalance', () => {
       obstaclePercent: 30,
       townCornerSize: 5,
       maxSeeds: 100,
+      objectLevels: { resourcePiles: 'normal', guardedObjects: 'normal' },
       biomes: {
         grassland: { movementCost: 1 },
         forest: { movementCost: 1 },
@@ -150,6 +151,43 @@ describe('defaultBalance', () => {
       neutralGroups: {
         reward: { gold: 8, wood: 4 },
       },
+      artifacts: { perStartZone: 2, perNeutralZone: 4, campPercent: 50 },
     })
+  })
+
+  it('has the approved artifact counts and catalogue', () => {
+    expect(defaultBalance.map.artifacts).toEqual({
+      perStartZone: 2,
+      perNeutralZone: 4,
+      campPercent: 50,
+    })
+    const catalogue = Object.values(defaultBalance.artifacts).map(
+      ({ name, slot, level, modifiers }) => [name, slot, level, modifiers],
+    )
+    expect(catalogue).toEqual([
+      ['Leather Cap', 'helmet', 1, { defense: 1 }],
+      ['Horned Helm', 'helmet', 2, { damage: 2, defense: -1 }],
+      [
+        'Crown of Command',
+        'helmet',
+        3,
+        { damage: 2, defense: 2, initiative: 1 },
+      ],
+      ['Padded Vest', 'chestplate', 1, { health: 2 }],
+      ['Iron Cuirass', 'chestplate', 2, { defense: 2, speed: -1 }],
+      ['Dragon Cuirass', 'chestplate', 3, { defense: 3, health: 5 }],
+      ['Scout Breeches', 'trousers', 1, { initiative: 1 }],
+      ['Chain Leggings', 'trousers', 2, { health: 4, initiative: -1 }],
+      ["Giant's Greaves", 'trousers', 3, { health: 8, damage: 1 }],
+      ['Worn Boots', 'boots', 1, { movement: 1 }],
+      ['Striders', 'boots', 2, { movement: 2, defense: -1 }],
+      ['Winged Boots', 'boots', 3, { movement: 3, speed: 1 }],
+      ['Wooden Shield', 'leftArm', 1, { defense: 1 }],
+      ['Tower Shield', 'leftArm', 2, { defense: 3, damage: -1 }],
+      ['Aegis', 'leftArm', 3, { defense: 3, health: 3 }],
+      ['Short Sword', 'rightArm', 1, { damage: 1 }],
+      ['Battle Axe', 'rightArm', 2, { damage: 3, defense: -1 }],
+      ['Sunblade', 'rightArm', 3, { damage: 3, speed: 1 }],
+    ])
   })
 })

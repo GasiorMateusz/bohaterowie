@@ -77,6 +77,63 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
     })
   }
 
+  function artifacts(): void {
+    const slots = [
+      'helmet',
+      'chestplate',
+      'trousers',
+      'boots',
+      'leftArm',
+      'rightArm',
+    ]
+    const stats = [
+      'damage',
+      'defense',
+      'health',
+      'speed',
+      'initiative',
+      'movement',
+    ]
+    const types = Object.entries(balance.artifacts)
+    for (const [typeId, type] of types) {
+      const path = `artifacts.${typeId}`
+      if (!slots.includes(type.slot)) {
+        problems.push(
+          `${path}.slot names the unknown slot ${JSON.stringify(type.slot)}`,
+        )
+      }
+      integer(`${path}.level`, type.level, 1, 3)
+      for (const [stat, value] of Object.entries(type.modifiers)) {
+        if (!stats.includes(stat)) {
+          problems.push(
+            `${path}.modifiers names the unknown statistic "${stat}"`,
+          )
+        }
+        if (!Number.isInteger(value) || value === 0) {
+          problems.push(
+            `${path}.modifiers.${stat} must be a non-zero integer; received ${value}`,
+          )
+        }
+      }
+    }
+
+    const ofLevel = (level: number) =>
+      types.filter(([, type]) => type.level === level).length
+    const counts = balance.map.artifacts
+    // No zone repeats a type, so each level needs as many types as a zone holds.
+    integer('map.artifacts.perStartZone', counts.perStartZone, 0, ofLevel(1))
+    integer(
+      'map.artifacts.perNeutralZone',
+      counts.perNeutralZone,
+      0,
+      ofLevel(2),
+    )
+    integer('map.artifacts.campPercent', counts.campPercent, 0, 100)
+    if (counts.campPercent > 0 && ofLevel(3) === 0) {
+      problems.push('artifacts must offer a level 3 type for camp rewards')
+    }
+  }
+
   integer('turnLimit', balance.turnLimit, 1)
   integer('turnsPerWeek', balance.turnsPerWeek, 1)
   integer('movementPerTurn', balance.movementPerTurn, 1)
@@ -175,6 +232,8 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('battle.roundLimit', battle.roundLimit, 1)
   integer('battle.maxGenerationAttempts', battle.maxGenerationAttempts, 1)
 
+  artifacts()
+
   const { heroes } = balance
   integer('heroes.levelStep', heroes.levelStep, 1)
   integer('heroes.maxLevel', heroes.maxLevel, 1)
@@ -199,6 +258,13 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   // At most half the map, so that the two town corners cannot overlap.
   integer('map.townCornerSize', map.townCornerSize, 1, Math.floor(map.size / 2))
   integer('map.maxSeeds', map.maxSeeds, 1)
+  for (const [kind, level] of Object.entries(map.objectLevels)) {
+    if (!['low', 'normal', 'high'].includes(level)) {
+      problems.push(
+        `map.objectLevels.${kind} must be 'low', 'normal' or 'high'; received ${JSON.stringify(level)}`,
+      )
+    }
+  }
   range('map.goldPiles.amount', map.goldPiles.amount, 1)
   range('map.woodPiles.amount', map.woodPiles.amount, 1)
   range('map.camps.guardStrength', map.camps.guardStrength, 1)

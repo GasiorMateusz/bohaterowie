@@ -9,14 +9,24 @@ import { createRandom, type RandomSource } from '../../../kernel/index.js'
 import type { World, ZoneId } from '../model.js'
 import type { Attempt } from './attempt.js'
 import { choosePassages } from './passages.js'
-import { checkMap, type PlannedMap } from './fairness-check.js'
+import {
+  checkMap,
+  obstacleShareRange,
+  type PlannedMap,
+} from './fairness-check.js'
 import { drawPassageStrength, passageGuard } from './guards.js'
 import { indexOf, coordAt } from './grid.js'
-import { builtInLayout, type MapLayout } from './layout.js'
+import {
+  builtInLayout,
+  zoneContents,
+  type LayoutZone,
+  type MapLayout,
+} from './layout.js'
 import {
   drawContents,
-  itemsOf,
-  realizeContents,
+  realizeContent,
+  specsValue,
+  type ArtifactTypeIds,
   type ContentSpec,
 } from './map-objects.js'
 import type { MapRules } from './map-rules.js'
@@ -41,24 +51,36 @@ interface GenerationContext {
   layout: MapLayout
   townIds: readonly [TownId, TownId]
   unitStrength: Readonly<Record<UnitTypeId, number>>
+  artifactTypes: ArtifactTypeIds
+}
+
+/** How often a neutral zone's contents are drawn before its seed fails. */
+const maxContentDraws = 20
+
+/** No seed gave a valid map; the rules may allow none at all. */
+export class MapGenerationError extends Error {
+  override name = 'MapGenerationError'
 }
 
 /**
  * Tries up to `rules.maxSeeds` seeds, starting with `firstSeed`, and returns the
- * first map that passes the final check. Throws when no seed does, naming the
- * limit and the last failure. A map is never returned unchecked.
+ * first map that passes the final check. Throws a `MapGenerationError` when no
+ * seed does, naming the limit and the last failure. A map is never returned
+ * unchecked.
  */
 export function generateWorld(options: {
   rules: MapRules
   firstSeed: number
   townIds: readonly [TownId, TownId]
   unitStrength: Readonly<Record<UnitTypeId, number>>
+  artifactTypes: ArtifactTypeIds
 }): GeneratedWorld {
   const context: GenerationContext = {
     rules: options.rules,
     layout: builtInLayout,
     townIds: options.townIds,
     unitStrength: options.unitStrength,
+    artifactTypes: options.artifactTypes,
   }
   let lastFailure = 'no seed was tried'
   for (let attempt = 0; attempt < context.rules.maxSeeds; attempt += 1) {
@@ -69,14 +91,14 @@ export function generateWorld(options: {
     }
     lastFailure = result.reason
   }
-  throw new Error(
+  throw new MapGenerationError(
     `No valid map found within ${context.rules.maxSeeds} seeds; the last one failed: ${lastFailure}`,
   )
 }
 
 function tryGenerate(
   seed: number,
-  { rules, layout, townIds, unitStrength }: GenerationContext,
+  { rules, layout, townIds, unitStrength, artifactTypes }: GenerationContext,
 ): Attempt<GeneratedWorld> {
   const random = createRandom(seed)
   const size = rules.size
@@ -133,7 +155,7 @@ function tryGenerate(
   const townCells = [townA, townB].map((coord) => indexOf(size, coord))
   const reserved = new Set([...townCells, ...passageCells])
 
-  const targetBlocked = Math.round((size * size * rules.obstaclePercent) / 100)
+  const targetBlocked = blockedTileCount(size, rules.obstaclePercent)
   const innerObstacles = targetBlocked - barrierCells.length
   if (innerObstacles < 0) {
     return {
@@ -154,8 +176,16 @@ function tryGenerate(
   const blocked = new Set([...barrierCells, ...obstacles.value])
 
   // Both start zones draw one set of contents, so their amounts and rewards match.
-  const contents = drawAllContents(random, rules, layout)
+  const contents = drawAllContents(
+    random,
+    rules,
+    layout,
+    unitStrength,
+    artifactTypes,
+  )
   const placed: { coord: Coord; value: MapObject }[] = []
+  const items: { id: ItemId; typeId: string }[] = []
+  const nextItemId = (): ItemId => `item-${items.length + 1}`
   for (const [index, zone] of layout.zones.entries()) {
     const cells = shuffled(
       random,
@@ -172,13 +202,19 @@ function tryGenerate(
         reason: `zone ${zone.id} has ${cells.length} free tiles for ${specs.length} objects`,
       }
     }
-    const objects = realizeContents(random, specs, unitStrength, rules)
-    objects.forEach((value, position) => {
+    for (const [position, spec] of specs.entries()) {
       const cell = cells[position]
-      if (cell !== undefined) {
-        placed.push({ coord: coordAt(size, cell), value })
-      }
-    })
+      if (cell === undefined) continue
+      const { object, item } = realizeContent(
+        random,
+        spec,
+        unitStrength,
+        rules,
+        nextItemId,
+      )
+      placed.push({ coord: coordAt(size, cell), value: object })
+      if (item !== undefined) items.push(item)
+    }
   }
 
   const passageStrength = drawPassageStrength(
@@ -230,42 +266,68 @@ function tryGenerate(
       seed,
       rngState: random.state(),
       townPositions: [townA, townB],
-      items: itemsOf([...new Set(contents.values())].flat()),
+      items,
     },
   }
 }
 
+/** Rounding alone can leave the allowed share, and then every seed fails. */
+function blockedTileCount(size: number, percent: number): number {
+  const area = size * size
+  const { minimum, maximum } = obstacleShareRange
+  return Math.min(
+    Math.floor((area * maximum) / 100),
+    Math.max(
+      Math.ceil((area * minimum) / 100),
+      Math.round((area * percent) / 100),
+    ),
+  )
+}
+
 /**
  * The contents of every zone. Both start zones share one list, so the same
- * amounts, rewards and strengths are drawn once and used twice.
+ * amounts, rewards and strengths are drawn once and used twice. At low levels a
+ * neutral zone holds no more objects than a start zone, so it is drawn again
+ * until it is worth more; the final check fails the seed if none is.
  */
 function drawAllContents(
   random: RandomSource,
   rules: MapRules,
   layout: MapLayout,
+  unitStrength: Readonly<Record<UnitTypeId, number>>,
+  artifactTypes: ArtifactTypeIds,
 ): Map<ZoneId, ContentSpec[]> {
-  let itemNumber = 0
-  const nextItemId = (): ItemId => {
-    itemNumber += 1
-    return `item-${itemNumber}`
-  }
+  const draw = (zone: LayoutZone): ContentSpec[] =>
+    drawContents(
+      random,
+      rules,
+      { role: zone.role, contents: zoneContents(zone, rules) },
+      rules.zones[zone.id].neutralGroupStrength,
+      artifactTypes,
+    )
   const contents = new Map<ZoneId, ContentSpec[]>()
   let startContents: ContentSpec[] | undefined
   for (const zone of layout.zones) {
-    const drawn = (): ContentSpec[] =>
-      drawContents(
-        random,
-        rules,
-        zone.contents,
-        rules.zones[zone.id].neutralGroupStrength,
-        nextItemId,
-      )
     if (zone.role === 'start') {
-      startContents ??= drawn()
+      startContents ??= draw(zone)
       contents.set(zone.id, startContents)
-    } else {
-      contents.set(zone.id, drawn())
+      continue
     }
+    // Every neutral zone follows a start zone in the ring.
+    if (startContents === undefined) {
+      throw new Error('The layout must begin with a start zone')
+    }
+    const startValue = specsValue(startContents, unitStrength, rules)
+    let specs = draw(zone)
+    for (
+      let draws = 1;
+      draws < maxContentDraws &&
+      specsValue(specs, unitStrength, rules) <= startValue;
+      draws += 1
+    ) {
+      specs = draw(zone)
+    }
+    contents.set(zone.id, specs)
   }
   return contents
 }

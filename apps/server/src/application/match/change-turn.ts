@@ -4,6 +4,7 @@ import { renewMovement } from '../../modules/heroes/index.js'
 import { growRecruits, townhallGold } from '../../modules/settlement/index.js'
 import { changeTurn } from '../../modules/turns/index.js'
 import { endMatch } from './end-match.js'
+import { artifactModifiers } from './equipment.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules } from './match-types.js'
 import { turnLimitResult } from './turn-limit-result.js'
@@ -15,8 +16,9 @@ import { turnLimitResult } from './turn-limit-result.js'
  */
 export function changeTurnWhenDone(
   state: GameState,
-  { balance }: MatchRules,
+  rules: MatchRules,
 ): GameState {
+  const { balance } = rules
   if (state.phase === 'ended') return state
   const busy = state.routeOrder.length > 0 || isBattleBusy(state)
   const change = changeTurn(state.turns, busy, balance)
@@ -38,7 +40,14 @@ export function changeTurnWhenDone(
           }),
         })),
         heroes: mapValues(state.heroes, (hero) =>
-          renewMovement(hero, balance.movementPerTurn),
+          renewMovement(
+            hero,
+            Math.max(
+              1,
+              balance.movementPerTurn +
+                artifactModifiers(state, hero, rules).movement,
+            ),
+          ),
         ),
         towns: mapValues(state.towns, (town) => {
           const rested = { ...town, builtToday: false }

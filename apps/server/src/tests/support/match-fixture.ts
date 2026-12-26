@@ -27,7 +27,8 @@ export interface MatchDrawing {
   /**
    * A square map: '.' is open, '#' is blocked, 'A' and 'B' are the towns of the
    * two players and must both appear. Other letters: Resource (5 Gold),
-   * Wood (3), Item (`item-x-y`), Camp, Neutral group.
+   * Wood (3), Item (`item-x-y`), Camp, camp with an artifact (`K`, `item-x-y`),
+   * Neutral group.
    */
   map: readonly string[]
   /** An active hero for each entry; `a…` belongs to player A, `b…` to B. */
@@ -97,11 +98,17 @@ export function drawMatch({
     heroes: Object.fromEntries(heroes.map((hero) => [hero.id, hero])),
     towns: Object.fromEntries(towns.map((town) => [town.id, town])),
     items: Object.fromEntries(
-      Object.values(world.objects).flatMap((object) =>
-        object.kind === 'item'
-          ? [[object.itemId, { id: object.itemId, typeId: 'ring' }]]
-          : [],
-      ),
+      Object.values(world.objects).flatMap((object) => {
+        const id =
+          object.kind === 'item'
+            ? object.itemId
+            : object.kind === 'camp'
+              ? object.artifactId
+              : undefined
+        if (id === undefined) return []
+        const typeId = object.kind === 'camp' ? 'sunblade' : 'leather-cap'
+        return [[id, { id, typeId }]]
+      }),
     ),
     routeOrder: [],
     battle: null,
@@ -240,6 +247,14 @@ function objectOf(symbol: string, itemId: string): MapObject | null {
         guard: army,
         reward: createArmy({ archer: 3 }),
         cleared: false,
+      }
+    case 'K':
+      return {
+        kind: 'camp',
+        guard: army,
+        reward: { stacks: [] },
+        cleared: false,
+        artifactId: itemId,
       }
     case 'N':
       return {
