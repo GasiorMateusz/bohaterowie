@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { generateWorld, type GeneratedWorld, type MapRules } from '../index.js'
 import { deepFreeze } from '../world.test-support.js'
 import {
+  defaultArtifactTypes as artifactTypes,
   defaultMapRules,
   defaultUnitStrength as unitStrength,
 } from '../../../tests/support/map-defaults.js'
@@ -18,6 +19,7 @@ function generate(
     firstSeed,
     townIds,
     unitStrength,
+    artifactTypes,
   })
 }
 

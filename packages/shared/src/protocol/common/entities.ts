@@ -12,6 +12,19 @@ export type GamePhase = 'lobby' | 'active' | 'ended'
 
 export type SeatIndex = 0 | 1
 
+export type ArtifactSlot =
+  'helmet' | 'chestplate' | 'trousers' | 'boots' | 'leftArm' | 'rightArm'
+
+export type ArtifactStat =
+  'damage' | 'defense' | 'health' | 'speed' | 'initiative' | 'movement'
+
+export interface ArtifactType {
+  name: string
+  slot: ArtifactSlot
+  level: 1 | 2 | 3
+  modifiers: Partial<Record<ArtifactStat, number>>
+}
+
 export interface Coord {
   x: number
   y: number
@@ -65,7 +78,14 @@ export type MapObject =
       amount: number
       collected: boolean
     }
-  | { kind: 'camp'; guard: Army; reward: Army; cleared: boolean }
+  | {
+      kind: 'camp'
+      guard: Army
+      reward: Army
+      cleared: boolean
+      /** The artifact that the camp gives instead of units; `reward` is empty. */
+      artifactId?: ItemId
+    }
   | { kind: 'item'; itemId: ItemId }
   | {
       kind: 'neutral'

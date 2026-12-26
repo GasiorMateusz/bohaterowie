@@ -429,16 +429,20 @@ describe('dropped items', () => {
   })
 
   it('stay on the map when the winner has no room', () => {
-    const full = ['x', 'y', 'z']
+    const full = ['u', 'v', 'w', 'x', 'y', 'z']
     const state = defeatAt({}, full)
     expect(state.heroes.a1?.inventory).toEqual(full)
     expect(itemsOnMap(state)).toEqual({ i1: '6,6', i2: '6,5', i3: '7,5' })
   })
 
   it('skip obstacles, objects, and heroes', () => {
-    const state = defeatAt({ '6,5': '#', '7,5': 'R' }, ['x', 'y', 'z'], {
-      b2: [5, 6],
-    })
+    const state = defeatAt(
+      { '6,5': '#', '7,5': 'R' },
+      ['u', 'v', 'w', 'x', 'y', 'z'],
+      {
+        b2: [5, 6],
+      },
+    )
     expect(itemsOnMap(state)).toEqual({ i1: '6,6', i2: '7,6', i3: '5,7' })
   })
 

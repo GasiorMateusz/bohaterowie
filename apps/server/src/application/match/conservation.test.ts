@@ -164,7 +164,7 @@ function checkStep(
       .sort(),
   ).toEqual([...after.routeOrder].sort())
   for (const { inventory, movementRemaining } of heroes) {
-    expect(inventory.length).toBeLessThanOrEqual(3)
+    expect(inventory.length).toBeLessThanOrEqual(6)
     expect(movementRemaining).toBeGreaterThanOrEqual(0)
   }
 }

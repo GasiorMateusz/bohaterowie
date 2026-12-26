@@ -14,6 +14,12 @@ function unitBattle(balance: BalanceConfig, unitTypeId: string) {
   return unit.battle
 }
 
+function artifact(balance: BalanceConfig, typeId: string) {
+  const type = balance.artifacts[typeId]
+  if (!type) throw new Error(`no artifact ${typeId} in the test balance`)
+  return type
+}
+
 describe('validateBalance', () => {
   it('accepts the approved values', () => {
     expect(validateBalance(defaultBalance)).toBe(defaultBalance)
@@ -195,6 +201,56 @@ describe('validateBalance', () => {
       'zero generation attempts',
       (b) => (b.battle.maxGenerationAttempts = 0),
       /maxGenerationAttempts/,
+    ],
+    [
+      'an unknown artifact slot',
+      (b) => Object.assign(artifact(b, 'leather-cap'), { slot: 'ring' }),
+      /artifacts.leather-cap.slot/,
+    ],
+    [
+      'an unknown artifact level',
+      (b) => Object.assign(artifact(b, 'leather-cap'), { level: 4 }),
+      /artifacts.leather-cap.level/,
+    ],
+    [
+      'an unknown artifact statistic',
+      (b) =>
+        Object.assign(artifact(b, 'leather-cap'), { modifiers: { luck: 1 } }),
+      /artifacts.leather-cap.modifiers names the unknown statistic "luck"/,
+    ],
+    [
+      'a zero artifact change',
+      (b) => (artifact(b, 'leather-cap').modifiers.defense = 0),
+      /artifacts.leather-cap.modifiers.defense/,
+    ],
+    [
+      'a fractional artifact change',
+      (b) => (artifact(b, 'leather-cap').modifiers.defense = 1.5),
+      /artifacts.leather-cap.modifiers.defense/,
+    ],
+    [
+      'too few level-1 artifacts for a start zone',
+      (b) => (b.map.artifacts.perStartZone = 7),
+      /map.artifacts.perStartZone/,
+    ],
+    [
+      'too few level-2 artifacts for a neutral zone',
+      (b) => (b.map.artifacts.perNeutralZone = 7),
+      /map.artifacts.perNeutralZone/,
+    ],
+    [
+      'a camp chance above 100',
+      (b) => (b.map.artifacts.campPercent = 101),
+      /map.artifacts.campPercent/,
+    ],
+    [
+      'a camp chance without level-3 artifacts',
+      (b) => {
+        for (const [id, type] of Object.entries(b.artifacts)) {
+          if (type.level === 3) delete b.artifacts[id]
+        }
+      },
+      /level 3/,
     ],
   ])('rejects %s', (_name, change, message) => {
     expect(() => validateBalance(changed(change))).toThrow(message)

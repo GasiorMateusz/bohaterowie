@@ -148,6 +148,37 @@ Rules in short:
 - A defeated hero keeps its experience, level and points, assigned and unassigned, and has them again when it is bought back. It earns nothing from the fight it lost.
 - A player sees their own hero's level, experience and points. The opponent sees hero levels and boosted damage and defense only during a battle between them; experience gained is shown to both participants.
 
+### 1.6 Hero equipment and artifacts (feature 004-hero-equipment)
+
+Source: `specs/004-hero-equipment/spec.md`. **Approved by the project owner** on 2026-12-26. Where this section differs from section 1.2, it applies: items are artifacts, they change statistics, the inventory holds 6, and a map holds 12 of them.
+
+| Parameter                      | Value | Meaning                                           |
+| ------------------------------ | ----- | ------------------------------------------------- |
+| `inventoryLimit`               | 6     | Carried artifacts; worn ones do not count         |
+| `map.artifacts.perStartZone`   | 2     | Level-1 artifacts, the same in both start zones   |
+| `map.artifacts.perNeutralZone` | 4     | Level-2 artifacts                                 |
+| `map.artifacts.campPercent`    | 50    | Chance that a neutral-zone camp gives an artifact |
+
+| Slot       | Level 1                   | Level 2                                  | Level 3                                           |
+| ---------- | ------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| Helmet     | Leather Cap: defense +1   | Horned Helm: damage +2, defense -1       | Crown of Command: damage +2, defense +2, init. +1 |
+| Chestplate | Padded Vest: health +2    | Iron Cuirass: defense +2, speed -1       | Dragon Cuirass: defense +3, health +5             |
+| Trousers   | Scout Breeches: init. +1  | Chain Leggings: health +4, initiative -1 | Giant's Greaves: health +8, damage +1             |
+| Boots      | Worn Boots: movement +1   | Striders: movement +2, defense -1        | Winged Boots: movement +3, speed +1               |
+| Left arm   | Wooden Shield: defense +1 | Tower Shield: defense +3, damage -1      | Aegis: defense +3, health +3                      |
+| Right arm  | Short Sword: damage +1    | Battle Axe: damage +3, defense -1        | Sunblade: damage +3, speed +1                     |
+
+The catalogue is `artifacts` in `apps/server/src/config/balance.ts`.
+
+Rules in short:
+
+- A hero has six slots (helmet, chestplate, trousers, boots, left arm, right arm). Only worn artifacts have an effect. A collected artifact goes to the inventory.
+- Damage, defense, health, speed and initiative changes apply to every unit of the army; movement applies to the hero and takes effect at the next renewal. Damage, health, speed and movement never fall below 1, defense and initiative never below 0, initiative never above 5.
+- Formula fights count only damage and defense changes, at the rate of level points.
+- A neutral-zone camp gives either units or one level-3 artifact. An artifact that does not fit stays on the camp's tile.
+- A defeated hero drops worn and carried artifacts. Only carried artifacts can be exchanged; garrisons hold none.
+- A player sees their own equipment. For an artifact on a visible tile they see name, slot and level but no changes (a display rule). The opponent learns nothing about equipment except the unit values during a battle.
+
 ## 2. Technical design to commit first
 
 ### 2.1 Where state and rules live

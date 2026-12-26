@@ -13,19 +13,19 @@ test first and see it fail.
 
 ## Phase 1: Setup
 
-- [ ] T001 Record the approved rules as new section 1.6 in `docs/08_execution_plan.md`: slots, levels, the catalogue from data-model.md, map counts, camp chance 50%, inventory 6, visibility
+- [x] T001 Record the approved rules as new section 1.6 in `docs/08_execution_plan.md`: slots, levels, the catalogue from data-model.md, map counts, camp chance 50%, inventory 6, visibility
 
 ## Phase 2: Foundational (blocks all stories)
 
-- [ ] T002 Add `ArtifactSlot`, `ArtifactStat` and `ArtifactType` (data-model.md `ArtifactType.name`, `ArtifactType.slot`, `ArtifactType.level`, `ArtifactType.modifiers`) to `shared/common/entities.ts`
-- [ ] T003 Write failing tests for the rules under "Validation at startup" in data-model.md in `server/config/balance.test.ts`
-- [ ] T004 Add the approved catalogue as `artifacts`, add `map.artifacts` (research.md section 6) and set data-model.md `Balance.inventoryLimit` in `server/config/balance.ts`; validate data-model.md `Balance.artifacts` and `Balance.map.artifacts` in `server/config/validate-balance.ts`; update limit-of-3 expectations in existing tests
-- [ ] T005 Write failing generation tests in `server/modules/world/generation/map-objects.test.ts` and `generate-world.test.ts`: identical start-zone artifacts with distinct ids, level 1 in start and level 2 in neutral zones, default 2 and 4, no repeated type in a zone, camp artifact only in neutral zones with level 3, unknown-fit error
-- [ ] T006 Implement research.md section 6 in `server/modules/world/generation/{map-rules,layout,map-objects,generate-world}.ts`: remove `ZoneContents.items` and the start-zone item check, assign item ids at placement, pass catalogue type ids by level from `server/application/match/create-match.ts`; data-model.md `Item.typeId`
-- [ ] T007 Add data-model.md `Camp object.artifactId` to the camp object in `shared/common/entities.ts`, set it in `server/modules/world/generation/map-objects.ts` with an empty `reward`, and list it in the item registry
-- [ ] T008 Write failing tests in `server/application/match/collecting.test.ts` and `combat.test.ts`: a beaten artifact camp gives the artifact; with a full inventory it stays on the camp tile; a draw or defeat keeps the camp
-- [ ] T009 Implement research.md section 7 in `reward()` of `server/application/match/attack.ts`, replacing the camp with an item object before the hero enters the tile
-- [ ] T010 Run `npm run check`; adjust only seed-dependent expected values in tests under `server/`
+- [x] T002 Add `ArtifactSlot`, `ArtifactStat` and `ArtifactType` (data-model.md `ArtifactType.name`, `ArtifactType.slot`, `ArtifactType.level`, `ArtifactType.modifiers`) to `shared/common/entities.ts`
+- [x] T003 Write failing tests for the rules under "Validation at startup" in data-model.md in `server/config/balance.test.ts`
+- [x] T004 Add the approved catalogue as `artifacts`, add `map.artifacts` (research.md section 6) and set data-model.md `Balance.inventoryLimit` in `server/config/balance.ts`; validate data-model.md `Balance.artifacts` and `Balance.map.artifacts` in `server/config/validate-balance.ts`; update limit-of-3 expectations in existing tests
+- [x] T005 Write failing generation tests in `server/modules/world/generation/map-objects.test.ts` and `generate-world.test.ts`: identical start-zone artifacts with distinct ids, level 1 in start and level 2 in neutral zones, default 2 and 4, no repeated type in a zone, camp artifact only in neutral zones with level 3, unknown-fit error
+- [x] T006 Implement research.md section 6 in `server/modules/world/generation/{map-rules,layout,map-objects,generate-world}.ts`: remove `ZoneContents.items` and the start-zone item check, assign item ids at placement, pass catalogue type ids by level from `server/application/match/create-match.ts`; data-model.md `Item.typeId`
+- [x] T007 Add data-model.md `Camp object.artifactId` to the camp object in `shared/common/entities.ts`, set it in `server/modules/world/generation/map-objects.ts` with an empty `reward`, and list it in the item registry
+- [x] T008 Write failing tests in `server/application/match/collecting.test.ts` and `combat.test.ts`: a beaten artifact camp gives the artifact; with a full inventory it stays on the camp tile; a draw or defeat keeps the camp
+- [x] T009 Implement research.md section 7 in `reward()` of `server/application/match/attack.ts`, replacing the camp with an item object before the hero enters the tile
+- [x] T010 Run `npm run check`; adjust only seed-dependent expected values in tests under `server/`
 
 **Checkpoint**: maps hold catalogue artifacts that can be collected.
 

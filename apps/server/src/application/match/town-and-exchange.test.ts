@@ -233,7 +233,7 @@ describe('a rejected command', () => {
   const loaded = withHero(
     withHero(start, 'a1', { inventory: ['i1', 'i2'] }),
     'a2',
-    { inventory: ['i3', 'i4'] },
+    { inventory: ['i3', 'i4', 'i5', 'i6', 'i7'] },
   )
   const occupied = drawMatch({
     map,

@@ -45,6 +45,63 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
     integer(`${path}.maximum`, value.maximum, value.minimum)
   }
 
+  function artifacts(): void {
+    const slots = [
+      'helmet',
+      'chestplate',
+      'trousers',
+      'boots',
+      'leftArm',
+      'rightArm',
+    ]
+    const stats = [
+      'damage',
+      'defense',
+      'health',
+      'speed',
+      'initiative',
+      'movement',
+    ]
+    const types = Object.entries(balance.artifacts)
+    for (const [typeId, type] of types) {
+      const path = `artifacts.${typeId}`
+      if (!slots.includes(type.slot)) {
+        problems.push(
+          `${path}.slot names the unknown slot ${JSON.stringify(type.slot)}`,
+        )
+      }
+      integer(`${path}.level`, type.level, 1, 3)
+      for (const [stat, value] of Object.entries(type.modifiers)) {
+        if (!stats.includes(stat)) {
+          problems.push(
+            `${path}.modifiers names the unknown statistic "${stat}"`,
+          )
+        }
+        if (!Number.isInteger(value) || value === 0) {
+          problems.push(
+            `${path}.modifiers.${stat} must be a non-zero integer; received ${value}`,
+          )
+        }
+      }
+    }
+
+    const ofLevel = (level: number) =>
+      types.filter(([, type]) => type.level === level).length
+    const counts = balance.map.artifacts
+    // No zone repeats a type, so each level needs as many types as a zone holds.
+    integer('map.artifacts.perStartZone', counts.perStartZone, 0, ofLevel(1))
+    integer(
+      'map.artifacts.perNeutralZone',
+      counts.perNeutralZone,
+      0,
+      ofLevel(2),
+    )
+    integer('map.artifacts.campPercent', counts.campPercent, 0, 100)
+    if (counts.campPercent > 0 && ofLevel(3) === 0) {
+      problems.push('artifacts must offer a level 3 type for camp rewards')
+    }
+  }
+
   integer('turnLimit', balance.turnLimit, 1)
   integer('turnsPerWeek', balance.turnsPerWeek, 1)
   integer('movementPerTurn', balance.movementPerTurn, 1)
@@ -116,6 +173,8 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('battle.criticalDamagePercent', battle.criticalDamagePercent, 100)
   integer('battle.roundLimit', battle.roundLimit, 1)
   integer('battle.maxGenerationAttempts', battle.maxGenerationAttempts, 1)
+
+  artifacts()
 
   const { heroes } = balance
   integer('heroes.levelStep', heroes.levelStep, 1)

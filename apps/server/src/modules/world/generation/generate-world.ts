@@ -15,8 +15,8 @@ import { indexOf, coordAt } from './grid.js'
 import { builtInLayout, type MapLayout } from './layout.js'
 import {
   drawContents,
-  itemsOf,
-  realizeContents,
+  realizeContent,
+  type ArtifactTypeIds,
   type ContentSpec,
 } from './map-objects.js'
 import type { MapRules } from './map-rules.js'
@@ -41,6 +41,7 @@ interface GenerationContext {
   layout: MapLayout
   townIds: readonly [TownId, TownId]
   unitStrength: Readonly<Record<UnitTypeId, number>>
+  artifactTypes: ArtifactTypeIds
 }
 
 /**
@@ -53,12 +54,14 @@ export function generateWorld(options: {
   firstSeed: number
   townIds: readonly [TownId, TownId]
   unitStrength: Readonly<Record<UnitTypeId, number>>
+  artifactTypes: ArtifactTypeIds
 }): GeneratedWorld {
   const context: GenerationContext = {
     rules: options.rules,
     layout: builtInLayout,
     townIds: options.townIds,
     unitStrength: options.unitStrength,
+    artifactTypes: options.artifactTypes,
   }
   let lastFailure = 'no seed was tried'
   for (let attempt = 0; attempt < context.rules.maxSeeds; attempt += 1) {
@@ -76,7 +79,7 @@ export function generateWorld(options: {
 
 function tryGenerate(
   seed: number,
-  { rules, layout, townIds, unitStrength }: GenerationContext,
+  { rules, layout, townIds, unitStrength, artifactTypes }: GenerationContext,
 ): Attempt<GeneratedWorld> {
   const random = createRandom(seed)
   const size = rules.size
@@ -154,8 +157,10 @@ function tryGenerate(
   const blocked = new Set([...barrierCells, ...obstacles.value])
 
   // Both start zones draw one set of contents, so their amounts and rewards match.
-  const contents = drawAllContents(random, rules, layout)
+  const contents = drawAllContents(random, rules, layout, artifactTypes)
   const placed: { coord: Coord; value: MapObject }[] = []
+  const items: { id: ItemId; typeId: string }[] = []
+  const nextItemId = (): ItemId => `item-${items.length + 1}`
   for (const [index, zone] of layout.zones.entries()) {
     const cells = shuffled(
       random,
@@ -172,13 +177,19 @@ function tryGenerate(
         reason: `zone ${zone.id} has ${cells.length} free tiles for ${specs.length} objects`,
       }
     }
-    const objects = realizeContents(random, specs, unitStrength, rules)
-    objects.forEach((value, position) => {
+    for (const [position, spec] of specs.entries()) {
       const cell = cells[position]
-      if (cell !== undefined) {
-        placed.push({ coord: coordAt(size, cell), value })
-      }
-    })
+      if (cell === undefined) continue
+      const { object, item } = realizeContent(
+        random,
+        spec,
+        unitStrength,
+        rules,
+        nextItemId,
+      )
+      placed.push({ coord: coordAt(size, cell), value: object })
+      if (item !== undefined) items.push(item)
+    }
   }
 
   const passageStrength = drawPassageStrength(
@@ -230,7 +241,7 @@ function tryGenerate(
       seed,
       rngState: random.state(),
       townPositions: [townA, townB],
-      items: itemsOf([...new Set(contents.values())].flat()),
+      items,
     },
   }
 }
@@ -243,12 +254,8 @@ function drawAllContents(
   random: RandomSource,
   rules: MapRules,
   layout: MapLayout,
+  artifactTypes: ArtifactTypeIds,
 ): Map<ZoneId, ContentSpec[]> {
-  let itemNumber = 0
-  const nextItemId = (): ItemId => {
-    itemNumber += 1
-    return `item-${itemNumber}`
-  }
   const contents = new Map<ZoneId, ContentSpec[]>()
   let startContents: ContentSpec[] | undefined
   for (const zone of layout.zones) {
@@ -256,9 +263,9 @@ function drawAllContents(
       drawContents(
         random,
         rules,
-        zone.contents,
+        zone,
         rules.zones[zone.id].neutralGroupStrength,
-        nextItemId,
+        artifactTypes,
       )
     if (zone.role === 'start') {
       startContents ??= drawn()

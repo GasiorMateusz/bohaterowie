@@ -8,7 +8,6 @@ export interface ZoneContents {
   wood: number
   camps: number
   neutralGroups: number
-  items: number
 }
 
 export interface LayoutZone {
@@ -36,7 +35,6 @@ const startContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 1,
-  items: 0,
 }
 
 const neutralContents: ZoneContents = {
@@ -44,7 +42,6 @@ const neutralContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 2,
-  items: 2,
 }
 
 /** The fixed ring: start A, neutral 1, start B, neutral 2. Fixed in code (FR-013). */
@@ -88,12 +85,6 @@ export function layoutProblems(layout: MapLayout): string[] {
       problems.push(
         `start zones ${zoneA} and ${zoneB} must not be connected directly`,
       )
-    }
-  }
-  for (const zone of roles) {
-    // Start zones are drawn once and used twice; items have ids, so they cannot be copied.
-    if (zone.contents.items > 0) {
-      problems.push(`start zone ${zone.id} must not hold items`)
     }
   }
   for (const zone of layout.zones) {

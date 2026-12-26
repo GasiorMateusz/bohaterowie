@@ -9,6 +9,10 @@ export {
 } from './model.js'
 export type { MapRules } from './generation/map-rules.js'
 export {
+  artifactTypesByLevel,
+  type ArtifactTypeIds,
+} from './generation/map-objects.js'
+export {
   builtInLayout,
   layoutProblems,
   type MapLayout,

@@ -232,12 +232,16 @@ function attackGuard(
     const world = replaceObject(state.world, objectId, weakened)
     return settleAttacker({ ...state, world }, attacker, result, rules)
   }
-  const cleared = settleAttacker(
-    { ...state, world: removeObject(state.world, objectId) },
-    attacker,
-    result,
-    rules,
-  )
+  // A camp's artifact takes its place, so that entering the tile collects it
+  // or leaves it there.
+  const world =
+    object.kind === 'camp' && object.artifactId !== undefined
+      ? replaceObject(state.world, objectId, {
+          kind: 'item',
+          itemId: object.artifactId,
+        })
+      : removeObject(state.world, objectId)
+  const cleared = settleAttacker({ ...state, world }, attacker, result, rules)
   return { ...cleared, state: reward(cleared.state, attacker.id, object) }
 }
 

@@ -35,4 +35,9 @@ export interface MapRules {
   neutralGroups: {
     reward: Readonly<Record<ResourceType, number>>
   }
+  artifacts: {
+    perStartZone: number
+    perNeutralZone: number
+    campPercent: number
+  }
 }
