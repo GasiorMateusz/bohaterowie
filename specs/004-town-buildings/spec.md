@@ -23,6 +23,7 @@
 - Q: Should upgrading a unit building to level 2 add recruits right away? → A: No, only weekly growth rises, from the next week.
 - Q: Where on the town screen are buildings shown and bought? → A: In the Recruitment tab, each unit building next to its unit, with the Townhall above them.
 - Q: Should buying a building ask for confirmation before the resources are spent? → A: Yes, confirm every building purchase.
+- Q: Should the town screen open on Recruitment so that buying takes 4 taps? → A: No, keep Garrison first; the limit is 5 taps.
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -141,7 +142,7 @@ Level 2 growth is about 1.5 times level 1, rounded up. Townhall prices are low o
 
 ### Measurable Outcomes
 
-- **SC-001**: A player can buy a building from the map screen in at most 4 taps, including the confirmation.
+- **SC-001**: A player can buy a building from the map screen in at most 5 taps, including the confirmation. The town screen keeps opening on the Garrison tab.
 - **SC-002**: For every building, the price and effect of the next level are readable on a phone in portrait orientation without opening another screen.
 - **SC-003**: A player with no purchases before turn 1 ends can still afford their first unit building by day 2 at the latest.
 - **SC-004**: In 100% of rejected purchases, resources, building levels, and the recruit pool stay unchanged.
