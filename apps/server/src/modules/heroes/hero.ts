@@ -11,6 +11,7 @@ export function createHero(id: HeroId, ownerId: PlayerId): Hero {
     movementRemaining: 0,
     army: { stacks: [] },
     inventory: [],
+    equipment: {},
     activePath: null,
     experience: 0,
     level: 1,
@@ -57,7 +58,7 @@ export function defeatHero(hero: Hero): {
       damageBonus: hero.damageBonus,
       defenseBonus: hero.defenseBonus,
     },
-    droppedItems: [...hero.inventory],
+    droppedItems: [...hero.inventory, ...Object.values(hero.equipment)],
   }
 }
 

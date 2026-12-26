@@ -1,4 +1,4 @@
-import type { Coord } from '../common/entities.js'
+import type { ArtifactSlot, Coord } from '../common/entities.js'
 import type { BattleAction } from '../common/battle.js'
 import type { HeroId, ItemId, TownId, UnitTypeId } from '../common/ids.js'
 
@@ -41,6 +41,9 @@ export type ClientCommand =
       damage: number
       defense: number
     }
+  /** Both are allowed also after `turn.ready`, but not in a battle. */
+  | { type: 'hero.equip'; heroId: HeroId; itemId: ItemId }
+  | { type: 'hero.unequip'; heroId: HeroId; slot: ArtifactSlot }
   | {
       type: 'battle.act'
       battleId: string

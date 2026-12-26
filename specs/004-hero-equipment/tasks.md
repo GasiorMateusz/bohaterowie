@@ -35,19 +35,19 @@ test first and see it fail.
 **Independent test**: give a hero a known artifact, equip it through the command, and check the
 values in the next fight and after the next turn change.
 
-- [ ] T011 [US1] Add data-model.md `Hero.equipment` to `shared/common/entities.ts`, initialise it in `createHero` in `server/modules/heroes/hero.ts`, and update fixtures in `client/dev/` and `server/tests/support/`
-- [ ] T012 [US1] Write failing tests in new `server/modules/heroes/equipment.test.ts`: equip, swap in the same slot, unequip, `INVENTORY_FULL`, item not carried, empty slot, summed modifiers
-- [ ] T013 [US1] Implement `equip`, `unequip` and `wornModifiers` (catalogue and item registry passed in) in new `server/modules/heroes/equipment.ts`; export from `server/modules/heroes/index.ts`
-- [ ] T014 [US1] Write a failing test in `server/modules/heroes/heroes.test.ts` that defeat drops worn and carried ids and empties `equipment`, then implement it in `defeatHero` in `server/modules/heroes/hero.ts`
-- [ ] T015 [US1] Write failing tests in new `server/application/match/equipment.test.ts` (foreign or inactive hero, hero in a battle, allowed after `turn.ready`, rejected command leaves state unchanged) and in `server/application/game/parse-envelope.test.ts`
-- [ ] T016 [US1] Add `hero.equip` and `hero.unequip` from contracts/protocol.md to `shared/client-to-server/commands.ts`, parse them in `server/application/game/parse-envelope.ts`, handle them in new `server/application/match/equipment.ts`, route them in `server/application/match/execute-command.ts`
-- [ ] T017 [US1] Write failing tests in `server/modules/battle/{stack,damage,initiative,movement}.test.ts` for health, speed and initiative changes and the clamps in research.md section 3, including a wiped stack with a health bonus
-- [ ] T018 [US1] Add data-model.md `BattleStack` changes in `server/modules/battle/stack.ts`, add `effectiveProfile` and use it for every profile lookup in `server/modules/battle/{battle-state,damage,initiative,actions,advance-battle}.ts`; export it from `server/modules/battle/index.ts`
-- [ ] T019 [US1] Write failing tests in `server/application/battle/battle-flow.test.ts` and `project-battle.test.ts`: worn values reach the stacks, legal moves use the changed speed, settlement experience uses changed health, both players see effective values
-- [ ] T020 [US1] Apply `wornModifiers` plus level bonuses in `server/application/battle/start-battle.ts`; use effective values in `settle-battle.ts` (health before the battle) and `project-battle.ts`; add `unitHealth`, `speed`, `initiative` to `BattleStackView` in `shared/common/battle.ts`
-- [ ] T021 [P] [US1] Show the effective values in `client/features/battle/battle-details.ts` instead of the base balance, with a test in `battle-details.test.ts`
-- [ ] T022 [US1] Write a failing test in `server/application/match/combat.test.ts` for positive and negative changes in formula fights, then implement research.md section 4 in `contender()` in `server/application/match/attack.ts` and `scaleOf` in `fight.ts`
-- [ ] T023 [US1] Write a failing test in `server/application/match/turn-change.test.ts` (new movement applies only at renewal, minimum 1), then implement research.md section 5 in `server/application/match/change-turn.ts`
+- [x] T011 [US1] Add data-model.md `Hero.equipment` to `shared/common/entities.ts`, initialise it in `createHero` in `server/modules/heroes/hero.ts`, and update fixtures in `client/dev/` and `server/tests/support/`
+- [x] T012 [US1] Write failing tests in new `server/modules/heroes/equipment.test.ts`: equip, swap in the same slot, unequip, `INVENTORY_FULL`, item not carried, empty slot, summed modifiers
+- [x] T013 [US1] Implement `equip`, `unequip` and `wornModifiers` (catalogue and item registry passed in) in new `server/modules/heroes/equipment.ts`; export from `server/modules/heroes/index.ts`
+- [x] T014 [US1] Write a failing test in `server/modules/heroes/heroes.test.ts` that defeat drops worn and carried ids and empties `equipment`, then implement it in `defeatHero` in `server/modules/heroes/hero.ts`
+- [x] T015 [US1] Write failing tests in new `server/application/match/equipment.test.ts` (foreign or inactive hero, hero in a battle, allowed after `turn.ready`, rejected command leaves state unchanged) and in `server/application/game/parse-envelope.test.ts`
+- [x] T016 [US1] Add `hero.equip` and `hero.unequip` from contracts/protocol.md to `shared/client-to-server/commands.ts`, parse them in `server/application/game/parse-envelope.ts`, handle them in new `server/application/match/equipment.ts`, route them in `server/application/match/execute-command.ts`
+- [x] T017 [US1] Write failing tests in `server/modules/battle/{stack,damage,initiative,movement}.test.ts` for health, speed and initiative changes and the clamps in research.md section 3, including a wiped stack with a health bonus
+- [x] T018 [US1] Add data-model.md `BattleStack` changes in `server/modules/battle/stack.ts`, add `effectiveProfile` and use it for every profile lookup in `server/modules/battle/{battle-state,damage,initiative,actions,advance-battle}.ts`; export it from `server/modules/battle/index.ts`
+- [x] T019 [US1] Write failing tests in `server/application/battle/battle-flow.test.ts` and `project-battle.test.ts`: worn values reach the stacks, legal moves use the changed speed, settlement experience uses changed health, both players see effective values
+- [x] T020 [US1] Apply `wornModifiers` plus level bonuses in `server/application/battle/start-battle.ts`; use effective values in `settle-battle.ts` (health before the battle) and `project-battle.ts`; add `unitHealth`, `speed`, `initiative` to `BattleStackView` in `shared/common/battle.ts`
+- [x] T021 [P] [US1] Show the effective values in `client/features/battle/battle-details.ts` instead of the base balance, with a test in `battle-details.test.ts`
+- [x] T022 [US1] Write a failing test in `server/application/match/combat.test.ts` for positive and negative changes in formula fights, then implement research.md section 4 in `contender()` in `server/application/match/attack.ts` and `scaleOf` in `fight.ts`
+- [x] T023 [US1] Write a failing test in `server/application/match/turn-change.test.ts` (new movement applies only at renewal, minimum 1), then implement research.md section 5 in `server/application/match/change-turn.ts`
 
 **Checkpoint**: all effects work on the server.
 

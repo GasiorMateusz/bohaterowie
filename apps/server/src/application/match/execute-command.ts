@@ -5,6 +5,7 @@ import { assignHeroPoints } from './assign-points.js'
 import { markReady } from '../../modules/turns/index.js'
 import { changeTurnWhenDone } from './change-turn.js'
 import { endBySurrender } from './end-match.js'
+import { changeEquipment } from './equipment.js'
 import { exchangeArmies } from './exchange-armies.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules, MatchUpdate } from './match-types.js'
@@ -52,6 +53,9 @@ function apply(
       return hire(state, playerId, command, rules)
     case 'hero.assignPoints':
       return assignHeroPoints(state, playerId, command)
+    case 'hero.equip':
+    case 'hero.unequip':
+      return changeEquipment(state, playerId, command, rules)
     case 'battle.act':
       return reject('INVALID_PHASE', 'Battle commands are handled separately')
     case 'hero.previewRoute':

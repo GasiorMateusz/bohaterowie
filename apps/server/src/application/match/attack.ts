@@ -22,6 +22,7 @@ import {
 import { isBattleBusy, queueBattle, startBattle } from '../battle/index.js'
 import { endMatch } from './end-match.js'
 import { enterTile } from './enter-tile.js'
+import { artifactModifiers } from './equipment.js'
 import { fight, type Contender, type FightResult } from './fight.js'
 import type { BattleTarget, GameState } from './game-state.js'
 import { loseHero } from './lose-hero.js'
@@ -171,7 +172,12 @@ function attackHero(
 ): Stage {
   const attacker = requireHero(state, attackerId)
   const defender = requireHero(state, defenderId)
-  const result = fight(state, contender(attacker), contender(defender), rules)
+  const result = fight(
+    state,
+    contender(state, attacker, rules),
+    contender(state, defender, rules),
+    rules,
+  )
   const defended =
     result.winner === 'attacker'
       ? loseHero(state, defender)
@@ -220,7 +226,7 @@ function attackGuard(
   const army = object.kind === 'camp' ? object.guard : object.army
   const result = fight(
     state,
-    contender(attacker),
+    contender(state, attacker, rules),
     { playerId: null, position, army, assignedPoints: null },
     rules,
   )
@@ -269,7 +275,7 @@ function attackGarrison(
   }
   const result = fight(
     state,
-    contender(attacker),
+    contender(state, attacker, rules),
     { playerId: ownerId, position, army: garrison, assignedPoints: null },
     rules,
   )
@@ -277,17 +283,13 @@ function attackGarrison(
   return settleAttacker(defended, attacker, result, rules)
 }
 
-function contender({
-  ownerId,
-  position,
-  army,
-  damageBonus,
-  defenseBonus,
-}: Hero): Contender {
+function contender(state: GameState, hero: Hero, rules: MatchRules): Contender {
+  const { ownerId, position, army, damageBonus, defenseBonus } = hero
   if (position === null) {
     throw new Error('A hero that is not on the board cannot fight')
   }
-  const assignedPoints = damageBonus + defenseBonus
+  const worn = artifactModifiers(state, hero, rules)
+  const assignedPoints = damageBonus + defenseBonus + worn.damage + worn.defense
   return { playerId: ownerId, position, army, assignedPoints }
 }
 

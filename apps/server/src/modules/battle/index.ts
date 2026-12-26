@@ -20,6 +20,7 @@ export { createBattle, type BattleRules } from './battle.js'
 export {
   createStack,
   damageStack,
+  effectiveProfile,
   type BattleSide,
   type BattleStack,
   type StackRoute,

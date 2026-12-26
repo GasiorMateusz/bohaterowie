@@ -50,6 +50,8 @@ export interface Hero {
   movementRemaining: number
   army: Army
   inventory: ItemId[]
+  /** Worn artifacts by slot; a worn id is not also in the inventory. */
+  equipment: Partial<Record<ArtifactSlot, ItemId>>
   /** Steps that remain; never includes the current position. */
   activePath: Coord[] | null
   /** Only grows; a defeated hero loses it. */

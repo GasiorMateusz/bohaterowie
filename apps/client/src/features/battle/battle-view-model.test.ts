@@ -33,6 +33,9 @@ function stack(
     position,
     damage: 2,
     defense: 1,
+    unitHealth: 10,
+    speed: 3,
+    initiative: 1,
     hasActed: false,
     isDefending: false,
   }

@@ -732,3 +732,64 @@ describe('a running battle holds its heroes, its town and the turn', () => {
     expect(state.result).toEqual({ winnerId: null, reason: 'disconnect' })
   })
 })
+
+describe('artifacts in a formula fight', () => {
+  const cursed = {
+    ...rules,
+    balance: {
+      ...rules.balance,
+      artifacts: {
+        ...rules.balance.artifacts,
+        cursed: {
+          name: 'Cursed',
+          slot: 'rightArm' as const,
+          level: 1 as const,
+          modifiers: { damage: -6 },
+        },
+      },
+    },
+  }
+
+  /** `own` militia wearing one artifact against a guard of 10 militia. */
+  function fightWearing(typeId: string, own: number): string | undefined {
+    const field = drawMatch({
+      map: mapWith({ '6,6': 'N' }),
+      heroes: { a1: [5, 5], b1: [12, 12] },
+    })
+    const objects = Object.fromEntries(
+      Object.entries(field.world.objects).map(([id, object]) => [
+        id,
+        object.kind === 'neutral' ? { ...object, army: militia(10) } : object,
+      ]),
+    )
+    const armed = withHero(
+      withMilitia(
+        {
+          ...field,
+          items: { x: { id: 'x', typeId } },
+          world: { ...field.world, objects },
+        },
+        { a1: own },
+      ),
+      'a1',
+      { equipment: { rightArm: 'x' } },
+    )
+    return tick(move(armed, 'a1', path([6, 6])), cursed).state.heroes.a1?.status
+  }
+
+  it('wins with a positive change what would be a draw', () => {
+    // Sunblade: damage +3, so 10 x 106 against 10 x 100.
+    expect(fightWearing('sunblade', 10)).toBe('active')
+  })
+
+  it('loses strength with a negative change', () => {
+    // 11 x 88 = 968 against 10 x 100 = 1000.
+    expect(fightWearing('cursed', 11)).toBe('defeated')
+    expect(fightWearing('scout-breeches', 11)).toBe('active')
+  })
+
+  it('ignores health changes', () => {
+    // A draw halves both armies, but the hero stays.
+    expect(fightWearing('padded-vest', 9)).toBe('defeated')
+  })
+})
