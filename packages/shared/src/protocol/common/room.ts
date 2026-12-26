@@ -1,4 +1,5 @@
 import type { GamePhase, SeatIndex } from './entities.js'
+import type { MatchSettings } from './match-settings.js'
 import type { PlayerView } from './player-view.js'
 
 export interface JoinOptions {
@@ -25,6 +26,10 @@ export interface PublicRoomState {
   playerCount: number
   /** Occupied seats only, ordered by seat. */
   seats: PublicSeat[]
+  /** Those of the running match, or those that the next one will have. */
+  settings: MatchSettings
+  /** Starts at 0 in each room and rises with every change of the settings. */
+  settingsRevision: number
 }
 
 export interface ClientSynchronizedState {
@@ -45,6 +50,9 @@ export interface WireRoomState {
   phase: GamePhase
   playerCount: number
   seats: ArrayLike<PublicSeat>
+  /** JSON-encoded MatchSettings. */
+  settings: string
+  settingsRevision: number
   playerView0?: WirePlayerView
   playerView1?: WirePlayerView
 }

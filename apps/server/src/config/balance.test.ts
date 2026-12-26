@@ -96,6 +96,8 @@ describe('defaultBalance', () => {
       obstaclePercent: 30,
       townCornerSize: 5,
       maxSeeds: 100,
+      objectLevels: { resourcePiles: 'normal', guardedObjects: 'normal' },
+      artifacts: 4,
       biomes: {
         grassland: { movementCost: 1 },
         forest: { movementCost: 1 },

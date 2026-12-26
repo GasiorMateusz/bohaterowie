@@ -10,6 +10,7 @@ export type ServerMessage =
   | BattleEndedMessage
   | BattleDroppedMessage
   | RoutePreviewMessage
+  | MatchStartFailedMessage
 
 /**
  * The answer to `hero.previewRoute`, sent only to the requester. The route
@@ -24,6 +25,14 @@ export interface RoutePreviewMessage {
   path: Coord[]
   /** The sum of the movement costs of the tiles on the path. */
   totalCost: number
+}
+
+/**
+ * No map could be generated with the chosen settings. Sent to both players,
+ * who stay in the lobby and are no longer ready.
+ */
+export interface MatchStartFailedMessage {
+  type: 'match.startFailed'
 }
 
 export interface CommandRejectedMessage {

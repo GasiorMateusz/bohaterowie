@@ -34,7 +34,7 @@ export async function startServerWith<Engine extends MatchEngine>(
     host: '127.0.0.1',
     port: 0,
     handleSignals: false,
-    overrides: { clock, engine, log },
+    overrides: { clock, createEngine: () => engine, log },
   })
   return { ...server, clock, engine, log }
 }

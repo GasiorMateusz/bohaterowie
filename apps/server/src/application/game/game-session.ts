@@ -1,13 +1,20 @@
+import { isDeepStrictEqual } from 'node:util'
 import type {
   ClientCommand,
   ClientCommandEnvelope,
   GamePhase,
+  MatchSettings,
   PlayerId,
   PublicRoomState,
   SeatIndex,
   ServerMessage,
 } from '@heroes/shared'
 import type { BalanceConfig } from '../../config/balance.js'
+import {
+  applyMatchSettings,
+  defaultMatchSettings,
+  matchSettingLimits,
+} from '../../config/match-settings.js'
 import {
   accept,
   reject,
@@ -17,6 +24,7 @@ import {
 } from '../../kernel/index.js'
 import {
   canStartMatch,
+  clearLobbyReady,
   createSession,
   disconnect,
   endMatch,
@@ -30,6 +38,7 @@ import {
   type Seat,
   type Session,
 } from '../../modules/session/index.js'
+import { MapGenerationError } from '../../modules/world/index.js'
 import type { GameState } from '../match/index.js'
 import type { MatchEngine } from './match-engine.js'
 import { parseEnvelope, type EnvelopeLimits } from './parse-envelope.js'
@@ -37,12 +46,16 @@ import { nextPlayerView, type SerializedPlayerView } from './player-view.js'
 import { readFields } from './read-fields.js'
 import { RequestHistory } from './request-history.js'
 import type { CommandLogEntry, ServerLog } from './server-log.js'
+import type { SettingsStore } from './settings-store.js'
 
 export interface GameSessionOptions {
   balance: BalanceConfig
   clock: Clock
-  engine: MatchEngine
+  /** Called once for each match, with the balance that the match plays by. */
+  createEngine: (balance: BalanceConfig) => MatchEngine
   log: ServerLog
+  /** Shared by all sessions of one server. */
+  settings: SettingsStore
   createPlayerId: () => PlayerId
   /** Must be unpredictable: the token is all that a player needs to return. */
   createResumeToken: () => string
@@ -61,8 +74,11 @@ export interface Delivery {
 }
 
 interface RunningMatch {
+  engine: MatchEngine
   state: GameState
   views: ReadonlyMap<PlayerId, SerializedPlayerView>
+  /** Those that the match started with; the store may change afterwards. */
+  settings: MatchSettings
 }
 
 /** Everything that one step changes; it takes effect as a whole or not at all. */
@@ -70,6 +86,8 @@ interface Transition {
   session: Session
   match: RunningMatch | null
   messages: { playerId: PlayerId; message: ServerMessage }[]
+  /** New settings for the next match, if the step changes them. */
+  settings?: MatchSettings
 }
 
 const maxTokenLength = 128
@@ -83,11 +101,13 @@ export class GameSession {
   private session: Session = createSession()
   private match: RunningMatch | null = null
   private nextStepAt = 0
+  private settingsRevision = 0
   private readonly histories = new Map<PlayerId, RequestHistory>()
   private readonly limits: EnvelopeLimits
 
   constructor(private readonly options: GameSessionOptions) {
-    this.limits = { maxPathLength: options.balance.map.size ** 2 }
+    // The largest map that any match may have; the limits outlive one match.
+    this.limits = { maxPathLength: matchSettingLimits.mapSize.maximum ** 2 }
   }
 
   get phase(): GamePhase {
@@ -107,6 +127,8 @@ export class GameSession {
             ? seat.lobbyReady
             : (this.match.state.turns.ready[seat.playerId] ?? false),
       })),
+      settings: this.match?.settings ?? this.options.settings.read(),
+      settingsRevision: this.settingsRevision,
     }
   }
 
@@ -213,13 +235,13 @@ export class GameSession {
   /** Ends a match whose reconnect window ran out; otherwise moves the heroes. */
   tick(): Delivery[] {
     if (this.match === null || this.phase !== 'active') return []
-    const { clock, engine, log } = this.options
+    const { clock, log } = this.options
     const now = clock.now()
-    const { state } = this.match
+    const { engine, state } = this.match
     try {
       if (hasExpiredSeat(this.session, now)) {
         const ended = engine.endByDisconnect(state)
-        return this.commit(this.follow(this.session, ended))
+        return this.commit(this.follow(this.session, this.match, ended))
       }
 
       if (now < this.nextStepAt) return []
@@ -227,7 +249,14 @@ export class GameSession {
       const update = engine.advance(state)
       return update.state === state
         ? []
-        : this.commit(this.follow(this.session, update.state, update.messages))
+        : this.commit(
+            this.follow(
+              this.session,
+              this.match,
+              update.state,
+              update.messages,
+            ),
+          )
     } catch (error) {
       log.failure('advancing the match', error)
       return []
@@ -257,8 +286,17 @@ export class GameSession {
     playerId: PlayerId,
     command: ClientCommand,
   ): Result<Transition> {
-    const { engine } = this.options
     if (command.type === 'lobby.ready') {
+      if (
+        this.phase === 'lobby' &&
+        command.ready &&
+        command.settingsRevision !== this.settingsRevision
+      ) {
+        return reject(
+          'STALE_STATE',
+          'The settings changed before you were ready',
+        )
+      }
       const session = setLobbyReady(this.session, playerId, command.ready)
       if (!session.ok) return session
       return accept(
@@ -268,13 +306,49 @@ export class GameSession {
       )
     }
 
+    if (command.type === 'lobby.configure') {
+      const current = this.options.settings.read()
+      const { startingResources, dailyIncome } = command.changes
+      return this.changeSettings({
+        ...current,
+        ...command.changes,
+        startingResources: {
+          ...current.startingResources,
+          ...startingResources,
+        },
+        dailyIncome: { ...current.dailyIncome, ...dailyIncome },
+      })
+    }
+
+    if (command.type === 'lobby.resetSettings') {
+      return this.changeSettings(defaultMatchSettings(this.options.balance))
+    }
+
     if (this.match === null || this.phase !== 'active') {
       return reject('INVALID_PHASE', 'No match is running')
     }
+    const { engine, settings } = this.match
     const update = engine.execute(this.match.state, playerId, command)
     if (!update.ok) return update
     const { state, messages } = update.value
-    return accept(this.follow(this.session, state, messages))
+    return accept(
+      this.follow(this.session, { engine, settings }, state, messages),
+    )
+  }
+
+  private changeSettings(settings: MatchSettings): Result<Transition> {
+    if (this.phase !== 'lobby') {
+      return reject('INVALID_PHASE', 'Settings can change only in the lobby')
+    }
+    if (isDeepStrictEqual(settings, this.options.settings.read())) {
+      return reject('ILLEGAL_ACTION', 'The settings have these values already')
+    }
+    return accept({
+      session: clearLobbyReady(this.session),
+      match: null,
+      messages: [],
+      settings,
+    })
   }
 
   private start(lobby: Session): Transition {
@@ -282,20 +356,38 @@ export class GameSession {
     if (first === undefined || second === undefined) {
       throw new Error('A match needs two players')
     }
-    const state = this.options.engine.start([first.playerId, second.playerId])
-    return this.follow(startMatch(lobby), state)
+    const { balance, createEngine } = this.options
+    const settings = this.options.settings.read()
+    const engine = createEngine(applyMatchSettings(balance, settings))
+    let state: GameState
+    try {
+      state = engine.start([first.playerId, second.playerId])
+    } catch (error) {
+      if (!(error instanceof MapGenerationError)) throw error
+      this.options.log.failure('generating the map', error)
+      return {
+        session: clearLobbyReady(lobby),
+        match: null,
+        messages: lobby.seats.map(({ playerId }) => ({
+          playerId,
+          message: { type: 'match.startFailed' },
+        })),
+      }
+    }
+    return this.follow(startMatch(lobby), { engine, settings }, state)
   }
 
   /** The transition to a new match state, with a new view for each player. */
   private follow(
     session: Session,
+    { engine, settings }: Pick<RunningMatch, 'engine' | 'settings'>,
     state: GameState,
     messages: Transition['messages'] = [],
   ): Transition {
     const views = new Map<PlayerId, SerializedPlayerView>()
     const endings: Transition['messages'] = []
     for (const { playerId } of session.seats) {
-      const projection = this.options.engine.project(state, playerId)
+      const projection = engine.project(state, playerId)
       const previous = this.match?.views.get(playerId)
       views.set(playerId, nextPlayerView(previous, projection))
       if (projection.result) {
@@ -307,12 +399,21 @@ export class GameSession {
     }
     return {
       session: state.phase === 'ended' ? endMatch(session) : session,
-      match: { state, views },
+      match: { engine, state, views, settings },
       messages: [...messages, ...endings],
     }
   }
 
-  private commit({ session, match, messages }: Transition): Delivery[] {
+  private commit({
+    session,
+    match,
+    messages,
+    settings,
+  }: Transition): Delivery[] {
+    if (settings !== undefined) {
+      this.options.settings.write(settings)
+      this.settingsRevision += 1
+    }
     if (this.match === null && match !== null) {
       this.nextStepAt =
         this.options.clock.now() + this.options.balance.stepIntervalMs
@@ -346,7 +447,7 @@ export class GameSession {
         message: 'No match is running',
       })
     }
-    const outcome = this.options.engine.preview(
+    const outcome = this.match.engine.preview(
       this.match.state,
       seat.playerId,
       command,

@@ -265,6 +265,9 @@ export class GameClient implements GameControls {
           reason: message.reason,
         })
         return
+      case 'match.startFailed':
+        this.#store.dispatch({ type: 'matchStartFailed' })
+        return
       case 'match.ended':
         this.#store.dispatch({ type: 'matchEnded', result: message.result })
         this.#forgetEndedMatch()

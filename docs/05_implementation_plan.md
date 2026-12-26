@@ -16,7 +16,8 @@ The POC should enable two players to play a short match on phones connected to t
 
 - A single Colyseus lobby/room for a maximum of two players; once both are ready, the match starts automatically.
 - An authoritative match state in RAM. Restarting the process ends the current session and does not restore it from disk.
-- A random 20 × 20 map with obstacles, resources, camps, items, neutral monsters, and one starting town per player.
+- A random map (20 × 20 by default) with obstacles, resources, camps, items, neutral monsters, and one starting town per player.
+- A Settings tab in the lobby, where either player chooses the map and pacing values of the next match (section 1.6 of `08_execution_plan.md`). Both players see the same values; any change withdraws their readiness.
 - Server-side Fog of War: discovered terrain remains explored, while enemy units are visible only within the current line of sight.
 - Heroes: each player starts with one active hero and one that can be hired in town; each hero has a separate army. At most two heroes are active. A defeated hero disappears from the board, their army is lost, and their items are dropped. They can be bought back for the same price as the first hire. Hired and bought-back heroes arrive without an army or equipment (D2).
 - Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1).
@@ -325,7 +326,11 @@ export interface ClientCommandEnvelope {
 }
 
 export type ClientCommand =
-  | { type: 'lobby.ready'; ready: boolean }
+  // settingsRevision: that of the settings that the player has on screen
+  | { type: 'lobby.ready'; ready: boolean; settingsRevision: number }
+  // only the changed settings; a resource pair may name one resource
+  | { type: 'lobby.configure'; changes: MatchSettingChanges }
+  | { type: 'lobby.resetSettings' }
   | { type: 'turn.ready' }
   | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
   | { type: 'hero.previewRoute'; heroId: HeroId; target: Coord }
@@ -365,7 +370,15 @@ Resource/item objects and entering a camp or neutral tile do not require a separ
 
 ```ts
 export type ServerMessage =
-  CommandRejectedMessage | CombatResolvedMessage | MatchEndedMessage
+  | CommandRejectedMessage
+  | CombatResolvedMessage
+  | MatchEndedMessage
+  | MatchStartFailedMessage
+
+// Both players stay in the lobby, unready: no valid map could be generated.
+export interface MatchStartFailedMessage {
+  type: 'match.startFailed'
+}
 
 export interface CommandRejectedMessage {
   type: 'command.rejected'
@@ -414,6 +427,8 @@ export interface MatchEndedMessage {
 }
 ```
 
+`lobby.configure` and `lobby.resetSettings` are accepted only in the lobby (`INVALID_PHASE` otherwise). A value that is unknown in type or outside its limits, including an odd artifact count, makes the whole command `INVALID_REQUEST`; a change that alters nothing is `ILLEGAL_ACTION`. A `lobby.ready` with `ready: true` and another `settingsRevision` than the current one is `STALE_STATE`. A higher revision is what confirms a change to the client. The types and limits are in `specs/004-lobby-game-settings/data-model.md`.
+
 Combat and match-end messages are delivered privately in a safe projection for the recipient. Battles between players use `battle.act`, the battle view in `PlayerView`, and `battle.ended` (see `specs/001-tactical-combat/contracts/battle-protocol.md`). `combat.resolved` stays for neutral fights. They must not reveal enemy data outside the player's visibility. If validation fails and the command was based on an older view, the error is `STALE_STATE`; otherwise, it is the specific error. A view version newer than the current one is `INVALID_REQUEST`. A rejected command has no effect, and the full state never appears in the error. The same `requestId` with the same payload does not reapply the effect; using it with a different payload produces `REQUEST_ID_REUSED`.
 
 ### Minimal room contract
@@ -428,6 +443,10 @@ export interface PublicRoomState {
   phase: GamePhase
   playerCount: number
   seats: Array<{ seat: 0 | 1; connected: boolean; ready: boolean }>
+  /** Of the running match, or for the next one; holds no map or opponent data. */
+  settings: MatchSettings
+  /** Starts at 0 in each room and rises with every change of the settings. */
+  settingsRevision: number
 }
 
 export interface ClientSynchronizedState {
@@ -447,7 +466,9 @@ export interface ClientSynchronizedState {
 Application
 ├── LobbyScreen
 │   ├── ConnectionBanner
+│   ├── Tabs (Players, Settings)
 │   ├── PlayerSeats
+│   ├── SettingsPanel (Game and Map groups; Reset to defaults)
 │   └── ReadyButton
 └── GameScreen
     ├── MapViewport (Phaser, portrait)
@@ -473,7 +494,7 @@ Application
 
 ### View states
 
-- **Connecting / lobby:** connection status, available places, readiness; the match does not start before both players are ready.
+- **Connecting / lobby:** connection status, available places, readiness; the match does not start before both players are ready. The Settings tab shows every value, its default and limits; switching tabs does not change readiness. A notice says when the settings changed or when no map could be made.
 - **Active turn:** map, resources, turn/week, selected hero/town, remaining movement points, readiness, and active routes.
 - **Movement preview:** the route and its total cost come from the server's `route.preview` answer; the available range is a local unit-step hint only, and it ignores movement costs. Approval occurs on the second tap.
 - **Movement in progress:** server-confirmed position animation; taps do not change the authoritative position.

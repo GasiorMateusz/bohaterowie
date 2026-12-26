@@ -1,4 +1,6 @@
+import type { ObjectLevel } from '@heroes/shared'
 import type { ZoneId } from '../model.js'
+import type { MapRules } from './map-rules.js'
 
 export type ZoneRole = 'start' | 'neutral'
 
@@ -44,7 +46,8 @@ const neutralContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 2,
-  items: 2,
+  // Replaced by the artifact count of the map rules.
+  items: 0,
 }
 
 /** The fixed ring: start A, neutral 1, start B, neutral 2. Fixed in code (FR-013). */
@@ -61,6 +64,29 @@ export const builtInLayout: MapLayout = {
     { zoneA: 'start-b', zoneB: 'neutral-2' },
     { zoneA: 'neutral-2', zoneB: 'start-a' },
   ],
+}
+
+/**
+ * What a zone holds on one map: the layout's counts at the chosen levels, and
+ * in a neutral zone its half of the artifacts.
+ */
+export function zoneContents(
+  { role, contents }: LayoutZone,
+  { objectLevels, artifacts }: Pick<MapRules, 'objectLevels' | 'artifacts'>,
+): ZoneContents {
+  const { resourcePiles, guardedObjects } = objectLevels
+  return {
+    gold: atLevel(contents.gold, resourcePiles),
+    wood: atLevel(contents.wood, resourcePiles),
+    camps: atLevel(contents.camps, guardedObjects),
+    neutralGroups: atLevel(contents.neutralGroups, guardedObjects),
+    items: role === 'neutral' ? artifacts / 2 : contents.items,
+  }
+}
+
+function atLevel(count: number, level: ObjectLevel): number {
+  if (level === 'low') return Math.min(count, 1)
+  return level === 'high' ? count * 2 : count
 }
 
 /**

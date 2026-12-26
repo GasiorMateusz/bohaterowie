@@ -10,6 +10,7 @@ import type {
   JoinRefusalCode,
   LocalSession,
   MatchEndedMessage,
+  MatchStartFailedMessage,
   RoutePreviewMessage,
   WireRoomState,
 } from '@heroes/shared'
@@ -180,6 +181,9 @@ class ColyseusConnection implements GameConnection {
       events.onMessage(message),
     )
     room.onMessage<MatchEndedMessage>('match.ended', (message) =>
+      events.onMessage(message),
+    )
+    room.onMessage<MatchStartFailedMessage>('match.startFailed', (message) =>
       events.onMessage(message),
     )
     room.onMessage<RoutePreviewMessage>('route.preview', (message) =>

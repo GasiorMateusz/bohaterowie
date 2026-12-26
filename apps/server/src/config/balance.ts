@@ -1,4 +1,4 @@
-import type { ResourceType, UnitTypeId } from '@heroes/shared'
+import type { ObjectLevel, ResourceType, UnitTypeId } from '@heroes/shared'
 import type { BiomeId, ZoneId } from '../modules/world/index.js'
 
 export type ResourceAmounts = Record<ResourceType, number>
@@ -75,6 +75,10 @@ export interface MapBalance {
   townCornerSize: number
   /** Seeds tried before map generation fails with an explicit error. */
   maxSeeds: number
+  /** Low keeps at most one of each object in a zone; high doubles the counts. */
+  objectLevels: { resourcePiles: ObjectLevel; guardedObjects: ObjectLevel }
+  /** Artifacts on the whole map, shared equally by the two neutral zones. */
+  artifacts: number
   biomes: Record<BiomeId, { movementCost: number }>
   passageMovementCost: number
   zones: Record<ZoneId, ZoneBalance>
@@ -203,6 +207,8 @@ export const defaultBalance: BalanceConfig = {
     obstaclePercent: 30,
     townCornerSize: 5,
     maxSeeds: 100,
+    objectLevels: { resourcePiles: 'normal', guardedObjects: 'normal' },
+    artifacts: 4,
     biomes: {
       grassland: { movementCost: 1 },
       forest: { movementCost: 1 },

@@ -3,9 +3,11 @@ import { matchMaker, Server } from 'colyseus'
 import type { Application } from 'express'
 import {
   createMatchEngine,
+  createSettingsStore,
   type GameSessionOptions,
 } from '../../application/game/index.js'
 import { defaultBalance, type BalanceConfig } from '../../config/balance.js'
+import { defaultMatchSettings } from '../../config/match-settings.js'
 import { systemClock } from '../../kernel/index.js'
 import { consoleLog } from '../console-log.js'
 import {
@@ -78,12 +80,14 @@ function createSessionOptions({
   return {
     balance,
     clock: systemClock,
-    engine: createMatchEngine({
-      balance,
-      createId: randomUUID,
-      createSeed: () => randomInt(2 ** 32),
-    }),
+    createEngine: (matchBalance) =>
+      createMatchEngine({
+        balance: matchBalance,
+        createId: randomUUID,
+        createSeed: () => randomInt(2 ** 32),
+      }),
     log: consoleLog,
+    settings: createSettingsStore(defaultMatchSettings(balance)),
     createPlayerId: randomUUID,
     createResumeToken: () => randomBytes(24).toString('base64url'),
     ...overrides,

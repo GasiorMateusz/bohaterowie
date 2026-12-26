@@ -19,6 +19,7 @@ const messageTypes: ServerMessage['type'][] = [
   'battle.dropped',
   'combat.resolved',
   'match.ended',
+  'match.startFailed',
   'route.preview',
 ]
 
@@ -140,8 +141,9 @@ export async function startMatch(
 ): Promise<[TestClient, TestClient]> {
   const first = await joinGame(port, request)
   const second = await joinGame(port, request)
-  first.send({ type: 'lobby.ready', ready: true })
-  second.send({ type: 'lobby.ready', ready: true })
+  const { settingsRevision } = second.room.state
+  first.send({ type: 'lobby.ready', ready: true, settingsRevision })
+  second.send({ type: 'lobby.ready', ready: true, settingsRevision })
   await eventually(
     'both clients see the match',
     () => first.view !== undefined && second.view !== undefined,

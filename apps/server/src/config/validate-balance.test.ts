@@ -58,6 +58,12 @@ describe('validateBalance', () => {
       /map.obstaclePercent/,
     ],
     ['no seed at all', (b) => (b.map.maxSeeds = 0), /map.maxSeeds/],
+    ['an odd artifact count', (b) => (b.map.artifacts = 3), /map.artifacts/],
+    [
+      'an unknown object level',
+      (b) => Object.assign(b.map.objectLevels, { resourcePiles: 'many' }),
+      /map.objectLevels.resourcePiles/,
+    ],
     ['a free level', (b) => (b.heroes.levelStep = 0), /heroes.levelStep/],
     ['no level at all', (b) => (b.heroes.maxLevel = 0), /heroes.maxLevel/],
     [

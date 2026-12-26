@@ -5,9 +5,20 @@ import type {
   ClientCommandEnvelope,
   Coord,
   ItemTransfer,
+  MatchSettingChanges,
+  MatchSettings,
   TransferDirection,
   UnitTransfer,
 } from '@heroes/shared'
+import {
+  isAllowedResourceAmount,
+  isAllowedSetting,
+  resourceSettings,
+  resourceTypes,
+  singleValueSettings,
+  type ResourceSetting,
+  type SingleValueSetting,
+} from '../../config/match-settings.js'
 import { readFields } from './read-fields.js'
 
 export interface EnvelopeLimits {
@@ -54,10 +65,19 @@ function readCommand(
   switch (fields?.type) {
     case 'lobby.ready': {
       const { ready } = fields
-      return typeof ready === 'boolean'
-        ? { type: 'lobby.ready', ready }
+      const settingsRevision = readCount(fields.settingsRevision)
+      return typeof ready === 'boolean' && settingsRevision !== undefined
+        ? { type: 'lobby.ready', ready, settingsRevision }
         : undefined
     }
+    case 'lobby.configure': {
+      const changes = readSettingChanges(fields.changes)
+      return changes === undefined
+        ? undefined
+        : { type: 'lobby.configure', changes }
+    }
+    case 'lobby.resetSettings':
+      return { type: 'lobby.resetSettings' }
     case 'turn.ready':
       return { type: 'turn.ready' }
     case 'match.surrender':
@@ -128,6 +148,52 @@ function readCommand(
     default:
       return undefined
   }
+}
+
+/** Undefined when a value is not allowed or no known setting is named. */
+function readSettingChanges(value: unknown): MatchSettingChanges | undefined {
+  const fields = readFields(value)
+  const changes: MatchSettingChanges = {}
+  for (const name of singleValueSettings) {
+    const setting = fields?.[name]
+    if (setting === undefined) continue
+    if (!copySetting(changes, name, setting)) return undefined
+  }
+  for (const name of resourceSettings) {
+    const setting = fields?.[name]
+    if (setting === undefined) continue
+    const amounts = readAmounts(name, setting)
+    if (amounts === undefined) return undefined
+    changes[name] = amounts
+  }
+  return Object.keys(changes).length === 0 ? undefined : changes
+}
+
+/** False, and no change, when the value is not allowed. */
+function copySetting<Field extends SingleValueSetting>(
+  changes: Partial<Pick<MatchSettings, Field>>,
+  field: Field,
+  value: unknown,
+): boolean {
+  if (!isAllowedSetting(field, value)) return false
+  changes[field] = value
+  return true
+}
+
+/** Undefined when an amount is not allowed or no resource is named. */
+function readAmounts(
+  field: ResourceSetting,
+  value: unknown,
+): MatchSettingChanges[ResourceSetting] {
+  const fields = readFields(value)
+  const amounts: MatchSettingChanges[ResourceSetting] = {}
+  for (const type of resourceTypes) {
+    const amount = fields?.[type]
+    if (amount === undefined) continue
+    if (!isAllowedResourceAmount(field, type, amount)) return undefined
+    amounts[type] = amount
+  }
+  return Object.keys(amounts).length === 0 ? undefined : amounts
 }
 
 function readBattleAction(

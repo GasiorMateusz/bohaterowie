@@ -77,8 +77,8 @@ describe('joining the game room', () => {
     const { roomId } = first.room
     expect(await tryEverything(roomId)).toEqual(refusedEverywhere)
 
-    first.send({ type: 'lobby.ready', ready: true })
-    second.send({ type: 'lobby.ready', ready: true })
+    first.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
+    second.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
     await eventually('the match starts', () => first.view !== undefined)
     expect(await tryEverything(roomId)).toEqual(refusedEverywhere)
 
@@ -128,7 +128,7 @@ describe('joining the game room', () => {
   it('releases the seat of a player who leaves the lobby', async () => {
     const first = await joinGame(server.port)
     const second = await joinGame(server.port)
-    first.send({ type: 'lobby.ready', ready: true })
+    first.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
     await first.leave(false)
     await eventually(
       'the first seat is free',
@@ -158,18 +158,22 @@ describe('joining the game room', () => {
   it('answers the sender and keeps the lobby when a start fails', async () => {
     const first = await joinGame(server.port)
     const second = await joinGame(server.port)
-    first.send({ type: 'lobby.ready', ready: true })
+    first.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
     await eventually(
       'the first player is ready',
       () => second.room.state.seats[0]?.ready === true,
     )
     server.engine.failNextStart = true
-    const requestId = second.send({ type: 'lobby.ready', ready: true })
+    const requestId = second.send({
+      type: 'lobby.ready',
+      ready: true,
+      settingsRevision: 0,
+    })
     await eventually(
       'the sender gets an error',
       () => second.rejections(requestId)[0] === 'INTERNAL_ERROR',
     )
-    second.send({ type: 'lobby.ready', ready: true })
+    second.send({ type: 'lobby.ready', ready: true, settingsRevision: 0 })
     await eventually('the match starts', () => first.view !== undefined)
   })
 })
