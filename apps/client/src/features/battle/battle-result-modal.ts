@@ -5,7 +5,11 @@ import {
   setOptionalText,
   setText,
 } from '../../ui/index.js'
-import { describeExperience, describeStacks } from '../../ui/labels.js'
+import {
+  describeExperience,
+  describeStacks,
+  describeUnitExperience,
+} from '../../ui/labels.js'
 
 export interface BattleResultModel {
   title: string
@@ -13,6 +17,7 @@ export interface BattleResultModel {
   ownLosses: string
   enemyLosses: string
   ownExperience: string | null
+  unitExperience: string | null
   enemyExperience: string | null
 }
 
@@ -26,6 +31,7 @@ export function describeBattleResult(
     ownLosses: describeLosses(result.ownLosses),
     enemyLosses: describeLosses(result.enemyLosses),
     ownExperience: describeExperience(result.ownExperience),
+    unitExperience: describeUnitExperience(result.ownUnitExperience),
     enemyExperience: describeExperience(result.enemyExperience),
   }
 }
@@ -71,6 +77,7 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
   const enemyHeading = createElement('h3', { text: 'Enemy losses' })
   const enemyLosses = createElement('p')
   const ownExperience = createElement('p')
+  const unitExperience = createElement('p')
   const enemyExperience = createElement('p')
   const button = createButton('OK', close, 'button button--primary')
   const element = createElement('div', { className: 'dialog-backdrop' }, [
@@ -80,6 +87,7 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
       ownHeading,
       ownLosses,
       ownExperience,
+      unitExperience,
       enemyHeading,
       enemyLosses,
       enemyExperience,
@@ -102,6 +110,7 @@ export function createBattleResultModal(close: () => void): BattleResultModal {
       setText(ownLosses, model.ownLosses)
       setText(enemyLosses, model.enemyLosses)
       setOptionalText(ownExperience, model.ownExperience)
+      setOptionalText(unitExperience, model.unitExperience)
       setOptionalText(enemyExperience, model.enemyExperience)
     },
   }

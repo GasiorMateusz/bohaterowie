@@ -8,6 +8,7 @@ import type {
 } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
 import { countByType, toArmy } from './army.js'
+import { experienceOfUnits, withExperience } from './unit-experience.js'
 
 export interface ExchangeSide {
   army: Army
@@ -76,8 +77,8 @@ export function exchange(
   }
 
   const result = {
-    source: applyGifts(source, fromSource, fromTarget),
-    target: applyGifts(target, fromTarget, fromSource),
+    source: applyGifts(source, fromSource, target.army, fromTarget),
+    target: applyGifts(target, fromTarget, source.army, fromSource),
   }
   if (
     [result.source, result.target].some(
@@ -114,6 +115,7 @@ function haveSameUnits(first: Gifts['units'], second: Gifts['units']): boolean {
 function applyGifts(
   { army, inventory }: ExchangeSide,
   given: Gifts,
+  other: Army,
   received: Gifts,
 ): ExchangeSide {
   const counts = countByType(army.stacks)
@@ -123,8 +125,22 @@ function applyGifts(
   for (const [unitTypeId, count] of received.units) {
     counts.set(unitTypeId, (counts.get(unitTypeId) ?? 0) + count)
   }
+  // Both directions are taken from the armies as they were before.
+  const kept = new Map(
+    army.stacks.map((stack) => [stack.unitTypeId, stack.experience ?? 0]),
+  )
+  for (const [unitTypeId, moved] of experienceOfUnits(army, given.units)) {
+    kept.set(unitTypeId, (kept.get(unitTypeId) ?? 0) - moved)
+  }
+  for (const [unitTypeId, moved] of experienceOfUnits(other, received.units)) {
+    kept.set(unitTypeId, (kept.get(unitTypeId) ?? 0) + moved)
+  }
   return {
-    army: toArmy(counts),
+    army: {
+      stacks: toArmy(counts).stacks.map((stack) =>
+        withExperience(stack, kept.get(stack.unitTypeId) ?? 0),
+      ),
+    },
     inventory: inventory && [
       ...inventory.filter((itemId) => !given.items.includes(itemId)),
       ...received.items,

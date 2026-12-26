@@ -297,6 +297,7 @@ it('reports a hero fight and a capture to both players', async () => {
       enemyLosses: [{ unitTypeId: 'militia', count: 10 }],
       ownExperience: expect.any(Number) as number,
       enemyExperience: 0,
+      ownUnitExperience: expect.any(Number) as number,
     },
   ])
   expect(outcomesOf(second)).toEqual([
@@ -343,6 +344,7 @@ it('reports a hero fight and a capture to both players', async () => {
     ownLosses: [],
     enemyLosses: garrison,
     ownExperience: gained,
+    ownUnitExperience: expect.any(Number) as number,
   })
   expect(endedOf(second, 1)).toEqual({
     ...report,

@@ -40,6 +40,7 @@ function stack(overrides: Partial<BattleStackView> = {}): BattleStackView {
     count: 3,
     health: 23,
     position: { x: 3, y: 1 },
+    level: 0,
     damage: 2,
     defense: 1,
     unitHealth: 10,
@@ -134,5 +135,13 @@ describe('describing the details of a unit', () => {
       'Health left',
       'Status',
     ])
+  })
+})
+
+describe('the level of a stack', () => {
+  it('shows the level and the speed that the server reports', () => {
+    const veteran = stack({ level: 3, speed: 5 })
+    const rows = rowsOf(describeUnitDetails(veteran, 'attacker', balanceOf))
+    expect(rows).toMatchObject({ Level: '3', Speed: '5' })
   })
 })

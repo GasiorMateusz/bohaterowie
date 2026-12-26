@@ -11,6 +11,7 @@ import {
   describeArmy,
   describeResources,
   heroName,
+  describeRank,
   unitName,
 } from '../../ui/labels.js'
 
@@ -98,11 +99,15 @@ export function describeTown(
     resources: `Gold ${resources.gold} · Wood ${resources.wood}`,
     // A pending command is too short to explain; the buttons are disabled.
     block: block === null || block.kind === 'pending' ? null : block.text,
-    garrison: town.garrison.stacks.map(({ unitTypeId, count }) => ({
-      key: unitTypeId,
-      name: unitName(unitTypeId),
-      count: String(count),
-    })),
+    garrison: town.garrison.stacks.map((stack) => {
+      const name = unitName(stack.unitTypeId)
+      const rank = describeRank(stack)
+      return {
+        key: stack.unitTypeId,
+        name: rank === null ? name : `${name} · ${rank}`,
+        count: String(stack.count),
+      }
+    }),
     buildNotice: town.builtToday
       ? 'Your town has already built today.'
       : 'Your town can build once today.',

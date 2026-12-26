@@ -28,6 +28,7 @@ function stack(
     count: 4,
     health: 10,
     position,
+    level: 0,
     damage: 2,
     defense: 1,
     unitHealth: 10,

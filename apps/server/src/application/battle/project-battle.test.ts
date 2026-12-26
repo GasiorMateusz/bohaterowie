@@ -217,3 +217,49 @@ describe('hero levels and bonuses in a battle', () => {
     }
   })
 })
+
+describe('unit levels in a battle', () => {
+  const veterans = (experiencePerUnit: number) => {
+    const state = {
+      ...drawMatch({ map, heroes: { a1: [2, 2], b1: [3, 2] } }),
+      rngState: '0000002a',
+    }
+    const army = {
+      stacks: [
+        {
+          unitTypeId: 'militia',
+          count: 10,
+          experience: 10 * experiencePerUnit,
+        },
+      ],
+    }
+    const started = startBattle(
+      withHero(state, 'a1', { army, damageBonus: 2, defenseBonus: 1 }),
+      'a1',
+      { kind: 'hero', heroId: 'b1' },
+      rules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    return projectBattle(started.value, 'b', rules)?.stacks.find(
+      (stack) => stack.side === 'attacker',
+    )
+  }
+
+  // A militia has damage 2, defense 1 and speed 3; the hero adds 2 and 1.
+  it.each([
+    [0, 0, 4, 2, 3],
+    [15, 1, 4, 3, 3],
+    [45, 2, 5, 3, 3],
+    [105, 3, 6, 3, 4],
+  ])(
+    'boosts a militia with %i experience to level %i',
+    (experience, level, damage, defense, speed) => {
+      expect(veterans(experience)).toMatchObject({
+        level,
+        damage,
+        defense,
+        speed,
+      })
+    },
+  )
+})

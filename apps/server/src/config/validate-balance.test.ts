@@ -109,6 +109,26 @@ describe('validateBalance', () => {
     ],
     ['no seed at all', (b) => (b.map.maxSeeds = 0), /map.maxSeeds/],
     [
+      'a first unit level for free',
+      (b) => (b.unitExperience.levels[0]!.experience = 0),
+      /levels\[0\]\.experience/,
+    ],
+    [
+      'a unit level that is not harder than the one before',
+      (b) => (b.unitExperience.levels[2]!.experience = 75),
+      /levels\[2\]\.experience/,
+    ],
+    [
+      'a unit boost that falls',
+      (b) => (b.unitExperience.levels[1]!.defense = 0),
+      /levels\[1\]\.defense/,
+    ],
+    [
+      'a negative formula strength per unit level',
+      (b) => (b.unitExperience.formulaStrengthPercent = -1),
+      /formulaStrengthPercent/,
+    ],
+    [
       'an unknown object level',
       (b) => Object.assign(b.map.objectLevels, { resourcePiles: 'many' }),
       /map.objectLevels.resourcePiles/,

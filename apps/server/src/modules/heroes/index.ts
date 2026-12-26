@@ -1,5 +1,11 @@
 export { addUnits, countUnits, createArmy, toArmy } from './army.js'
 export {
+  experienceShare,
+  experienceToNext,
+  shareExperience,
+  unitLevel,
+} from './unit-experience.js'
+export {
   equip,
   unequip,
   wornModifiers,

@@ -44,7 +44,8 @@ export function describeUnitDetails(
   ]
   if (balance !== undefined) {
     rows.push(
-      // From the server: the hero's changes are not in the balance.
+      { label: 'Level', value: String(stack.level) },
+      // From the server: the hero's and level changes are not in the balance.
       { label: 'Health per unit', value: String(stack.unitHealth) },
       { label: 'Damage', value: String(stack.damage) },
       { label: 'Defense', value: String(stack.defense) },

@@ -184,3 +184,24 @@ All tasks in `specs/004-hero-equipment/tasks.md` are done.
 
 - The match setting "Neutral-zone artifacts" (default 8) does not change the two level-1 artifacts of each start zone or the camp rewards.
 - After changing boots during a turn, the movement counter can show values such as "9/6": the maximum updates at once, the remaining movement at the next turn.
+
+## Feature 004: unit experience and levels
+
+Tasks T001–T036 and T038 in `specs/004-unit-experience-leveling/tasks.md` are done on the branch `claude/unit-exp-leveling-f35c4a`. T037 is only partly done.
+
+**Checks on 2026-12-26**
+
+- `npm run check` and `npm run build` pass.
+
+**Quickstart, manual steps**
+
+Run on a random match with two players in the built-in browser (dev client and built client, on different origins).
+
+- A new army showed level 0 and 15 XP to next for each stack; the garrison rows too.
+- A won camp fight reported 165 experience for the hero and 164 for the units. The militia reached level 1. The 3 archers of the camp reward joined at no experience and lowered the archer average.
+- Not walked through: recruiting into veterans, a battle between the two players, and the unit details with a level 3 stack. Automated tests cover the rules behind them.
+
+**Behavior to know about**
+
+- The first won fight can already give level 1.
+- Stored unit experience has no cap; the level stops at 3.

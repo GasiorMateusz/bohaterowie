@@ -9,7 +9,11 @@ import {
   resolveCombat,
   type CombatSideResult,
 } from '../../modules/combat/index.js'
-import { experienceFor } from '../../modules/heroes/index.js'
+import {
+  experienceFor,
+  shareExperience,
+  unitLevel,
+} from '../../modules/heroes/index.js'
 import { coordKey } from '../../modules/world/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchRules, PrivateMessage } from './match-types.js'
@@ -23,8 +27,8 @@ export interface Contender {
   army: Army
   /**
    * The level points that the hero has assigned, plus the damage and defense
-   * changes of worn artifacts. Null without a hero: a
-   * garrison and neutral units earn no experience and get no bonus.
+   * changes of worn artifacts. Null without a hero: a garrison and neutral
+   * units earn no hero experience and get no bonus.
    */
   assignedPoints: number | null
 }
@@ -50,9 +54,9 @@ export function fight(
   defender: Contender,
   rules: MatchRules,
 ): FightResult {
-  const { units, combat, heroes } = rules.balance
+  const { units: unitTypes, combat, heroes, unitExperience } = rules.balance
   const unitStrength = Object.fromEntries(
-    Object.entries(units).map(([id, { strength }]) => [id, strength]),
+    Object.entries(unitTypes).map(([id, { strength }]) => [id, strength]),
   )
   // Both sides are scaled from 100, so the loss ratio stays exact.
   const scaleOf = ({ assignedPoints }: Contender) =>
@@ -63,6 +67,10 @@ export function fight(
     defender.army,
     { ...combat, unitStrength },
     { attacker: scaleOf(attacker), defender: scaleOf(defender) },
+    (stack) =>
+      100 +
+      unitExperience.formulaStrengthPercent *
+        unitLevel(stack, unitExperience.levels),
   )
   // Only neutral units and camp guards belong to no player.
   const guardBonus =
@@ -74,7 +82,7 @@ export function fight(
     ...result.attacker.losses,
     ...result.defender.losses,
   ].reduce((total, { unitTypeId, count }) => {
-    const unit = units[unitTypeId]
+    const unit = unitTypes[unitTypeId]
     if (!unit) throw new Error(`Unknown unit type "${unitTypeId}" in a fight`)
     return total + count * unit.battle.health
   }, guardBonus)
@@ -91,6 +99,19 @@ export function fight(
     const side = contender === attacker ? 'attacker' : 'defender'
     return experienceFor(hitPointsLost, percent[side])
   }
+  // Neutral units and camp guards earn nothing; a garrison earns for its units.
+  const trained = (side: 'attacker' | 'defender') => {
+    const contender = side === 'attacker' ? attacker : defender
+    const { army } = result[side]
+    return contender.playerId === null
+      ? { army, given: 0 }
+      : shareExperience(
+          contender.army,
+          army,
+          experienceFor(hitPointsLost, percent[side]),
+        )
+  }
+  const units = { attacker: trained('attacker'), defender: trained('defender') }
   const winner = { attacker, defender, draw: null }[result.winner]
   const combatId = rules.createId()
 
@@ -106,6 +127,8 @@ export function fight(
     )
     const ownExperience = experienceOf(own)
     const enemyExperience = experienceOf(enemy)
+    const side = own === attacker ? 'attacker' : 'defender'
+    const { army, given } = units[side]
     const message: CombatResolvedMessage = {
       type: 'combat.resolved',
       combatId,
@@ -116,6 +139,7 @@ export function fight(
         ? { enemyLosses: orderStacks(enemyResult.losses, rules) }
         : {}),
       ...(ownExperience === undefined ? {} : { ownExperience }),
+      ...(army.stacks.length === 0 ? {} : { ownUnitExperience: given }),
       ...(isEnemyVisible && enemyExperience !== undefined
         ? { enemyExperience }
         : {}),
@@ -126,8 +150,8 @@ export function fight(
 
   return {
     winner: result.winner,
-    attacker: result.attacker.army,
-    defender: result.defender.army,
+    attacker: units.attacker.army,
+    defender: units.defender.army,
     hitPointsLost,
     percent,
     messages: [

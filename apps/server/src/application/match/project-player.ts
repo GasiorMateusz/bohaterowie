@@ -1,4 +1,5 @@
 import type {
+  Army,
   BattleView,
   ItemId,
   OwnTown,
@@ -12,6 +13,7 @@ import {
   projectTiles,
   type CellSet,
 } from '../../modules/world/index.js'
+import { experienceToNext, unitLevel } from '../../modules/heroes/index.js'
 import { projectBattle } from '../battle/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
@@ -32,6 +34,7 @@ export function projectPlayer(
   const player = requirePlayer(state, playerId)
   const heroes = heroesOf(state, player)
   const visible = visibleTo(state, playerId, rules)
+  const town = ownTownView(townOf(state, player), rules)
   return {
     matchId: state.matchId,
     phase: state.phase,
@@ -44,8 +47,11 @@ export function projectPlayer(
       id: playerId,
       ready: state.turns.ready[playerId] ?? false,
       resources: player.resources,
-      heroes,
-      town: ownTownView(townOf(state, player), rules),
+      heroes: heroes.map((hero) => ({
+        ...hero,
+        army: withLevels(hero.army, rules),
+      })),
+      town: { ...town, garrison: withLevels(town.garrison, rules) },
       artifacts: artifactTypes(
         state,
         heroes.flatMap(({ inventory, equipment }) => [
@@ -101,6 +107,18 @@ function withBattle(
 ): { battle?: BattleView } {
   const battle = projectBattle(state, playerId, rules)
   return battle === undefined ? {} : { battle }
+}
+
+/** The owner is told the levels, so that the client needs no thresholds. */
+function withLevels({ stacks }: Army, { balance }: MatchRules): Army {
+  const { levels } = balance.unitExperience
+  return {
+    stacks: stacks.map((stack) => ({
+      ...stack,
+      level: unitLevel(stack, levels),
+      experienceToNext: experienceToNext(stack, levels),
+    })),
+  }
 }
 
 /** Empty when nothing of the enemy is in sight. */

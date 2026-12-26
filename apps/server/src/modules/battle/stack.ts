@@ -30,12 +30,14 @@ export interface BattleStack {
   /** Total remaining health of the whole stack. */
   health: number
   position: HexCoord
-  /** Added to every unit of the stack, from its hero; 0 without one. */
+  /** Added to every unit of the stack, from its hero and its level. */
   damageBonus: number
   defenseBonus: number
   healthBonus: number
   speedBonus: number
   initiativeBonus: number
+  /** Unit level, fixed when the battle starts. */
+  level: number
   hasActed: boolean
   hasStruckBack: boolean
   isDefending: boolean
@@ -54,6 +56,7 @@ export function createStack(options: {
   healthBonus?: number
   speedBonus?: number
   initiativeBonus?: number
+  level?: number
 }): BattleStack {
   const { count, profile } = options
   const stack: BattleStack = {
@@ -68,6 +71,7 @@ export function createStack(options: {
     healthBonus: options.healthBonus ?? 0,
     speedBonus: options.speedBonus ?? 0,
     initiativeBonus: options.initiativeBonus ?? 0,
+    level: options.level ?? 0,
     hasActed: false,
     hasStruckBack: false,
     isDefending: false,

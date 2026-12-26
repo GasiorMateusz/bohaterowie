@@ -22,7 +22,9 @@ import type {
   GameState,
   MatchRules,
 } from '../match/consequences.js'
+import { unitLevel } from '../../modules/heroes/index.js'
 import { objectAt } from '../../modules/world/index.js'
+import type { UnitLevel } from '../../config/balance.js'
 import {
   artifactModifiers,
   requireHero,
@@ -92,6 +94,7 @@ export function startBattle(
       field.start.attacker,
       profiles,
       stackBonuses(state, attacker, rules),
+      rules.balance.unitExperience.levels,
     ),
     ...placeSide(
       battleId,
@@ -100,6 +103,7 @@ export function startBattle(
       field.start.defender,
       profiles,
       defender.hero && stackBonuses(state, defender.hero, rules),
+      rules.balance.unitExperience.levels,
     ),
   ]
   const started = startSchedule(stacks, profiles)
@@ -157,6 +161,7 @@ function placeSide(
   starts: readonly HexCoord[],
   profiles: Readonly<Record<string, UnitCombatProfile>>,
   bonuses: StackBonuses | undefined,
+  levels: readonly UnitLevel[],
 ): BattleStack[] {
   return units.map((unit, index) => {
     const start = starts[index]
@@ -165,6 +170,8 @@ function placeSide(
     }
     const profile = profiles[unit.unitTypeId]
     if (!profile) throw new Error(`No battle profile for ${unit.unitTypeId}`)
+    const level = unitLevel(unit, levels)
+    const boost = levels[level - 1]
     return createStack({
       id: `${battleId}:${side}:${unit.unitTypeId}`,
       side,
@@ -173,6 +180,11 @@ function placeSide(
       position: start,
       profile,
       ...bonuses,
+      // The level boosts come on top of what the hero gives.
+      damageBonus: (bonuses?.damageBonus ?? 0) + (boost?.damage ?? 0),
+      defenseBonus: (bonuses?.defenseBonus ?? 0) + (boost?.defense ?? 0),
+      speedBonus: (bonuses?.speedBonus ?? 0) + (boost?.speed ?? 0),
+      level,
     })
   })
 }

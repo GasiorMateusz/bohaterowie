@@ -12,6 +12,7 @@ import {
 import {
   awardExperience,
   experienceFor,
+  shareExperience,
   toArmy,
 } from '../../modules/heroes/index.js'
 import { coordKey, objectAt } from '../../modules/world/index.js'
@@ -84,9 +85,21 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         : undefined,
   }
 
+  // A garrison has no hero, but its units earn what a hero would.
+  const attackerTrained = shareExperience(
+    attackerBefore,
+    attackerLeft,
+    experience.attacker,
+  )
+  const defenderTrained = shareExperience(
+    defenderBefore,
+    defenderLeft,
+    experienceFor(lost, percentFor('defender')),
+  )
+
   let next: GameState = { ...state, battle: null }
-  next = keepSide(next, attackerHeroId, attackerLeft)
-  next = keepDefender(next, battle.defender, defenderLeft)
+  next = keepSide(next, attackerHeroId, attackerTrained.army)
+  next = keepDefender(next, battle.defender, defenderTrained.army)
   next = reward(next, attackerHeroId, lost, percentFor('attacker'), rules)
   if (battle.defender.kind === 'hero') {
     next = reward(
@@ -120,6 +133,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         defenderBefore,
         defenderLeft,
         experience,
+        attackerTrained,
       ),
       message(
         battle,
@@ -129,6 +143,7 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
         attackerBefore,
         attackerLeft,
         experience,
+        defenderTrained,
       ),
     ],
   }
@@ -274,6 +289,7 @@ function message(
   enemyBefore: Army,
   enemyLeft: Army,
   experience: Record<BattleSide, number | undefined>,
+  units: { army: Army; given: number },
 ): PrivateMessage {
   const playerId =
     side === 'attacker' ? battle.attacker.playerId : battle.defender.playerId
@@ -289,6 +305,7 @@ function message(
   const enemy = experience[side === 'attacker' ? 'defender' : 'attacker']
   if (own !== undefined) body.ownExperience = own
   if (enemy !== undefined) body.enemyExperience = enemy
+  if (units.army.stacks.length > 0) body.ownUnitExperience = units.given
   return { playerId, message: body }
 }
 

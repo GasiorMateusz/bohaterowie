@@ -648,7 +648,12 @@ describe('settling a retreat', () => {
       'retreat',
     )
     expect(state.heroes.a1?.status).toBe('active')
-    expect(state.heroes.a1?.army).toEqual(createArmy({ archer: 3, militia: 9 }))
+    expect(state.heroes.a1?.army).toEqual({
+      stacks: [
+        { unitTypeId: 'archer', count: 3, experience: 9 },
+        { unitTypeId: 'militia', count: 9, experience: 29 },
+      ],
+    })
     expect(state.heroes.a1?.experience).toBe(39)
     expect(state.heroes.b1?.experience).toBe(58)
     expect(experienceIn(messages, 'a')).toEqual({
@@ -703,6 +708,99 @@ describe('settling a retreat', () => {
         message: { type: 'battle.dropped', reason: 'notAdjacent' },
       },
     ])
+  })
+})
+
+describe('unit experience from a tactical battle', () => {
+  const experienceOf = (army: { stacks: { experience?: number }[] }) =>
+    army.stacks.map(({ experience }) => experience ?? 0)
+
+  // 154 experience over 10 militia and 3 archers (stacks sorted by type).
+  it('shares the winning amount and leaves a beaten side nothing', () => {
+    const { state } = finished(startFight(), 'attacker', {
+      'attacker militia': 95,
+      'attacker archer': 24,
+    })
+    expect(experienceOf(state.heroes.a1!.army)).toEqual([35, 118])
+  })
+
+  it('gives the survivors of both sides of a retreat their amount', () => {
+    const { state } = finished(
+      startFight(),
+      'defender',
+      {
+        'attacker militia': 81,
+        'attacker archer': 24,
+        'defender militia': 70,
+        'defender archer': 24,
+      },
+      'retreat',
+    )
+    // 39 over 9 militia and 3 archers; 58 over 7 militia and 3 archers.
+    expect(experienceOf(state.heroes.a1!.army)).toEqual([9, 29])
+    expect(experienceOf(state.heroes.b1!.army)).toEqual([17, 40])
+  })
+
+  it('gives the survivors of both sides of a draw their amount', () => {
+    const { state } = finished(startFight(), null, {
+      'attacker militia': 80,
+      'attacker archer': 24,
+      'defender militia': 70,
+      'defender archer': 24,
+    })
+    // 50 over 8 militia and 3 archers, and over 7 militia and 3 archers.
+    expect(experienceOf(state.heroes.a1!.army)).toEqual([13, 36])
+    expect(experienceOf(state.heroes.b1!.army)).toEqual([15, 35])
+  })
+
+  it('trains a garrison like any other side', () => {
+    const started = startBattle(
+      drawMatch({ map, heroes: { a1: [4, 5], b1: [0, 3] } }),
+      'a1',
+      { kind: 'town', townId: 'town-b' },
+      shortRules,
+    )
+    if (!started.ok) throw new Error(started.violation.message)
+    // 120% of the 124 hit points of the attacker is 148, over 7 units.
+    const { state } = finished(started.value, 'defender', {
+      'defender militia': 50,
+      'defender archer': 16,
+    })
+    const garrison = state.towns['town-b']!.garrison
+    expect(experienceOf(garrison)).toEqual([42, 105])
+  })
+})
+
+describe('unit experience in the battle report', () => {
+  const given = (messages: ReturnType<typeof settleBattle>['messages']) =>
+    messages.map(({ message }) =>
+      message.type === 'battle.ended'
+        ? message.ownUnitExperience
+        : message.type,
+    )
+
+  // 118 + 35 of the 154; the beaten side has no unit left.
+  it('tells each side only what its own units received', () => {
+    const { messages } = finished(startFight(), 'attacker', {
+      'attacker militia': 95,
+      'attacker archer': 24,
+    })
+    expect(given(messages)).toEqual([153, undefined])
+  })
+})
+
+describe('a garrison fight right after a won battle', () => {
+  it('uses the levels that the winner has just reached', () => {
+    // The defending hero stands on its own town tile.
+    const state = drawMatch({ map, heroes: { a1: [4, 5], b1: [5, 5] } })
+    const { state: settled } = finished(startFight(state), 'attacker', {
+      'attacker militia': 50,
+      'attacker archer': 24,
+    })
+    // 208 experience over 8 units is 26 each, which is level 1.
+    const next = startNextBattle(settled, shortRules).state.battle
+    const attackers = next?.stacks.filter(({ side }) => side === 'attacker')
+    expect(attackers?.map(({ level }) => level)).toEqual([1, 1])
   })
 })
 

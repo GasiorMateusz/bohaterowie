@@ -1,4 +1,5 @@
 import type { Army, UnitStack, UnitTypeId } from '@heroes/shared'
+import { withExperience } from './unit-experience.js'
 
 /** Adds up stacks of the same unit type, in order of first appearance. */
 export function countByType(
@@ -30,8 +31,18 @@ export function createArmy(units: Partial<Record<UnitTypeId, number>>): Army {
   )
 }
 
+/** Merged stacks add up their experience. */
 export function addUnits(army: Army, stacks: readonly UnitStack[]): Army {
-  return toArmy(countByType([...army.stacks, ...stacks]))
+  const all = [...army.stacks, ...stacks]
+  const experience = new Map<UnitTypeId, number>()
+  for (const { unitTypeId, experience: own = 0 } of all) {
+    experience.set(unitTypeId, (experience.get(unitTypeId) ?? 0) + own)
+  }
+  return {
+    stacks: toArmy(countByType(all)).stacks.map((stack) =>
+      withExperience(stack, experience.get(stack.unitTypeId) ?? 0),
+    ),
+  }
 }
 
 export function countUnits(army: Army): number {

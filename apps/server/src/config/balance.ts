@@ -70,6 +70,22 @@ export interface HeroBalance {
   guardHealthPerStrength: number
 }
 
+export interface UnitLevel {
+  /** Total experience per unit that reaches this level. */
+  experience: number
+  /** Boosts of this level in total, not on top of the level below. */
+  damage: number
+  defense: number
+  speed: number
+}
+
+export interface UnitExperienceBalance {
+  /** Level 1 first. */
+  levels: UnitLevel[]
+  /** Stack strength per level in formula fights. */
+  formulaStrengthPercent: number
+}
+
 export interface ZoneBalance {
   /** Target share of the zone area, relative to the other zones. */
   relativeSize: number
@@ -140,6 +156,8 @@ export interface BalanceConfig {
   battle: BattleBalance
   /** Approved values: section 1.5 of docs/08_execution_plan.md. */
   heroes: HeroBalance
+  /** Approved values: section 1.8 of docs/08_execution_plan.md. */
+  unitExperience: UnitExperienceBalance
   map: MapBalance
 }
 
@@ -351,6 +369,14 @@ export const defaultBalance: BalanceConfig = {
     retreatMovement: 4,
     retreatRerolls: 3,
     guardHealthPerStrength: 10,
+  },
+  unitExperience: {
+    levels: [
+      { experience: 15, damage: 0, defense: 1, speed: 0 },
+      { experience: 45, damage: 1, defense: 1, speed: 0 },
+      { experience: 105, damage: 2, defense: 1, speed: 1 },
+    ],
+    formulaStrengthPercent: 10,
   },
   map: {
     size: 20,

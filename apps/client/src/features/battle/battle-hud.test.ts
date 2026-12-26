@@ -24,6 +24,7 @@ function stack(
     id,
     side,
     unitTypeId: 'militia',
+    level: 0,
     damage: 2,
     defense: 1,
     unitHealth: 10,
@@ -215,6 +216,7 @@ describe('the battle result', () => {
       ownLosses: '1 Militia',
       enemyLosses: '3 Archer',
       ownExperience: null,
+      unitExperience: null,
       enemyExperience: null,
     })
   })
@@ -234,6 +236,7 @@ describe('the battle result', () => {
       ownLosses: 'None',
       enemyLosses: 'None',
       ownExperience: null,
+      unitExperience: null,
       enemyExperience: null,
     })
   })

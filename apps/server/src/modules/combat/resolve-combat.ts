@@ -41,11 +41,19 @@ export function resolveCombat(
   rules: CombatRules,
   /** Multiplies the strength of each side; only the ratio matters. */
   scale: { attacker: number; defender: number } = { attacker: 1, defender: 1 },
+  /** Multiplies the strength of each stack, from its unit level. */
+  stackPercent: (stack: UnitStack) => number = () => 100,
 ): CombatResult {
-  const attackerStrength =
-    scale.attacker * armyStrength(attacker, rules.unitStrength)
-  const defenderStrength =
-    scale.defender * armyStrength(defender, rules.unitStrength)
+  const weighted = (army: Army) =>
+    army.stacks.reduce(
+      (total, stack) =>
+        total +
+        stackPercent(stack) *
+          armyStrength({ stacks: [stack] }, rules.unitStrength),
+      0,
+    )
+  const attackerStrength = scale.attacker * weighted(attacker)
+  const defenderStrength = scale.defender * weighted(defender)
 
   if (attackerStrength === defenderStrength) {
     const drawLoss = (count: number) =>

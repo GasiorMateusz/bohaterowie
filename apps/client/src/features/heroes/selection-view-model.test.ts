@@ -163,6 +163,34 @@ describe('describeSelection', () => {
   })
 })
 
+describe('unit levels of an own army', () => {
+  it('shows each level and the experience still needed', () => {
+    const hero = {
+      ...createHero('hero-1', { x: 3, y: 16 }, 8),
+      army: {
+        stacks: [
+          {
+            unitTypeId: 'militia',
+            count: 10,
+            level: 1,
+            experienceToNext: 29,
+          },
+          {
+            unitTypeId: 'archer',
+            count: 3,
+            level: 3,
+            experienceToNext: null,
+          },
+        ],
+      },
+    }
+    const view = createFixtureView({ ownPlayer: { heroes: [hero] } })
+    expect(
+      show({ kind: 'hero', heroId: 'hero-1' }, inMatch(view))?.lines,
+    ).toContain('Army: 10 Militia (level 1, 29 XP to next), 3 Archer (level 3)')
+  })
+})
+
 describe('artifacts in the selection', () => {
   it('shows the movement that the worn boots give', () => {
     const hero = {

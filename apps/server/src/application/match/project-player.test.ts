@@ -228,6 +228,45 @@ describe('what a player learns during a battle', () => {
   })
 })
 
+describe('unit levels in the view', () => {
+  const start = drawMatch({
+    map: wideMap,
+    heroes: { a1: [5, 5], b1: [6, 5] },
+  })
+  const hero = start.heroes.a1!
+  const army = {
+    stacks: [{ unitTypeId: 'militia', count: 10, experience: 160 }],
+  }
+  const state = deepFreeze({
+    ...start,
+    heroes: { ...start.heroes, a1: { ...hero, army } },
+  })
+
+  it('tells the owner the level and the experience still needed', () => {
+    const view = projectPlayer(state, 'a', rules)
+    expect(view.ownPlayer.heroes[0]?.army.stacks).toEqual([
+      {
+        unitTypeId: 'militia',
+        count: 10,
+        experience: 160,
+        level: 1,
+        experienceToNext: 29,
+      },
+    ])
+    expect(view.ownPlayer.town.garrison.stacks[0]).toMatchObject({
+      level: 0,
+      experienceToNext: 15,
+    })
+  })
+
+  it('tells the opponent neither', () => {
+    const [enemy] = projectPlayer(state, 'b', rules).visibleEnemies
+    expect(enemy?.heroes[0]?.army.stacks).toStrictEqual([
+      { unitTypeId: 'militia', count: 10 },
+    ])
+  })
+})
+
 describe('artifacts in a view', () => {
   const field = drawMatch({
     map: ['A.....', '..I...', '..K...', '......', '......', '.....B'],

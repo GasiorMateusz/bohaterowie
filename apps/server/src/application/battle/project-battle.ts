@@ -119,6 +119,7 @@ function toStackView(
     count: stack.count,
     health: stack.health,
     position: toCoord(stack.position),
+    level: stack.level,
     damage: profile.damageStrength,
     defense: profile.defense,
     unitHealth: profile.unitHealth,
