@@ -148,6 +148,26 @@ Rules in short:
 - A defeated hero keeps its experience, level and points, assigned and unassigned, and has them again when it is bought back. It earns nothing from the fight it lost.
 - A player sees their own hero's level, experience and points. The opponent sees hero levels and boosted damage and defense only during a battle between them; experience gained is shown to both participants.
 
+### 1.6 Unit experience and levels (feature 004-unit-experience-leveling)
+
+Source: `specs/004-unit-experience-leveling/spec.md`. The level boosts, the averaging of merged stacks and the formula effect were **chosen by the project owner**; the thresholds are proposals that the owner may tune.
+
+| Level | Experience per unit | Boost in tactical battles (total) | Formula strength |
+| ----- | ------------------- | --------------------------------- | ---------------- |
+| 1     | 15                  | +1 defense                        | +10%             |
+| 2     | 45                  | +1 defense, +1 damage             | +20%             |
+| 3     | 105                 | +1 defense, +2 damage, +1 speed   | +30%             |
+
+The values live in the `unitExperience` block of `apps/server/src/config/balance.ts`.
+
+Rules in short:
+
+- After every fight the surviving units of a side share the amount that the hero rules give that side (section 1.5), split equally per unit and rounded down per stack. The hero still gets the full amount.
+- A town garrison earns by the same rules. Neutral groups and camp guards earn nothing and have no levels.
+- A stack keeps one total; its level follows from the average per unit. Lost and transferred units take their share with them; merged stacks add their totals.
+- Stored experience has no cap; the level stops at 3.
+- The opponent never gets experience totals. Levels and boosted values are shown only during a battle between the two players.
+
 ## 2. Technical design to commit first
 
 ### 2.1 Where state and rules live

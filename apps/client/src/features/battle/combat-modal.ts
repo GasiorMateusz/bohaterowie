@@ -22,6 +22,7 @@ export function createCombatModal(close: () => void): CombatModal {
   const enemyLosses = createElement('ul')
   const updateEnemyLosses = createTextList(enemyLosses, 'li')
   const ownExperience = createElement('p')
+  const unitExperience = createElement('p')
   const enemyExperience = createElement('p')
   const enemy = createElement('div', {}, [
     createElement('h3', { text: 'Enemy losses' }),
@@ -41,6 +42,7 @@ export function createCombatModal(close: () => void): CombatModal {
             createElement('h3', { text: 'Your losses' }),
             ownLosses,
             ownExperience,
+            unitExperience,
           ]),
           enemy,
         ]),
@@ -62,6 +64,7 @@ export function createCombatModal(close: () => void): CombatModal {
       enemy.hidden = model.enemyLosses === null
       updateEnemyLosses(model.enemyLosses ?? [])
       setOptionalText(ownExperience, model.ownExperience)
+      setOptionalText(unitExperience, model.unitExperience)
       setOptionalText(enemyExperience, model.enemyExperience)
       setText(button, model.button)
     },

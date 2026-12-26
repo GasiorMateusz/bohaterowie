@@ -427,3 +427,49 @@ describe('exchange', () => {
     })
   })
 })
+
+describe('unit experience in armies', () => {
+  const stack = (count: number, experience?: number) => ({
+    unitTypeId: 'militia',
+    count,
+    ...(experience === undefined ? {} : { experience }),
+  })
+  const side = (count: number, experience?: number): ExchangeSide => ({
+    army: { stacks: [stack(count, experience)] },
+    inventory: null,
+  })
+  const moved = (
+    direction: TransferDirection,
+    count: number,
+  ): UnitTransfer => ({ unitTypeId: 'militia', count, direction })
+  const swap = (
+    source: ExchangeSide,
+    target: ExchangeSide,
+    units: UnitTransfer[],
+  ) => {
+    const result = exchange(source, target, { units, items: [] }, 3)
+    if (!result.ok) throw new Error(result.violation.message)
+    return [result.value.source.army.stacks, result.value.target.army.stacks]
+  }
+
+  it('adds up the experience of merged stacks', () => {
+    const army = { stacks: [stack(5, 225)] }
+    expect(addUnits(army, [stack(5)]).stacks).toEqual([stack(10, 225)])
+    expect(addUnits(army, [stack(1, 5)]).stacks).toEqual([stack(6, 230)])
+  })
+
+  it('moves the experience with the units without creating or losing any', () => {
+    expect(
+      swap(side(10, 449), side(2, 4), [moved('sourceToTarget', 3)]),
+    ).toEqual([[stack(7, 315)], [stack(5, 138)]])
+  })
+
+  it('takes both directions from the armies as they were', () => {
+    expect(
+      swap(side(10, 100), side(10), [
+        moved('sourceToTarget', 5),
+        moved('targetToSource', 2),
+      ]),
+    ).toEqual([[stack(7, 50)], [stack(13, 50)]])
+  })
+})

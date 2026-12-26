@@ -34,6 +34,7 @@ describe('describeCombat', () => {
       ownLosses: ['3 Militia'],
       enemyLosses: null,
       ownExperience: null,
+      unitExperience: null,
       enemyExperience: null,
       button: 'Close',
     })
@@ -55,6 +56,13 @@ describe('describeCombat', () => {
       ownExperience: 'Experience gained: 180',
       enemyExperience: 'Experience gained: 0',
     })
+  })
+
+  it('shows what the own units gained', () => {
+    const gained = { ...won, ownUnitExperience: 40 }
+    expect(describeCombat(appWith(gained))?.unitExperience).toBe(
+      'Your units gained: 40',
+    )
   })
 
   it('shows several battles one after another', () => {

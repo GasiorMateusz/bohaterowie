@@ -238,3 +238,26 @@ it('tells nothing about the progress of an enemy hero outside a battle', () => {
   ])
   expect(viewOf(veteran, 'a')).toBe(viewOf(near, 'a'))
 })
+
+it('tells nothing about the experience of enemy units', () => {
+  const near = drawMatch({
+    map: ['A.....', '......', '......', '......', '......', '.....B'],
+    heroes: { a1: [2, 2], b1: [3, 2] },
+  })
+  const trained = ({ stacks }: Army): Army => ({
+    stacks: stacks.map((stack) => ({ ...stack, experience: 500 })),
+  })
+  const town = Object.values(near.towns).find(
+    ({ ownerId }) => ownerId === 'b',
+  ) as Town
+  const hero = near.heroes.b1 as Hero
+  const veteran = deepFreeze({
+    ...near,
+    heroes: { ...near.heroes, b1: { ...hero, army: trained(hero.army) } },
+    towns: {
+      ...near.towns,
+      [town.id]: { ...town, garrison: trained(town.garrison) },
+    },
+  })
+  expect(viewOf(veteran, 'a')).toBe(viewOf(near, 'a'))
+})

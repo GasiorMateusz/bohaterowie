@@ -87,7 +87,7 @@ function legalOptions(
     battle.battlefield,
     occupiedBy(battle, stack.id),
     stack.position,
-    profile.speed,
+    profile.speed + stack.speedBonus,
   )
   const standing = [stack.position, ...reachable]
   const targets = battle.stacks
@@ -116,6 +116,8 @@ function toStackView(
     count: stack.count,
     health: stack.health,
     position: toCoord(stack.position),
+    level: stack.level,
+    speed: profile.speed + stack.speedBonus,
     damage: profile.damageStrength + stack.damageBonus,
     defense: profile.defense + stack.defenseBonus,
     hasActed: stack.hasActed,

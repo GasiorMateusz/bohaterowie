@@ -127,13 +127,19 @@ export function act(
           occupied,
           stack.position,
           action.path,
-          profile.speed,
+          profile.speed + stack.speedBonus,
         )
       ) {
         return reject('INVALID_PATH', 'The path is blocked or too long')
       }
       return accept(
-        planRoute(battle, stack, action.path, profile.speed, undefined),
+        planRoute(
+          battle,
+          stack,
+          action.path,
+          profile.speed + stack.speedBonus,
+          undefined,
+        ),
       )
     }
     case 'attack': {
@@ -155,7 +161,7 @@ export function act(
           occupied,
           stack.position,
           action.path,
-          profile.speed,
+          profile.speed + stack.speedBonus,
         )
       ) {
         return reject('INVALID_PATH', 'The path is blocked or too long')
@@ -182,7 +188,13 @@ export function act(
         return accept(finish(attacked, profiles, rules))
       }
       return accept(
-        planRoute(battle, stack, action.path, profile.speed, target.id),
+        planRoute(
+          battle,
+          stack,
+          action.path,
+          profile.speed + stack.speedBonus,
+          target.id,
+        ),
       )
     }
     case 'shoot': {

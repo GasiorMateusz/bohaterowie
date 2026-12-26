@@ -215,3 +215,21 @@ describe('resolveCombat with a strength scale', () => {
     )
   })
 })
+
+describe('resolveCombat with a percentage per stack', () => {
+  const trained = ({ unitTypeId }: UnitStack) =>
+    unitTypeId === 'knight' ? 120 : 100
+
+  // 2 knights are strength 10 and count as 12, against 11 militia.
+  it('combines it with the scale of the side', () => {
+    const sides = [army(0, 0, 2), army(11)] as const
+    expect(resolveCombat(...sides, rules).winner).toBe('defender')
+    expect(resolveCombat(...sides, rules, undefined, trained).winner).toBe(
+      'attacker',
+    )
+    expect(
+      resolveCombat(...sides, rules, { attacker: 100, defender: 110 }, trained)
+        .winner,
+    ).toBe('defender')
+  })
+})

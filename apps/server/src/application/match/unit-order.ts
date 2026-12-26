@@ -13,9 +13,10 @@ export function orderStacks(
   { balance }: MatchRules,
 ): UnitStack[] {
   const order = Object.keys(balance.units)
-  return [...stacks].sort(
-    (a, b) => order.indexOf(a.unitTypeId) - order.indexOf(b.unitTypeId),
-  )
+  // Experience is the owner's secret, so only type and count pass.
+  return stacks
+    .map(({ unitTypeId, count }) => ({ unitTypeId, count }))
+    .sort((a, b) => order.indexOf(a.unitTypeId) - order.indexOf(b.unitTypeId))
 }
 
 export function orderRecruits(

@@ -20,6 +20,12 @@ export interface Coord {
 export interface UnitStack {
   unitTypeId: UnitTypeId
   count: number
+  /** Total of the stack; absent means 0, and 0 is never stored. */
+  experience?: number
+  /** Only in the owner's view, never stored. */
+  level?: number
+  /** Per unit, only in the owner's view; null at the highest level. */
+  experienceToNext?: number | null
 }
 
 export interface Army {

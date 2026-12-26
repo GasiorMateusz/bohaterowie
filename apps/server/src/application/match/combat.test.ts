@@ -171,6 +171,7 @@ describe('a fight between two heroes', () => {
           enemyLosses: lost(1),
           ownExperience: 12,
           enemyExperience: 0,
+          ownUnitExperience: 12,
         },
       },
       {
@@ -336,8 +337,17 @@ describe('a fight against a guard', () => {
           activePath: null,
         })
         const joined = outcome === 'win' && symbol === 'C' ? 3 : 0
-        expect(hero.army).toEqual(
-          createArmy({ militia: attackersLeft, archer: joined }),
+        const units = hero.army.stacks.map(({ unitTypeId, count }) => ({
+          unitTypeId,
+          count,
+        }))
+        // The reward brings no experience of its own.
+        expect(
+          hero.army.stacks.find(({ unitTypeId }) => unitTypeId === 'archer')
+            ?.experience,
+        ).toBeUndefined()
+        expect(units).toEqual(
+          createArmy({ militia: attackersLeft, archer: joined }).stacks,
         )
       }
       expect(state.players.a?.resources).toEqual(
@@ -358,6 +368,9 @@ describe('a fight against a guard', () => {
             enemyLosses: lost(guarding - (guardsLeft ?? 0)),
             // The values are covered by experience.test.ts.
             ownExperience: expect.any(Number) as number,
+            ...((attackersLeft ?? 0) > 0
+              ? { ownUnitExperience: expect.any(Number) as number }
+              : {}),
             continuation: 'stopped',
           },
         },

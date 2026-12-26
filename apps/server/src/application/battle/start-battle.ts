@@ -22,7 +22,9 @@ import type {
   GameState,
   MatchRules,
 } from '../match/consequences.js'
+import { unitLevel } from '../../modules/heroes/index.js'
 import { objectAt } from '../../modules/world/index.js'
+import type { UnitLevel } from '../../config/balance.js'
 import { requireHero, requireTown, updateHero } from '../match/consequences.js'
 import { combatProfiles } from './combat-profiles.js'
 
@@ -87,6 +89,7 @@ export function startBattle(
       field.start.attacker,
       profiles,
       attacker,
+      rules.balance.unitExperience.levels,
     ),
     ...placeSide(
       battleId,
@@ -95,6 +98,7 @@ export function startBattle(
       field.start.defender,
       profiles,
       defender.hero,
+      rules.balance.unitExperience.levels,
     ),
   ]
   const started = startSchedule(stacks, profiles)
@@ -152,6 +156,7 @@ function placeSide(
   starts: readonly HexCoord[],
   profiles: Readonly<Record<string, UnitCombatProfile>>,
   hero: Hero | undefined,
+  levels: readonly UnitLevel[],
 ): BattleStack[] {
   return units.map((unit, index) => {
     const start = starts[index]
@@ -160,6 +165,8 @@ function placeSide(
     }
     const profile = profiles[unit.unitTypeId]
     if (!profile) throw new Error(`No battle profile for ${unit.unitTypeId}`)
+    const level = unitLevel(unit, levels)
+    const boost = levels[level - 1]
     return createStack({
       id: `${battleId}:${side}:${unit.unitTypeId}`,
       side,
@@ -167,8 +174,10 @@ function placeSide(
       count: unit.count,
       position: start,
       profile,
-      damageBonus: hero?.damageBonus ?? 0,
-      defenseBonus: hero?.defenseBonus ?? 0,
+      damageBonus: (hero?.damageBonus ?? 0) + (boost?.damage ?? 0),
+      defenseBonus: (hero?.defenseBonus ?? 0) + (boost?.defense ?? 0),
+      level,
+      speedBonus: boost?.speed ?? 0,
     })
   })
 }

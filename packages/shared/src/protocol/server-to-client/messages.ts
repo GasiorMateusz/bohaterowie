@@ -45,6 +45,8 @@ export interface CombatResolvedMessage {
   ownExperience?: number
   /** Present only with `enemyLosses` and when the opposing side has a hero. */
   enemyExperience?: number
+  /** What the own surviving units received; absent without survivors. */
+  ownUnitExperience?: number
   continuation: 'stopped'
 }
 
@@ -72,4 +74,6 @@ export interface BattleEndedMessage {
   /** Each is absent for a side without a hero. */
   ownExperience?: number
   enemyExperience?: number
+  /** What the own surviving units received; absent without survivors. */
+  ownUnitExperience?: number
 }

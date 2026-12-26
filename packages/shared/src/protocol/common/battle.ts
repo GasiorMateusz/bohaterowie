@@ -17,9 +17,12 @@ export interface BattleStackView {
   count: number
   health: number
   position: Coord
-  /** Per unit, with the hero bonus and without the Defend bonus. */
+  /** Unit level, 0 to 3. */
+  level: number
+  /** Per unit, with the hero and level bonuses, without the Defend bonus. */
   damage: number
   defense: number
+  speed: number
   hasActed: boolean
   isDefending: boolean
 }

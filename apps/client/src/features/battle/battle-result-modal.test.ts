@@ -41,3 +41,11 @@ describe('describeBattleResult', () => {
     expect(result.ownExperience).toBeNull()
   })
 })
+
+describe('unit experience in the battle result', () => {
+  it('shows what the own units gained', () => {
+    const result = describeBattleResult(ended({ ownUnitExperience: 40 }))
+    expect(result.unitExperience).toBe('Your units gained: 40')
+    expect(describeBattleResult(ended({})).unitExperience).toBeNull()
+  })
+})

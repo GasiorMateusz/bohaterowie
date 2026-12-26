@@ -129,6 +129,21 @@ export function validateBalance(balance: BalanceConfig): BalanceConfig {
   integer('heroes.retreatRerolls', heroes.retreatRerolls, 0)
   integer('heroes.guardHealthPerStrength', heroes.guardHealthPerStrength, 0)
 
+  const { levels, formulaStrengthPercent } = balance.unitExperience
+  integer('unitExperience.formulaStrengthPercent', formulaStrengthPercent, 0)
+  let below = { experience: 0, damage: 0, defense: 0, speed: 0 }
+  let step = 0
+  levels.forEach((level, index) => {
+    const path = `unitExperience.levels[${index}]`
+    // Each level needs a larger step than the one before it.
+    integer(`${path}.experience`, level.experience, below.experience + step + 1)
+    integer(`${path}.damage`, level.damage, below.damage)
+    integer(`${path}.defense`, level.defense, below.defense)
+    integer(`${path}.speed`, level.speed, below.speed)
+    step = level.experience - below.experience
+    below = level
+  })
+
   const { map } = balance
   integer('map.size', map.size, MAP_SIZE_MINIMUM, MAP_SIZE_MAXIMUM)
   // Barriers plus inner obstacles; the owner-approved share (docs/08 section 1.4).

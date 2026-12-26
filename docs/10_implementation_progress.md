@@ -153,3 +153,24 @@ Run in two tabs of the built-in browser, with the real client and match engine o
 - One tap assigns a point for good; there is no confirmation.
 - A random retreat direction is drawn at most 4 times. A hero with few free neighbours can still stay: with one, in about 59% of retreats.
 - The owner of a town may get no `enemyExperience` for the attacker, as `contracts/protocol.md` describes. This is stricter than FR-014.
+
+## Feature 004: unit experience and levels
+
+Tasks T001–T036 and T038 in `specs/004-unit-experience-leveling/tasks.md` are done on the branch `claude/unit-exp-leveling-f35c4a`. T037 is only partly done.
+
+**Checks on 2026-12-26**
+
+- `npm run check` and `npm run build` pass.
+
+**Quickstart, manual steps**
+
+Run on a random match with two players in the built-in browser (dev client and built client, on different origins).
+
+- A new army showed level 0 and 15 XP to next for each stack; the garrison rows too.
+- A won camp fight reported 165 experience for the hero and 164 for the units. The militia reached level 1. The 3 archers of the camp reward joined at no experience and lowered the archer average.
+- Not walked through: recruiting into veterans, a battle between the two players, and the unit details with a level 3 stack. Automated tests cover the rules behind them.
+
+**Behavior to know about**
+
+- The first won fight can already give level 1.
+- Stored unit experience has no cap; the level stops at 3.

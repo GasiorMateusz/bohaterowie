@@ -142,3 +142,84 @@ describe('level points in formula fights', () => {
     expect(fight(4, 6)?.status).toBe('active')
   })
 })
+
+describe('unit experience from formula fights', () => {
+  const unitsOf = (army: Army | undefined) => army?.stacks ?? []
+
+  // The winner earns 180 (see above); 7 militia and 3 archers survive.
+  it('shares the amount of the hero between the survivors', () => {
+    const { state } = attack(againstGuard('N'), [6, 6])
+    expect(unitsOf(state.heroes.a1?.army)).toEqual([
+      { unitTypeId: 'militia', count: 7, experience: 126 },
+      { unitTypeId: 'archer', count: 3, experience: 54 },
+    ])
+  })
+
+  it('gives the survivors of a draw the amount of the draw', () => {
+    const start = againstGuard('C', createArmy({ militia: 6 }))
+    const { state } = attack(start, [6, 6])
+    expect(unitsOf(state.heroes.a1?.army)).toEqual([
+      { unitTypeId: 'militia', count: 3, experience: 60 },
+    ])
+  })
+
+  it('gives guards nothing', () => {
+    const start = againstGuard('N', createArmy({ militia: 1 }))
+    const { state } = attack(start, [6, 6])
+    const guard = Object.values(state.world.objects).find(
+      ({ kind }) => kind === 'neutral',
+    )
+    expect(guard?.kind === 'neutral' && guard.army.stacks[0]).toStrictEqual({
+      unitTypeId: 'militia',
+      count: 6,
+    })
+  })
+})
+
+describe('unit levels in formula fights', () => {
+  // 10 militia against a guard of 11: only levels can turn the fight.
+  const fightWith = (experience: number) => {
+    const field = againstGuard('N')
+    const objects = Object.fromEntries(
+      Object.entries(field.world.objects).map(([id, object]) => [
+        id,
+        object.kind === 'neutral'
+          ? { ...object, army: createArmy({ militia: 11 }) }
+          : object,
+      ]),
+    )
+    const army = {
+      stacks: [{ unitTypeId: 'militia', count: 10, experience }],
+    }
+    const start = withHero(
+      { ...field, world: { ...field.world, objects } },
+      'a1',
+      { army },
+    )
+    return attack(start, [6, 6]).state.heroes.a1?.status
+  }
+
+  it('adds 10% of strength for each level', () => {
+    expect(fightWith(149)).toBe('defeated')
+    // Level 2 is 10 militia × 120%, which is 12 against 11.
+    expect(fightWith(450)).toBe('active')
+  })
+})
+
+describe('unit experience in the fight report', () => {
+  const given = (messages: PrivateMessage[]) =>
+    messages.map(({ message }) =>
+      message.type === 'combat.resolved'
+        ? message.ownUnitExperience
+        : message.type,
+    )
+
+  it('tells what the surviving units received', () => {
+    expect(given(attack(againstGuard('N'), [6, 6]).messages)).toEqual([180])
+  })
+
+  it('says nothing when no unit survived', () => {
+    const start = againstGuard('N', createArmy({ militia: 1 }))
+    expect(given(attack(start, [6, 6]).messages)).toEqual([undefined])
+  })
+})

@@ -130,3 +130,17 @@ describe('hiring', () => {
     expect(townOf(app).heroes[1]?.button?.command).toBeNull()
   })
 })
+
+describe('unit levels in the garrison', () => {
+  it('shows the level and the experience still needed', () => {
+    const { town } = createFixtureView().ownPlayer
+    const garrison = {
+      stacks: [
+        { unitTypeId: 'militia', count: 5, level: 0, experienceToNext: 15 },
+      ],
+    }
+    expect(townOf(appWith({ town: { ...town, garrison } })).garrison).toEqual([
+      { key: 'militia', name: 'Militia · level 0, 15 XP to next', count: '5' },
+    ])
+  })
+})

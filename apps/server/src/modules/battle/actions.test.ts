@@ -389,3 +389,27 @@ describe('retreat', () => {
     )
   })
 })
+
+describe('a speed bonus', () => {
+  it('lengthens the move that a stack may make', () => {
+    const path = [1, 2, 3, 4].map((q) => ({ q, r: 3 }))
+    const move = (speedBonus: number) =>
+      act(
+        battleOf([
+          {
+            ...stack('a', 'attacker', 'militia', 2, { q: 0, r: 3 }),
+            speedBonus,
+          },
+          stack('d', 'defender', 'militia', 2, { q: 7, r: 7 }),
+        ]),
+        profiles,
+        ruleSet(),
+        'attacker',
+        { stackId: 'a', action: { kind: 'move', path } },
+        scripted(),
+      )
+    expect(move(0).ok).toBe(false)
+    const boosted = move(1)
+    expect(boosted.ok && boosted.value.stacks[0]?.route?.stepsLeft).toBe(4)
+  })
+})
