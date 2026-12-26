@@ -1,4 +1,4 @@
-import type { ClientCommand, UnitTypeId } from '@heroes/shared'
+import type { BuildingId, ClientCommand, UnitTypeId } from '@heroes/shared'
 import {
   createButton,
   createElement,
@@ -7,6 +7,7 @@ import {
   setText,
 } from '../../ui/index.js'
 import type {
+  BuildingRow,
   RecruitRow,
   TownHeroRow,
   TownModel,
@@ -24,13 +25,19 @@ const tabs: { tab: TownTab; label: string }[] = [
   { tab: 'heroes', label: 'Heroes' },
 ]
 
+interface BuildActions {
+  askBuild(buildingId: BuildingId): void
+  cancelBuild(): void
+  confirmBuild(): void
+}
+
 export function createTownScreen(
   actions: {
     showTab(tab: TownTab): void
     close(): void
     setRecruitCount(unitTypeId: UnitTypeId, count: number): void
     send(command: ClientCommand): void
-  },
+  } & BuildActions,
   /** Messages that must stay visible above this full screen. */
   notices: readonly HTMLElement[],
 ): TownScreen {
@@ -54,6 +61,7 @@ export function createTownScreen(
       }
     },
   )
+  const buildNotice = createElement('p', { className: 'hint' })
   const recruitment = createElement('div')
   const updateRecruits = createKeyedList<RecruitRow>(recruitment, () =>
     createRecruitRow(actions),
@@ -72,6 +80,7 @@ export function createTownScreen(
       }),
     ]),
     recruitment: createElement('div', {}, [
+      buildNotice,
       recruitment,
       createElement('p', {
         className: 'muted',
@@ -123,16 +132,63 @@ export function createTownScreen(
       }
       updateGarrison(model.garrison)
       garrisonEmpty.hidden = model.garrison.length > 0
+      setText(buildNotice, model.buildNotice)
       updateRecruits(model.recruits)
       updateHeroes(model.heroes)
     },
   }
 }
 
-function createRecruitRow(actions: {
-  setRecruitCount(unitTypeId: UnitTypeId, count: number): void
-  send(command: ClientCommand): void
-}) {
+/**
+ * Build turns into Cancel and Confirm. Cancel takes the place of Build, so a
+ * double tap cancels instead of buying.
+ */
+function createBuildingPart(actions: BuildActions) {
+  let row: BuildingRow | null = null
+  const status = createElement('p', { className: 'muted' })
+  const offer = createElement('p', { className: 'muted' })
+  const reason = createElement('p', { className: 'hint' })
+  const build = createButton('', () => {
+    if (row !== null) actions.askBuild(row.key)
+  })
+  const cancel = createButton('Cancel', () => actions.cancelBuild())
+  const confirm = createButton(
+    'Confirm',
+    () => actions.confirmBuild(),
+    'button button--primary',
+  )
+  return {
+    element: createElement('div', { className: 'building' }, [
+      status,
+      offer,
+      reason,
+      createElement('div', { className: 'building__buttons' }, [
+        build,
+        cancel,
+        confirm,
+      ]),
+    ]),
+    update(model: BuildingRow) {
+      row = model
+      setText(status, model.status)
+      setText(offer, model.offer)
+      setOptionalText(reason, model.reason)
+      build.hidden = model.label === null || model.isAsking
+      build.disabled = model.command === null
+      setText(build, model.label ?? '')
+      cancel.hidden = !model.isAsking
+      confirm.hidden = !model.isAsking
+      confirm.disabled = model.command === null
+    },
+  }
+}
+
+function createRecruitRow(
+  actions: BuildActions & {
+    setRecruitCount(unitTypeId: UnitTypeId, count: number): void
+    send(command: ClientCommand): void
+  },
+) {
   let row: RecruitRow | null = null
   const change = (next: (row: RecruitRow) => number) => () => {
     if (row !== null) actions.setRecruitCount(row.key, next(row))
@@ -164,6 +220,7 @@ function createRecruitRow(actions: {
     'button button--primary',
   )
   const total = createElement('p', { className: 'recruit__total' })
+  const building = createBuildingPart(actions)
   return {
     element: createElement('section', { className: 'town-card' }, [
       name,
@@ -176,6 +233,7 @@ function createRecruitRow(actions: {
         buy,
       ]),
       total,
+      building.element,
     ]),
     update(model: RecruitRow) {
       row = model
@@ -189,6 +247,7 @@ function createRecruitRow(actions: {
       all.disabled = model.count >= model.maximum
       buy.disabled = model.command === null
       setText(total, model.total === '' ? '' : `Total: ${model.total}`)
+      building.update(model.building)
     },
   }
 }

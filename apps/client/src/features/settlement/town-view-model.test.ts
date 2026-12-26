@@ -130,3 +130,73 @@ describe('hiring', () => {
     expect(townOf(app).heroes[1]?.button?.command).toBeNull()
   })
 })
+
+describe('unit buildings', () => {
+  const unbuilt = { townhall: 0, militia: 0, archer: 0, knight: 0 }
+  const row = (
+    own: { gold?: number; wood?: number; builtToday?: boolean },
+    pending: string | null = null,
+    change: Partial<AppState> = {},
+  ) => {
+    const base = createFixtureView().ownPlayer
+    const app = appWith(
+      {
+        resources: { gold: own.gold ?? 20, wood: own.wood ?? 10 },
+        town: {
+          ...base.town,
+          buildings: unbuilt,
+          builtToday: own.builtToday ?? false,
+        },
+      },
+      change,
+    )
+    const model = describeTown(app, {}, displayBalance, pending)
+    const found = model?.recruits.find(({ key }) => key === 'militia')
+    if (model === null || found === undefined) throw new Error('No militia')
+    return { ...found.building, notice: model.buildNotice }
+  }
+
+  it('shows the price and the effect of the next level', () => {
+    expect(row({})).toMatchObject({
+      status: 'Building not built',
+      offer: 'Level 1: 6 Gold, 3 Wood · 8 per week, 4 at once',
+      label: 'Build',
+      reason: null,
+      command: {
+        type: 'town.build',
+        townId: 'town-1',
+        buildingId: 'militia',
+      },
+      isAsking: false,
+      notice: 'Your town can build once today.',
+    })
+  })
+
+  it('asks before it builds', () => {
+    expect(row({}, 'militia').isAsking).toBe(true)
+    expect(row({}, 'archer').isAsking).toBe(false)
+  })
+
+  it.each([
+    ['too little Gold', { gold: 5 }, 'You cannot afford this building.'],
+    ['too little Wood', { wood: 2 }, 'You cannot afford this building.'],
+    ['a purchase today', { builtToday: true }, 'Already built today.'],
+  ])('is unavailable with %s', (_, own, reason) => {
+    expect(row(own, 'militia')).toMatchObject({
+      reason,
+      command: null,
+      isAsking: false,
+    })
+  })
+
+  it('says that the town has built today', () => {
+    expect(row({ builtToday: true }).notice).toBe(
+      'Your town has already built today.',
+    )
+  })
+
+  it('cannot be bought while disconnected', () => {
+    const change = { status: { kind: 'reconnecting' } } as const
+    expect(row({}, null, change).command).toBeNull()
+  })
+})

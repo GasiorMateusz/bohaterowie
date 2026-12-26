@@ -27,6 +27,7 @@ const validCommands: ClientCommand[] = [
     items: [{ itemId: 'i1', direction: 'targetToSource' }],
   },
   { type: 'town.recruit', townId: 't1', unitTypeId: 'archer', count: 1 },
+  { type: 'town.build', townId: 't1', buildingId: 'militia' },
   { type: 'hero.buyBack', townId: 't1', heroId: 'h2' },
   { type: 'hero.assignPoints', heroId: 'h1', damage: 2, defense: 0 },
   {
@@ -79,9 +80,13 @@ const recruit = {
   unitTypeId: 'archer',
   count: 1,
 }
+const build = { type: 'town.build', townId: 't1', buildingId: 'militia' }
 const unit = { unitTypeId: 'archer', count: 1, direction: 'sourceToTarget' }
 
 const malformedCommands: [string, unknown][] = [
+  ['a build without a building', { ...build, buildingId: undefined }],
+  ['an empty building id', { ...build, buildingId: '' }],
+  ['a numeric town id', { ...build, townId: 1 }],
   ['no command', undefined],
   ['null', null],
   ['an array', [move]],

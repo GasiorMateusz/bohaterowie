@@ -35,11 +35,12 @@ export function changeTurnWhenDone(
         heroes: mapValues(state.heroes, (hero) =>
           renewMovement(hero, balance.movementPerTurn),
         ),
-        towns: change.weekStarted
-          ? mapValues(state.towns, (town) =>
-              growRecruits(town, balance.recruitPoolWeeks.maximum),
-            )
-          : state.towns,
+        towns: mapValues(state.towns, (town) => {
+          const rested = { ...town, builtToday: false }
+          return change.weekStarted
+            ? growRecruits(rested, balance.recruitPoolWeeks.maximum)
+            : rested
+        }),
       }
     case 'limitReached':
       return endMatch(state, turnLimitResult(state))

@@ -45,10 +45,14 @@ export function randomCommand(
     const count = random.integer(0, 4)
     return { type: 'town.recruit', townId, unitTypeId, count }
   }
-  if (choice < 25) {
+  if (choice < 22) {
+    const buildingId = pick(['townhall', ...unitTypes])
+    return { type: 'town.build', townId, buildingId }
+  }
+  if (choice < 29) {
     return { type: 'hero.buyBack', townId, heroId: pick(heroIds) }
   }
-  if (choice < 50) {
+  if (choice < 54) {
     const [source, target] = pick(pairs)
     const carriedBy = (side: ArmyEndpoint) =>
       side.kind === 'hero' ? (state.heroes[side.heroId]?.inventory ?? []) : []

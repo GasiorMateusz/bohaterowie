@@ -3,6 +3,7 @@ import { drawMatch, path } from '../../tests/support/match-fixture.js'
 import {
   advance,
   move,
+  execute,
   nextTurn,
   ready,
 } from '../../tests/support/play-match.js'
@@ -78,5 +79,25 @@ describe('the start of a turn', () => {
       archer: 10,
       knight: 3,
     })
+  })
+})
+
+describe('a building', () => {
+  const built = execute(start, 'a', {
+    type: 'town.build',
+    townId: 'town-a',
+    buildingId: 'militia',
+  })
+
+  it('can be bought again on the next day', () => {
+    expect(built.towns['town-a']?.builtToday).toBe(true)
+    expect(nextTurn(built).towns['town-a']?.builtToday).toBe(false)
+  })
+
+  it('adds its growth from the next week, up to two weeks', () => {
+    let state = built
+    while (state.turns.turn < 6) state = nextTurn(state)
+    expect(poolOf(state)?.militia).toBe(20)
+    expect(state.towns['town-a']?.builtToday).toBe(false)
   })
 })

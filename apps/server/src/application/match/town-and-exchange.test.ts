@@ -501,3 +501,73 @@ it('hides everything that happens in a distant town', () => {
     )
   }
 })
+
+describe('building', () => {
+  const build = (buildingId: string, townId = 'town-a'): MatchCommand => ({
+    type: 'town.build',
+    townId,
+    buildingId,
+  })
+  /** As at the start of a match: no unit building yet. */
+  const bare = deepFreeze({
+    ...start,
+    towns: {
+      ...start.towns,
+      'town-a': {
+        ...start.towns['town-a']!,
+        buildings: { townhall: 0, militia: 0, archer: 0, knight: 0 },
+        weeklyGrowth: {},
+        availableRecruits: {},
+      },
+    },
+  })
+
+  it('pays and offers half a week of recruits', () => {
+    const after = execute(bare, 'a', build('militia'))
+    expect(after.players.a?.resources).toEqual({ gold: 14, wood: 7 })
+    expect(townOf(after).availableRecruits).toEqual({ militia: 4 })
+  })
+
+  it.each<[string, MatchCommand, GameState, GameErrorCode, string]>([
+    [
+      'an enemy town before anything else',
+      build('dragon', 'town-b'),
+      ready(bare, 'a'),
+      'ILLEGAL_ACTION',
+      'You have no such hero or town',
+    ],
+    [
+      'an unknown town like an enemy one',
+      build('militia', 'town-x'),
+      bare,
+      'ILLEGAL_ACTION',
+      'You have no such hero or town',
+    ],
+    [
+      'a finished turn before the building',
+      build('dragon'),
+      ready(bare, 'a'),
+      'PLAYER_READY',
+      'You have already ended this turn',
+    ],
+    [
+      'an unknown building',
+      build('constructor'),
+      bare,
+      'ILLEGAL_ACTION',
+      'The town has no such building',
+    ],
+    [
+      'a price that the player cannot pay',
+      build('knight'),
+      withGold(bare, 13),
+      'INSUFFICIENT_RESOURCES',
+      'Not enough resources',
+    ],
+  ])('rejects %s', (_case, command, state, code, message) => {
+    expect(executeCommand(state, 'a', command, rules)).toEqual({
+      ok: false,
+      violation: { code, message },
+    })
+  })
+})

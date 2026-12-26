@@ -41,21 +41,21 @@ Paths starting `server/` and `client/` are under `apps/server/src/` and `apps/cl
 
 ### Tests
 
-- [ ] T010 [P] [US1] Add build tests in `server/modules/settlement/settlement.test.ts`: price paid; half rounded up (archers 3); `builtToday` blocks a second purchase; unknown building (including `constructor`) and too little Gold or Wood are rejected and change nothing
-- [ ] T011 [P] [US1] Add `town.build` cases to `server/application/match/town-and-exchange.test.ts` (enemy or unknown town, Ready, check order from `data-model.md`), a siege case to `combat.test.ts`, daily reset and next-week growth to `turn-change.test.ts`
-- [ ] T012 [P] [US1] Add `town.build` cases to `server/application/game/parse-envelope.test.ts`
-- [ ] T013 [P] [US1] Add client tests in `client/features/settlement/town-view-model.test.ts` (price, effect, unavailable reasons) and `client/app/ui-controller.test.ts` (Build asks, Cancel sends nothing, Confirm sends once, closing or switching tab drops the question)
+- [x] T010 [P] [US1] Add build tests in `server/modules/settlement/settlement.test.ts`: price paid; half rounded up (archers 3); `builtToday` blocks a second purchase; unknown building (including `constructor`) and too little Gold or Wood are rejected and change nothing
+- [x] T011 [P] [US1] Add `town.build` cases to `server/application/match/town-and-exchange.test.ts` (enemy or unknown town, Ready, check order from `data-model.md`), a siege case to `combat.test.ts`, daily reset and next-week growth to `turn-change.test.ts`
+- [x] T012 [P] [US1] Add `town.build` cases to `server/application/game/parse-envelope.test.ts`
+- [x] T013 [P] [US1] Add client tests in `client/features/settlement/town-view-model.test.ts` (price, effect, unavailable reasons) and `client/app/ui-controller.test.ts` (Build asks, Cancel sends nothing, Confirm sends once, closing or switching tab drops the question)
 
 ### Implementation
 
-- [ ] T014 [US1] Add the `town.build` command to `shared/client-to-server/commands.ts` and parse it in `server/application/game/parse-envelope.ts` (`contracts/protocol.md`, Command)
-- [ ] T015 [US1] Create `server/modules/settlement/build.ts` for unit buildings and export it from `server/modules/settlement/index.ts` (`data-model.md`: "Rules", build checks 4–7, `Town.buildings`, `Town.weeklyGrowth`, `OwnTown.builtToday`); take the level list from `BuildingsBalance.units`
-- [ ] T016 [US1] Add the `build` use case to `server/application/match/town-commands.ts` (checks 1–3) and route it in `execute-command.ts`
-- [ ] T017 [US1] Reset `OwnTown.builtToday` for every town on a new turn in `server/application/match/change-turn.ts` (`data-model.md`: `OwnTown.builtToday`)
-- [ ] T018 [US1] Include `town.build` in `server/tests/support/random-command.ts` and in the invariants of `server/application/match/conservation.test.ts`
-- [ ] T019 [US1] In `client/features/settlement/town-view-model.ts`, add to each recruit row the building's level, next price and effect or "highest level", the reason it is unavailable, and the command; add the "already built today" notice
-- [ ] T020 [US1] Keep the pending building in `UiState.town` in `client/app/ui-controller.ts` with ask, cancel and confirm actions; wire them in `client/app/overlay.ts`
-- [ ] T021 [US1] In `client/features/settlement/town-screen.ts`, show Build in each unit card and replace it with Cancel (same place) and Confirm while pending (`research.md` 7); adjust `client/style.css` only if needed; keep Garrison as the opening tab
+- [x] T014 [US1] Add the `town.build` command to `shared/client-to-server/commands.ts` and parse it in `server/application/game/parse-envelope.ts` (`contracts/protocol.md`, Command)
+- [x] T015 [US1] Create `server/modules/settlement/build.ts` for unit buildings and export it from `server/modules/settlement/index.ts` (`data-model.md`: "Rules", build checks 4–7, `Town.buildings`, `Town.weeklyGrowth`, `OwnTown.builtToday`); take the level list from `BuildingsBalance.units`
+- [x] T016 [US1] Add the `build` use case to `server/application/match/town-commands.ts` (checks 1–3) and route it in `execute-command.ts`
+- [x] T017 [US1] Reset `OwnTown.builtToday` for every town on a new turn in `server/application/match/change-turn.ts` (`data-model.md`: `OwnTown.builtToday`)
+- [x] T018 [US1] Include `town.build` in `server/tests/support/random-command.ts` and in the invariants of `server/application/match/conservation.test.ts`
+- [x] T019 [US1] In `client/features/settlement/town-view-model.ts`, add to each recruit row the building's level, next price and effect or "highest level", the reason it is unavailable, and the command; add the "already built today" notice
+- [x] T020 [US1] Keep the pending building in `UiState.town` in `client/app/ui-controller.ts` with ask, cancel and confirm actions; wire them in `client/app/overlay.ts`
+- [x] T021 [US1] In `client/features/settlement/town-screen.ts`, show Build in each unit card and replace it with Cancel (same place) and Confirm while pending (`research.md` 7); adjust `client/style.css` only if needed; keep Garrison as the opening tab
 
 **Checkpoint**: MVP playable.
 

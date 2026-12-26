@@ -9,7 +9,7 @@ import { exchangeArmies } from './exchange-armies.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules, MatchUpdate } from './match-types.js'
 import { startRoute } from './start-route.js'
-import { hire, recruitUnits } from './town-commands.js'
+import { buildInTown, hire, recruitUnits } from './town-commands.js'
 
 /** Decides on a command during an active match; a rejection changes nothing. */
 export function executeCommand(
@@ -48,6 +48,8 @@ function apply(
       return exchangeArmies(state, playerId, command, rules)
     case 'town.recruit':
       return recruitUnits(state, playerId, command, rules)
+    case 'town.build':
+      return buildInTown(state, playerId, command, rules)
     case 'hero.buyBack':
       return hire(state, playerId, command, rules)
     case 'hero.assignPoints':

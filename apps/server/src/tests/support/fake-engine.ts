@@ -86,6 +86,8 @@ export function createFakeEngine(): FakeEngine {
           throw new Error('internal detail: broken rule')
         case 'battle.act':
           return reject('INVALID_PHASE', 'No battle is running')
+        case 'town.build':
+          return reject('ILLEGAL_ACTION', 'The fake engine has no buildings')
         case 'hero.assignPoints':
           return reject('ILLEGAL_ACTION', 'The fake engine has no heroes')
         case 'hero.previewRoute':

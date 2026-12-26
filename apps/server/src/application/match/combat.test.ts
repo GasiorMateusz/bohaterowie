@@ -674,6 +674,22 @@ describe('a running battle holds its heroes, its town and the turn', () => {
     })
   })
 
+  it('refuses to build in the town under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      { type: 'town.build', townId: 'town-b', buildingId: 'militia' },
+      rules,
+    )
+    expect(result).toEqual({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This town is under siege',
+      },
+    })
+  })
+
   it('refuses to exchange units with the garrison under siege', () => {
     const result = executeCommand(
       sieged,

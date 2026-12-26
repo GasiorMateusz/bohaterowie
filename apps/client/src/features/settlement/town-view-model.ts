@@ -1,4 +1,5 @@
 import type {
+  BuildingId,
   ClientCommand,
   HeroId,
   ResourceType,
@@ -21,10 +22,29 @@ export interface TownRules {
   units: Record<UnitTypeId, { strength: number; cost: Resources }>
   heroPrice: Resources
   activeHeroLimit: number
+  buildings: {
+    units: Record<UnitTypeId, { cost: Resources; weeklyGrowth: number }[]>
+  }
 }
 
 /** How many units the player wants to buy, before pool and funds limit it. */
 export type RecruitCounts = Readonly<Record<UnitTypeId, number>>
+
+export interface BuildingRow {
+  key: BuildingId
+  /** The current level and its effect. */
+  status: string
+  /** Price and effect of the next level, or that there is none. */
+  offer: string
+  /** Null at the highest level, which needs no button. */
+  label: 'Build' | null
+  /** Why the next level cannot be bought now. */
+  reason: string | null
+  /** Null when it cannot be bought or no command can be sent. */
+  command: ClientCommand | null
+  /** The player is asked to confirm this purchase. */
+  isAsking: boolean
+}
 
 export interface RecruitRow {
   key: UnitTypeId
@@ -35,6 +55,7 @@ export interface RecruitRow {
   total: string
   /** Null when there is nothing to buy or no command can be sent. */
   command: ClientCommand | null
+  building: BuildingRow
 }
 
 export interface TownHeroRow {
@@ -51,6 +72,8 @@ export interface TownModel {
   resources: string
   block: string | null
   garrison: { key: string; name: string; count: string }[]
+  /** Whether the town can still build today. */
+  buildNotice: string
   recruits: RecruitRow[]
   heroes: TownHeroRow[]
 }
@@ -59,6 +82,7 @@ export function describeTown(
   app: AppState,
   counts: RecruitCounts,
   rules: TownRules,
+  pendingBuild: BuildingId | null = null,
 ): TownModel | null {
   const { view } = app
   if (view === null) return null
@@ -74,6 +98,9 @@ export function describeTown(
       name: unitName(unitTypeId),
       count: String(count),
     })),
+    buildNotice: town.builtToday
+      ? 'Your town has already built today.'
+      : 'Your town can build once today.',
     recruits: Object.entries(rules.units).map(([unitTypeId, unit]) => {
       const pool = town.availableRecruits[unitTypeId] ?? 0
       const maximum = affordable(resources, unit.cost, pool)
@@ -95,9 +122,61 @@ export function describeTown(
           canAct && count > 0
             ? { type: 'town.recruit', townId: town.id, unitTypeId, count }
             : null,
+        building: describeUnitBuilding(
+          app,
+          unitTypeId,
+          rules,
+          pendingBuild,
+          canAct,
+        ),
       }
     }),
     heroes: describeHeroes(app, rules, canAct),
+  }
+}
+
+function describeUnitBuilding(
+  { view }: AppState,
+  unitTypeId: UnitTypeId,
+  rules: TownRules,
+  pendingBuild: BuildingId | null,
+  canAct: boolean,
+): BuildingRow {
+  const { town, resources } = view!.ownPlayer
+  const levels = rules.buildings.units[unitTypeId] ?? []
+  const level = town.buildings[unitTypeId] ?? 0
+  const next = levels[level]
+  const status = level === 0 ? 'Building not built' : `Building level ${level}`
+  if (next === undefined) {
+    return {
+      key: unitTypeId,
+      status,
+      offer: 'Highest level',
+      label: null,
+      reason: null,
+      command: null,
+      isAsking: false,
+    }
+  }
+  // The same order as on the server.
+  const reason = town.builtToday
+    ? 'Already built today.'
+    : affordable(resources, next.cost, 1) < 1
+      ? 'You cannot afford this building.'
+      : null
+  const atOnce =
+    level === 0 ? `, ${Math.ceil(next.weeklyGrowth / 2)} at once` : ''
+  return {
+    key: unitTypeId,
+    status,
+    offer: `Level ${level + 1}: ${describeResources(next.cost)} · ${next.weeklyGrowth} per week${atOnce}`,
+    label: 'Build',
+    reason,
+    command:
+      canAct && reason === null
+        ? { type: 'town.build', townId: town.id, buildingId: unitTypeId }
+        : null,
+    isAsking: pendingBuild === unitTypeId && reason === null,
   }
 }
 

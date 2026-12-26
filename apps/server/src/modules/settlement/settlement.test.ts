@@ -7,10 +7,12 @@ import {
   defeatHero,
 } from '../heroes/index.js'
 import {
+  build,
   createTown,
   growRecruits,
   hireHero,
   recruit,
+  type BuildingRules,
   type HireRules,
   type UnitCatalog,
 } from './index.js'
@@ -228,5 +230,73 @@ describe('hireHero', () => {
     expect(
       hireHero(town, deepFreeze(heroes), heroId, tooLittle, rules),
     ).toMatchObject({ ok: false, violation: { code } })
+  })
+})
+
+describe('build', () => {
+  const rules: BuildingRules = deepFreeze({
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+      archer: [
+        { cost: { gold: 8, wood: 5 }, weeklyGrowth: 5 },
+        { cost: { gold: 12, wood: 8 }, weeklyGrowth: 8 },
+      ],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  it('pays the price and gives half a week of recruits at once', () => {
+    expect(build(emptyTown, { gold: 7, wood: 4 }, 'militia', rules)).toEqual({
+      ok: true,
+      value: {
+        town: {
+          ...emptyTown,
+          buildings: { townhall: 0, militia: 1, archer: 0 },
+          weeklyGrowth: { militia: 8, archer: 0 },
+          availableRecruits: { militia: 4, archer: 0 },
+          builtToday: true,
+        },
+        resources: { gold: 1, wood: 1 },
+      },
+    })
+  })
+
+  it('rounds half of an odd growth up', () => {
+    const built = build(emptyTown, rich, 'archer', rules)
+    expect(built.ok && built.value.town.availableRecruits.archer).toBe(3)
+  })
+
+  it('accepts one purchase a day', () => {
+    const built = build(emptyTown, rich, 'militia', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    const town = deepFreeze(built.value.town)
+    expect(build(town, rich, 'archer', rules)).toMatchObject({
+      ok: false,
+      violation: { code: 'ILLEGAL_ACTION' },
+    })
+  })
+
+  it.each(['dragon', 'constructor', '__proto__'])(
+    'rejects the unknown building %s',
+    (buildingId) => {
+      expect(build(emptyTown, rich, buildingId, rules)).toMatchObject({
+        ok: false,
+        violation: { code: 'ILLEGAL_ACTION' },
+      })
+    },
+  )
+
+  it.each([
+    { gold: 5, wood: 3 },
+    { gold: 6, wood: 2 },
+  ])('rejects a price that $gold Gold and $wood Wood cannot pay', (poor) => {
+    const result = build(emptyTown, deepFreeze(poor), 'militia', rules)
+    expect(result).toMatchObject({
+      ok: false,
+      violation: { code: 'INSUFFICIENT_RESOURCES' },
+    })
   })
 })
