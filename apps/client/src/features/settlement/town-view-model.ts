@@ -2,6 +2,7 @@ import type {
   BuildingId,
   ClientCommand,
   HeroId,
+  OwnPlayerView,
   ResourceType,
   UnitTypeId,
 } from '@heroes/shared'
@@ -23,6 +24,7 @@ export interface TownRules {
   heroPrice: Resources
   activeHeroLimit: number
   buildings: {
+    townhall: { cost: Resources; dailyGold: number }[]
     units: Record<UnitTypeId, { cost: Resources; weeklyGrowth: number }[]>
   }
 }
@@ -74,6 +76,7 @@ export interface TownModel {
   garrison: { key: string; name: string; count: string }[]
   /** Whether the town can still build today. */
   buildNotice: string
+  townhall: BuildingRow
   recruits: RecruitRow[]
   heroes: TownHeroRow[]
 }
@@ -89,6 +92,8 @@ export function describeTown(
   const { resources, town } = view.ownPlayer
   const block = describeActionBlock(app)
   const canAct = block === null
+  const building = (id: BuildingId, levels: BuildingLevel[]) =>
+    describeBuilding(view.ownPlayer, id, levels, pendingBuild, canAct)
   return {
     resources: `Gold ${resources.gold} · Wood ${resources.wood}`,
     // A pending command is too short to explain; the buttons are disabled.
@@ -101,6 +106,13 @@ export function describeTown(
     buildNotice: town.builtToday
       ? 'Your town has already built today.'
       : 'Your town can build once today.',
+    townhall: building(
+      'townhall',
+      rules.buildings.townhall.map(({ cost, dailyGold }) => ({
+        cost,
+        effect: `+${dailyGold} Gold per day`,
+      })),
+    ),
     recruits: Object.entries(rules.units).map(([unitTypeId, unit]) => {
       const pool = town.availableRecruits[unitTypeId] ?? 0
       const maximum = affordable(resources, unit.cost, pool)
@@ -122,12 +134,9 @@ export function describeTown(
           canAct && count > 0
             ? { type: 'town.recruit', townId: town.id, unitTypeId, count }
             : null,
-        building: describeUnitBuilding(
-          app,
+        building: building(
           unitTypeId,
-          rules,
-          pendingBuild,
-          canAct,
+          unitLevels(rules.buildings.units[unitTypeId] ?? []),
         ),
       }
     }),
@@ -135,24 +144,39 @@ export function describeTown(
   }
 }
 
-function describeUnitBuilding(
-  { view }: AppState,
-  unitTypeId: UnitTypeId,
-  rules: TownRules,
+interface BuildingLevel {
+  cost: Resources
+  effect: string
+  /** What buying this level gives besides its effect. */
+  onBuy?: string
+}
+
+function unitLevels(
+  levels: readonly { cost: Resources; weeklyGrowth: number }[],
+): BuildingLevel[] {
+  return levels.map(({ cost, weeklyGrowth }, index) => ({
+    cost,
+    effect: `${weeklyGrowth} per week`,
+    onBuy: index === 0 ? `, ${Math.ceil(weeklyGrowth / 2)} at once` : '',
+  }))
+}
+
+function describeBuilding(
+  { town, resources }: OwnPlayerView,
+  key: BuildingId,
+  levels: readonly BuildingLevel[],
   pendingBuild: BuildingId | null,
   canAct: boolean,
 ): BuildingRow {
-  const { town, resources } = view!.ownPlayer
-  const levels = rules.buildings.units[unitTypeId] ?? []
-  const level = town.buildings[unitTypeId] ?? 0
-  const next = levels[level]
+  const level = town.buildings[key] ?? 0
   const built = levels[level - 1]
+  const next = levels[level]
   const status = built
-    ? `Building level ${level} · ${built.weeklyGrowth} per week`
+    ? `Building level ${level} · ${built.effect}`
     : 'Building not built'
   if (next === undefined) {
     return {
-      key: unitTypeId,
+      key,
       status,
       offer: 'Highest level',
       label: null,
@@ -167,19 +191,17 @@ function describeUnitBuilding(
     : affordable(resources, next.cost, 1) < 1
       ? 'You cannot afford this building.'
       : null
-  const atOnce =
-    level === 0 ? `, ${Math.ceil(next.weeklyGrowth / 2)} at once` : ''
   return {
-    key: unitTypeId,
+    key,
     status,
-    offer: `Level ${level + 1}: ${describeResources(next.cost)} · ${next.weeklyGrowth} per week${atOnce}`,
+    offer: `Level ${level + 1}: ${describeResources(next.cost)} · ${next.effect}${next.onBuy ?? ''}`,
     label: level === 0 ? 'Build' : 'Upgrade',
     reason,
     command:
       canAct && reason === null
-        ? { type: 'town.build', townId: town.id, buildingId: unitTypeId }
+        ? { type: 'town.build', townId: town.id, buildingId: key }
         : null,
-    isAsking: pendingBuild === unitTypeId && reason === null,
+    isAsking: pendingBuild === key && reason === null,
   }
 }
 

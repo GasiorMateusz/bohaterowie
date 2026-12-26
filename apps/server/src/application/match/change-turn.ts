@@ -1,7 +1,7 @@
 import { gain } from '../../modules/economy/index.js'
 import { isBattleBusy } from '../battle/index.js'
 import { renewMovement } from '../../modules/heroes/index.js'
-import { growRecruits } from '../../modules/settlement/index.js'
+import { growRecruits, townhallGold } from '../../modules/settlement/index.js'
 import { changeTurn } from '../../modules/turns/index.js'
 import { endMatch } from './end-match.js'
 import type { GameState } from './game-state.js'
@@ -30,7 +30,12 @@ export function changeTurnWhenDone(
         trails: {},
         players: mapValues(state.players, (player) => ({
           ...player,
-          resources: gain(player.resources, balance.dailyIncome),
+          resources: gain(player.resources, {
+            ...balance.dailyIncome,
+            gold:
+              balance.dailyIncome.gold +
+              townhallGold(state.towns[player.townId]!, balance.buildings),
+          }),
         })),
         heroes: mapValues(state.heroes, (hero) =>
           renewMovement(hero, balance.movementPerTurn),

@@ -101,3 +101,39 @@ describe('a building', () => {
     expect(state.towns['town-a']?.builtToday).toBe(false)
   })
 })
+
+describe('the Townhall', () => {
+  const buildTownhall = (state: GameState) =>
+    execute(state, 'a', {
+      type: 'town.build',
+      townId: 'town-a',
+      buildingId: 'townhall',
+    })
+
+  it.each([
+    [1, 6],
+    [3, 8],
+  ])('at level %i pays %i Gold a day, to its owner only', (level, income) => {
+    let state: GameState = {
+      ...start,
+      players: {
+        ...start.players,
+        a: { ...start.players.a!, resources: { gold: 100, wood: 0 } },
+      },
+    }
+    for (let bought = 1; bought <= level; bought += 1) {
+      if (bought > 1) state = nextTurn(state)
+      state = buildTownhall(state)
+    }
+    const [before, enemy] = goldOf(state)
+    const after = nextTurn(state)
+    expect(goldOf(after)).toEqual([before! + income, enemy! + 5])
+    expect(after.players.a?.resources.wood).toBe(
+      state.players.a!.resources.wood + 2,
+    )
+  })
+
+  it('pays nothing on the day it is bought', () => {
+    expect(goldOf(buildTownhall(start))).toEqual([15, 20])
+  })
+})

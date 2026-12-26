@@ -135,8 +135,17 @@ function itemsOf(state: GameState): string[] {
 function boughtLevel(before: GameState, command: MatchCommand) {
   if (command.type !== 'town.build') return undefined
   const level = before.towns[command.townId]?.buildings[command.buildingId] ?? 0
-  const levels = defaultBalance.buildings.units[command.buildingId]
-  return { level, unitTypeId: command.buildingId, ...levels![level]! }
+  const { townhall, units } = defaultBalance.buildings
+  if (command.buildingId === 'townhall') {
+    return {
+      level,
+      unitTypeId: undefined,
+      weeklyGrowth: 0,
+      ...townhall[level]!,
+    }
+  }
+  const unit = units[command.buildingId]![level]!
+  return { level, unitTypeId: command.buildingId, ...unit }
 }
 
 function costOf(
@@ -161,7 +170,14 @@ function checkStep(
 ) {
   const turnChanged = after.turns.turn > before.turns.turn
   for (const resource of resourceTypes) {
-    const income = turnChanged ? 2 * defaultBalance.dailyIncome[resource] : 0
+    const townhalls = Object.values(before.towns).reduce((sum, town) => {
+      const level = town.buildings.townhall ?? 0
+      const built = defaultBalance.buildings.townhall[level - 1]
+      return sum + (resource === 'gold' ? (built?.dailyGold ?? 0) : 0)
+    }, 0)
+    const income = turnChanged
+      ? 2 * defaultBalance.dailyIncome[resource] + townhalls
+      : 0
     const cost = spent.reduce(
       (sum, item) => sum + costOf(before, item, resource),
       0,

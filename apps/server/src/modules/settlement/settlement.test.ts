@@ -9,6 +9,7 @@ import {
 import {
   build,
   createTown,
+  townhallGold,
   growRecruits,
   hireHero,
   recruit,
@@ -235,6 +236,7 @@ describe('hireHero', () => {
 
 describe('build', () => {
   const rules: BuildingRules = deepFreeze({
+    townhall: [],
     units: {
       militia: [
         { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
@@ -303,6 +305,7 @@ describe('build', () => {
 
 describe('upgrading a unit building', () => {
   const rules: BuildingRules = deepFreeze({
+    townhall: [],
     units: {
       militia: [
         { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
@@ -347,5 +350,52 @@ describe('upgrading a unit building', () => {
   it('starts at level 1, whatever the player can pay', () => {
     const first = build(emptyTown, rich, 'militia', rules)
     expect(first.ok && first.value.town.buildings.militia).toBe(1)
+  })
+})
+
+describe('the Townhall', () => {
+  const rules: BuildingRules = deepFreeze({
+    townhall: [
+      { cost: { gold: 5, wood: 0 }, dailyGold: 1 },
+      { cost: { gold: 7, wood: 0 }, dailyGold: 2 },
+      { cost: { gold: 9, wood: 0 }, dailyGold: 3 },
+    ],
+    units: {
+      militia: [{ cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 }],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  function nextDay(current: typeof emptyTown) {
+    const built = build(current, rich, 'townhall', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    return deepFreeze({ ...built.value.town, builtToday: false })
+  }
+
+  it('has three levels, which change no recruits', () => {
+    let current = emptyTown
+    const gold = [townhallGold(current, rules)]
+    for (let level = 1; level <= 3; level += 1) {
+      current = nextDay(current)
+      gold.push(townhallGold(current, rules))
+    }
+    expect(gold).toEqual([0, 1, 2, 3])
+    expect(current.buildings.townhall).toBe(3)
+    expect(current.availableRecruits).toEqual(emptyTown.availableRecruits)
+    expect(current.weeklyGrowth).toEqual(emptyTown.weeklyGrowth)
+    expect(build(current, rich, 'townhall', rules)).toMatchObject({
+      ok: false,
+      violation: { message: 'This building is at its highest level' },
+    })
+  })
+
+  it('shares the one purchase of the day', () => {
+    const built = build(emptyTown, rich, 'townhall', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    const after = deepFreeze(built.value.town)
+    expect(build(after, rich, 'militia', rules)).toMatchObject({
+      ok: false,
+      violation: { message: 'The town has already built today' },
+    })
   })
 })

@@ -62,6 +62,7 @@ export function createTownScreen(
     },
   )
   const buildNotice = createElement('p', { className: 'hint' })
+  const townhall = createBuildingPart(actions)
   const recruitment = createElement('div')
   const updateRecruits = createKeyedList<RecruitRow>(recruitment, () =>
     createRecruitRow(actions),
@@ -81,6 +82,10 @@ export function createTownScreen(
     ]),
     recruitment: createElement('div', {}, [
       buildNotice,
+      createElement('section', { className: 'town-card' }, [
+        createElement('strong', { text: 'Townhall' }),
+        townhall.element,
+      ]),
       recruitment,
       createElement('p', {
         className: 'muted',
@@ -133,6 +138,7 @@ export function createTownScreen(
       updateGarrison(model.garrison)
       garrisonEmpty.hidden = model.garrison.length > 0
       setText(buildNotice, model.buildNotice)
+      townhall.update(model.townhall)
       updateRecruits(model.recruits)
       updateHeroes(model.heroes)
     },

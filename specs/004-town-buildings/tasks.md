@@ -84,14 +84,14 @@ The build rules from US1 already work from the level list, so this story mostly 
 
 ### Tests
 
-- [ ] T024 [P] [US3] Add Townhall cases to `server/modules/settlement/settlement.test.ts` (three levels, fourth rejected, shares the daily limit) and to `server/application/match/turn-change.test.ts` (6 Gold at level 1, 8 at level 3, nothing on the day of purchase, only the owner)
-- [ ] T025 [P] [US3] Add Townhall row cases to `client/features/settlement/town-view-model.test.ts`
+- [x] T024 [P] [US3] Add Townhall cases to `server/modules/settlement/settlement.test.ts` (three levels, fourth rejected, shares the daily limit) and to `server/application/match/turn-change.test.ts` (6 Gold at level 1, 8 at level 3, nothing on the day of purchase, only the owner)
+- [x] T025 [P] [US3] Add Townhall row cases to `client/features/settlement/town-view-model.test.ts`
 
 ### Implementation
 
-- [ ] T026 [US3] Handle `townhall` in `server/modules/settlement/build.ts` and export its daily Gold from the module (`data-model.md`: `BuildingsBalance.townhall`, `dailyGold` is the level's total)
-- [ ] T027 [US3] Add the owner's Townhall Gold to `dailyIncome` in `server/application/match/change-turn.ts`
-- [ ] T028 [US3] Show the Townhall card above the unit cards on the Recruitment tab in `client/features/settlement/town-view-model.ts` and `town-screen.ts`, with the same confirmation
+- [x] T026 [US3] Handle `townhall` in `server/modules/settlement/build.ts` and export its daily Gold from the module (`data-model.md`: `BuildingsBalance.townhall`, `dailyGold` is the level's total)
+- [x] T027 [US3] Add the owner's Townhall Gold to `dailyIncome` in `server/application/match/change-turn.ts`
+- [x] T028 [US3] Show the Townhall card above the unit cards on the Recruitment tab in `client/features/settlement/town-view-model.ts` and `town-screen.ts`, with the same confirmation
 
 **Checkpoint**: All stories work.
 

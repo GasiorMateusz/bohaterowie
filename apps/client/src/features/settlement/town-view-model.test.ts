@@ -230,3 +230,35 @@ describe('unit buildings', () => {
     expect(row({}, null, change).command).toBeNull()
   })
 })
+
+describe('the Townhall', () => {
+  const townhallAt = (level: number, gold = 20) => {
+    const base = createFixtureView().ownPlayer
+    const buildings = { ...base.town.buildings, townhall: level }
+    const app = appWith({
+      resources: { gold, wood: 0 },
+      town: { ...base.town, buildings },
+    })
+    return townOf(app).townhall
+  }
+
+  it.each([
+    [0, 'Building not built', 'Level 1: 5 Gold · +1 Gold per day', 'Build'],
+    [
+      1,
+      'Building level 1 · +1 Gold per day',
+      'Level 2: 7 Gold · +2 Gold per day',
+      'Upgrade',
+    ],
+    [3, 'Building level 3 · +3 Gold per day', 'Highest level', null],
+  ])('shows level %i', (level, status, offer, label) => {
+    expect(townhallAt(level)).toMatchObject({ status, offer, label })
+  })
+
+  it('is unavailable without enough Gold', () => {
+    expect(townhallAt(0, 4)).toMatchObject({
+      reason: 'You cannot afford this building.',
+      command: null,
+    })
+  })
+})
