@@ -38,7 +38,7 @@ The default configuration uses server port `3000` and Vite port `5173`. A `PORT`
 1. Both players open the address and press **Ready**. A third device is told that the game is full.
 2. Tap a hero, then a tile to see the route, and the same tile again to go. Drag to move the map; pinch to zoom.
 3. Walk onto piles and items to collect them, and onto camps, neutral groups, and enemies to fight. Battles are resolved at once.
-4. In the town, recruit units and hire the second hero. Units move between a hero on the town and the garrison, or between two heroes on neighbouring tiles, with **Exchange**.
+4. Your town starts without unit buildings. In its **Recruitment** tab, build one to recruit that unit, upgrade it for more each week, or build the **Townhall** for more daily Gold; one purchase a day. Also hire the second hero there. Units move between a hero on the town and the garrison, or between two heroes on neighbouring tiles, with **Exchange**.
 5. Press **Ready**, and again to confirm, to end your turn. The next turn starts when both players are ready and no hero is moving.
 
 Capture the enemy town to win. After 15 turns, the higher sum of Gold, Wood, and units wins. A player who loses the connection has 60 seconds to return to the same match; otherwise it is a draw. Matches live in the server's memory, so restarting the server ends them.
