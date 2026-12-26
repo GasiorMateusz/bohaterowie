@@ -4,6 +4,7 @@ import {
   path,
   testRules as rules,
   withHero,
+  withMilitia,
 } from '../../tests/support/match-fixture.js'
 import { advance, move } from '../../tests/support/play-match.js'
 import { projectPlayer, type GameState } from './index.js'
@@ -57,7 +58,7 @@ describe('collecting', () => {
   })
 
   it('leaves an item that does not fit on the map', () => {
-    const inventory = ['x', 'y', 'z']
+    const inventory = ['u', 'v', 'w', 'x', 'y', 'z']
     const full = withHero(start, 'a1', { inventory })
     const entered = advance(move(full, 'a1', path([2, 2], [2, 3])))
     expect(entered.heroes.a1).toMatchObject({
@@ -101,5 +102,57 @@ describe('collecting', () => {
     expect(seen(watched)).toMatchObject({ kind: 'resource' })
     const collected = advance(move(watched, 'a1', path([2, 1])))
     expect(seen(collected)).toBeUndefined()
+  })
+})
+
+describe('a camp with an artifact', () => {
+  const camp = drawMatch({
+    map: [
+      'A.............',
+      '..K...........',
+      ...Array<string>(11).fill('..............'),
+      '.............B',
+    ],
+    heroes: { a1: [1, 1], b1: [12, 12] },
+  })
+
+  it('gives the artifact and no units', () => {
+    const cleared = advance(move(camp, 'a1', path([2, 1])))
+    expect(cleared.heroes.a1).toMatchObject({
+      position: { x: 2, y: 1 },
+      inventory: ['item-2-1'],
+    })
+    const units = cleared.heroes.a1?.army.stacks.map(
+      (stack) => stack.unitTypeId,
+    )
+    expect(units).toEqual(['militia', 'archer'])
+    expect(objectOn(cleared, 2, 1)).toBeUndefined()
+  })
+
+  it('leaves the artifact on the tile when the inventory is full', () => {
+    const inventory = ['u', 'v', 'w', 'x', 'y', 'z']
+    const full = withHero(camp, 'a1', { inventory })
+    const cleared = advance(move(full, 'a1', path([2, 1])))
+    expect(cleared.heroes.a1).toMatchObject({
+      position: { x: 2, y: 1 },
+      inventory,
+    })
+    expect(objectOn(cleared, 2, 1)).toEqual({
+      kind: 'item',
+      itemId: 'item-2-1',
+    })
+  })
+
+  it.each([
+    ['a draw', 6],
+    ['a defeat', 1],
+  ])('keeps the camp and its artifact after %s', (_name, militia) => {
+    const weak = withMilitia(camp, { a1: militia })
+    const fought = advance(move(weak, 'a1', path([2, 1])))
+    expect(objectOn(fought, 2, 1)).toMatchObject({
+      kind: 'camp',
+      artifactId: 'item-2-1',
+    })
+    expect(fought.heroes.a1?.inventory).toEqual([])
   })
 })

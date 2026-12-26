@@ -1,4 +1,6 @@
+import type { ObjectLevel } from '@heroes/shared'
 import type { ZoneId } from '../model.js'
+import type { MapRules } from './map-rules.js'
 
 export type ZoneRole = 'start' | 'neutral'
 
@@ -8,7 +10,6 @@ export interface ZoneContents {
   wood: number
   camps: number
   neutralGroups: number
-  items: number
 }
 
 export interface LayoutZone {
@@ -36,7 +37,6 @@ const startContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 1,
-  items: 0,
 }
 
 const neutralContents: ZoneContents = {
@@ -44,7 +44,6 @@ const neutralContents: ZoneContents = {
   wood: 1,
   camps: 1,
   neutralGroups: 2,
-  items: 2,
 }
 
 /** The fixed ring: start A, neutral 1, start B, neutral 2. Fixed in code (FR-013). */
@@ -61,6 +60,25 @@ export const builtInLayout: MapLayout = {
     { zoneA: 'start-b', zoneB: 'neutral-2' },
     { zoneA: 'neutral-2', zoneB: 'start-a' },
   ],
+}
+
+/** What a zone holds on one map: the layout's counts at the chosen levels. */
+export function zoneContents(
+  { contents }: LayoutZone,
+  { objectLevels }: Pick<MapRules, 'objectLevels'>,
+): ZoneContents {
+  const { resourcePiles, guardedObjects } = objectLevels
+  return {
+    gold: atLevel(contents.gold, resourcePiles),
+    wood: atLevel(contents.wood, resourcePiles),
+    camps: atLevel(contents.camps, guardedObjects),
+    neutralGroups: atLevel(contents.neutralGroups, guardedObjects),
+  }
+}
+
+function atLevel(count: number, level: ObjectLevel): number {
+  if (level === 'low') return Math.min(count, 1)
+  return level === 'high' ? count * 2 : count
 }
 
 /**
@@ -88,12 +106,6 @@ export function layoutProblems(layout: MapLayout): string[] {
       problems.push(
         `start zones ${zoneA} and ${zoneB} must not be connected directly`,
       )
-    }
-  }
-  for (const zone of roles) {
-    // Start zones are drawn once and used twice; items have ids, so they cannot be copied.
-    if (zone.contents.items > 0) {
-      problems.push(`start zone ${zone.id} must not hold items`)
     }
   }
   for (const zone of layout.zones) {

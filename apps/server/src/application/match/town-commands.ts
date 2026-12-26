@@ -1,6 +1,6 @@
 import type { PlayerId } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
-import { hireHero, recruit } from '../../modules/settlement/index.js'
+import { build, hireHero, recruit } from '../../modules/settlement/index.js'
 import type { GameState } from './game-state.js'
 import type { MatchCommand, MatchRules } from './match-types.js'
 import { lockedHeroIds, lockedTownIds } from '../battle/index.js'
@@ -37,6 +37,34 @@ export function recruitUnits(
       updatePlayer(state, { ...player, resources }),
       bought.value.town,
     ),
+  )
+}
+
+export function buildInTown(
+  state: GameState,
+  playerId: PlayerId,
+  { townId, buildingId }: Extract<MatchCommand, { type: 'town.build' }>,
+  { balance }: MatchRules,
+): Result<GameState> {
+  const town = ownTown(state, playerId, townId)
+  if (!town.ok) return town
+  const turn = checkTurnIsOpen(state, playerId)
+  if (!turn.ok) return turn
+  if (lockedTownIds(state).has(townId)) {
+    return reject('ILLEGAL_ACTION', 'This town is under siege')
+  }
+
+  const player = requirePlayer(state, playerId)
+  const built = build(
+    town.value,
+    player.resources,
+    buildingId,
+    balance.buildings,
+  )
+  if (!built.ok) return built
+  const { resources } = built.value
+  return accept(
+    updateTown(updatePlayer(state, { ...player, resources }), built.value.town),
   )
 }
 

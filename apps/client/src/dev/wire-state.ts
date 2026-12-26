@@ -26,9 +26,10 @@ export function encodeState(
   room: PublicRoomState,
   own?: { seat: SeatIndex; view: PlayerView },
 ): WireRoomState {
-  if (own === undefined) return { ...room }
+  const wire = { ...room, settings: JSON.stringify(room.settings) }
+  if (own === undefined) return wire
   const views = [{}, {}]
   views[own.seat] = encodeView(own.view)
   const [playerView0 = {}, playerView1 = {}] = views
-  return { ...room, playerView0, playerView1 }
+  return { ...wire, playerView0, playerView1 }
 }

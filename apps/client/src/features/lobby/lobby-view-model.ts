@@ -1,5 +1,6 @@
 import type { SeatIndex } from '@heroes/shared'
 import type { AppState } from '../../session/index.js'
+import type { SettingRow } from './settings-view-model.js'
 
 export interface SeatRow {
   title: string
@@ -8,7 +9,14 @@ export interface SeatRow {
 }
 
 export type LobbyButton =
-  | { action: 'toggleReady'; ready: boolean; label: string; isEnabled: boolean }
+  | {
+      action: 'toggleReady'
+      ready: boolean
+      /** That of the settings on screen. */
+      settingsRevision: number
+      label: string
+      isEnabled: boolean
+    }
   | { action: 'tryAgain'; label: string; isEnabled: true }
 
 export interface LobbyViewModel {
@@ -17,6 +25,7 @@ export interface LobbyViewModel {
   seats: SeatRow[]
   button: LobbyButton | null
   error: string | null
+  notice: string | null
   /** Whether the join code is useful: a seat is still free. */
   showJoinCode: boolean
 }
@@ -24,7 +33,10 @@ export interface LobbyViewModel {
 const seatIndexes: readonly SeatIndex[] = [0, 1]
 
 /** Null while another screen is shown. */
-export function describeLobby(state: AppState): LobbyViewModel | null {
+export function describeLobby(
+  state: AppState,
+  settings: readonly SettingRow[] = [],
+): LobbyViewModel | null {
   const { status } = state
   switch (status.kind) {
     case 'connecting':
@@ -34,6 +46,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
         seats: [],
         button: null,
         error: null,
+        notice: null,
         showJoinCode: false,
       }
     case 'refused':
@@ -43,6 +56,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
         seats: [],
         button: { action: 'tryAgain', label: 'Try again', isEnabled: true },
         error: null,
+        notice: null,
         showJoinCode: false,
       }
     case 'lobby':
@@ -53,6 +67,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
         button: {
           action: 'toggleReady',
           ready: !state.lobbyReady,
+          settingsRevision: state.room?.settingsRevision ?? 0,
           label: state.lobbyReady ? 'Cancel ready' : 'Ready',
           isEnabled: state.pending === null,
         },
@@ -60,6 +75,7 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
           state.rejection === null
             ? null
             : `${state.rejection.message} (${state.rejection.code})`,
+        notice: lobbyNotice(state, settings),
         showJoinCode: !isTwoPlayerRoom(state),
       }
     case 'match':
@@ -68,6 +84,22 @@ export function describeLobby(state: AppState): LobbyViewModel | null {
     case 'ended':
       return null
   }
+}
+
+function lobbyNotice(
+  { startFailed, settingsChanged }: AppState,
+  settings: readonly SettingRow[],
+): string | null {
+  if (startFailed) {
+    return 'No map could be made with these settings. Change them and try again.'
+  }
+  if (settingsChanged) {
+    return 'Settings changed. Check them before you press Ready.'
+  }
+  // A newcomer saw no change happen, and the Players tab shows no values.
+  return settings.some(({ isChanged }) => isChanged)
+    ? 'Settings differ from the defaults. Check them before you press Ready.'
+    : null
 }
 
 function connectingMessage(status: {

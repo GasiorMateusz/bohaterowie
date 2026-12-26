@@ -1,4 +1,4 @@
-import type { Coord, Hero, MapObject, PlayerId } from '@heroes/shared'
+import type { Coord, Hero, MapObject, OwnTown, PlayerId } from '@heroes/shared'
 import type {
   GameState,
   MatchPlayer,
@@ -27,7 +27,8 @@ export interface MatchDrawing {
   /**
    * A square map: '.' is open, '#' is blocked, 'A' and 'B' are the towns of the
    * two players and must both appear. Other letters: Resource (5 Gold),
-   * Wood (3), Item (`item-x-y`), Camp, Neutral group.
+   * Wood (3), Item (`item-x-y`), Camp, camp with an artifact (`K`, `item-x-y`),
+   * Neutral group.
    */
   map: readonly string[]
   /** An active hero for each entry; `a…` belongs to player A, `b…` to B. */
@@ -76,14 +77,15 @@ export function drawMatch({
     }
   })
   const towns = players.map(({ id, townId }) =>
-    createTown({
-      id: townId,
-      ownerId: id,
-      position: positionOf(world, townId),
-      garrison: createArmy(defaultBalance.startingGarrison),
-      units: defaultBalance.units,
-      startingPoolWeeks: defaultBalance.recruitPoolWeeks.starting,
-    }),
+    stockedTown(
+      createTown({
+        id: townId,
+        ownerId: id,
+        position: positionOf(world, townId),
+        garrison: createArmy(defaultBalance.startingGarrison),
+        unitTypeIds: Object.keys(defaultBalance.units),
+      }),
+    ),
   )
   return deepFreeze({
     matchId: 'match',
@@ -96,11 +98,17 @@ export function drawMatch({
     heroes: Object.fromEntries(heroes.map((hero) => [hero.id, hero])),
     towns: Object.fromEntries(towns.map((town) => [town.id, town])),
     items: Object.fromEntries(
-      Object.values(world.objects).flatMap((object) =>
-        object.kind === 'item'
-          ? [[object.itemId, { id: object.itemId, typeId: 'ring' }]]
-          : [],
-      ),
+      Object.values(world.objects).flatMap((object) => {
+        const id =
+          object.kind === 'item'
+            ? object.itemId
+            : object.kind === 'camp'
+              ? object.artifactId
+              : undefined
+        if (id === undefined) return []
+        const typeId = object.kind === 'camp' ? 'sunblade' : 'leather-cap'
+        return [[id, { id, typeId }]]
+      }),
     ),
     routeOrder: [],
     battle: null,
@@ -108,6 +116,23 @@ export function drawMatch({
     trails: {},
     result: null,
   })
+}
+
+/** The town with every unit building at level 1 and one week of recruits. */
+export function stockedTown(town: OwnTown): OwnTown {
+  const levels = Object.entries(defaultBalance.buildings.units)
+  const weekly = Object.fromEntries(
+    levels.map(([id, [first]]) => [id, first?.weeklyGrowth ?? 0]),
+  )
+  return {
+    ...town,
+    buildings: {
+      ...town.buildings,
+      ...Object.fromEntries(levels.map(([id]) => [id, 1])),
+    },
+    weeklyGrowth: weekly,
+    availableRecruits: { ...weekly },
+  }
 }
 
 /** The same match with a changed hero. */
@@ -222,6 +247,14 @@ function objectOf(symbol: string, itemId: string): MapObject | null {
         guard: army,
         reward: createArmy({ archer: 3 }),
         cleared: false,
+      }
+    case 'K':
+      return {
+        kind: 'camp',
+        guard: army,
+        reward: { stacks: [] },
+        cleared: false,
+        artifactId: itemId,
       }
     case 'N':
       return {

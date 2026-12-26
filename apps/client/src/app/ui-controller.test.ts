@@ -97,6 +97,72 @@ describe('UiController', () => {
     expect(state().town).toEqual({ tab: 'garrison', counts: {} })
   })
 
+  it('sends a building only after a confirmation, and only once', () => {
+    ui.openTown('recruitment')
+    ui.askBuild('militia')
+    expect(state().town?.pendingBuild).toBe('militia')
+    expect(send).not.toHaveBeenCalled()
+    ui.confirmBuild()
+    ui.confirmBuild()
+    expect(send).toHaveBeenCalledExactlyOnceWith({
+      type: 'town.build',
+      townId: start.ownPlayer.town.id,
+      buildingId: 'militia',
+    })
+    expect(state().town?.pendingBuild).toBeUndefined()
+  })
+
+  it.each<[string, () => void]>([
+    ['cancelling', () => ui.cancelBuild()],
+    ['closing the town', () => ui.closeTown()],
+    ['switching the tab', () => ui.showTownTab('garrison')],
+  ])('drops the build question on %s', (_, leave) => {
+    ui.openTown('recruitment')
+    ui.askBuild('militia')
+    leave()
+    ui.confirmBuild()
+    expect(send).not.toHaveBeenCalled()
+    expect(state().town?.pendingBuild).toBeUndefined()
+  })
+
+  it('keeps the question while the send is refused', () => {
+    send.mockReturnValueOnce('busy')
+    ui.openTown('recruitment')
+    ui.askBuild('militia')
+    ui.confirmBuild()
+    expect(state().town?.pendingBuild).toBe('militia')
+  })
+
+  it('opens the hero screen and sends equipment changes', () => {
+    ui.openHero('hero-1')
+    expect(state().hero).toBe('hero-1')
+    ui.equip('item-1')
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'hero.equip',
+      heroId: 'hero-1',
+      itemId: 'item-1',
+    })
+    ui.unequip('boots')
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'hero.unequip',
+      heroId: 'hero-1',
+      slot: 'boots',
+    })
+    ui.closeHero()
+    expect(state().hero).toBeNull()
+  })
+
+  it('closes the hero screen of a hero that left the board', () => {
+    ui.openHero('hero-1')
+    const gone = {
+      ...createHero('hero-1', target, 0),
+      status: 'defeated' as const,
+      position: null,
+    }
+    showView({ ownPlayer: { ...start.ownPlayer, heroes: [gone] } })
+    expect(state().hero).toBeNull()
+  })
+
   it('leads from the slot of a missing hero to hiring', () => {
     const defeated = {
       ...createHero('hero-2', target, 0),
@@ -194,9 +260,11 @@ describe('UiController in a battle', () => {
         side: 'attacker',
         unitTypeId: 'militia',
         level: 0,
-        speed: 3,
         damage: 2,
         defense: 1,
+        unitHealth: 10,
+        speed: 3,
+        initiative: 1,
         count: 5,
         health: 10,
         position: { x: 1, y: 1 },
@@ -208,9 +276,11 @@ describe('UiController in a battle', () => {
         side: 'defender',
         unitTypeId: 'militia',
         level: 0,
-        speed: 3,
         damage: 2,
         defense: 1,
+        unitHealth: 10,
+        speed: 3,
+        initiative: 1,
         count: 5,
         health: 10,
         position: { x: 3, y: 1 },

@@ -1,4 +1,4 @@
-import type { Hero, HeroId, PlayerId, Town, TownId } from '@heroes/shared'
+import type { Hero, HeroId, PlayerId, OwnTown, TownId } from '@heroes/shared'
 import { accept, reject, type Result } from '../../kernel/index.js'
 import type { GameState } from './game-state.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
@@ -23,7 +23,7 @@ export function ownTown(
   state: GameState,
   playerId: PlayerId,
   townId: TownId,
-): Result<Town> {
+): Result<OwnTown> {
   const town = townOf(state, requirePlayer(state, playerId))
   return town.id === townId ? accept(town) : notYours()
 }

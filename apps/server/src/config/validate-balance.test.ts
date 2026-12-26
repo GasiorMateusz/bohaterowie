@@ -14,6 +14,12 @@ function unitBattle(balance: BalanceConfig, unitTypeId: string) {
   return unit.battle
 }
 
+function artifact(balance: BalanceConfig, typeId: string) {
+  const type = balance.artifacts[typeId]
+  if (!type) throw new Error(`no artifact ${typeId} in the test balance`)
+  return type
+}
+
 describe('validateBalance', () => {
   it('accepts the approved values', () => {
     expect(validateBalance(defaultBalance)).toBe(defaultBalance)
@@ -36,9 +42,53 @@ describe('validateBalance', () => {
       /winnerLossPercent/,
     ],
     [
-      'a starting pool above its cap',
-      (b) => (b.recruitPoolWeeks.starting = 3),
-      /recruitPoolWeeks.starting/,
+      'a Townhall without its third level',
+      (b) => b.buildings.townhall.pop(),
+      /townhall must have 3 levels/,
+    ],
+    [
+      'a unit building with a third level',
+      (b) =>
+        b.buildings.units.militia!.push({
+          cost: { gold: 30, wood: 30 },
+          weeklyGrowth: 30,
+        }),
+      /militia must have 2 levels/,
+    ],
+    [
+      'a unit without a building',
+      (b) => delete b.buildings.units.knight,
+      /buildings.units.knight is missing/,
+    ],
+    [
+      'a building of an unknown unit',
+      (b) => (b.buildings.units.dragon = []),
+      /unknown unit "dragon"/,
+    ],
+    [
+      'a unit called townhall',
+      (b) => (b.units.townhall = b.units.knight!),
+      /must not name a unit "townhall"/,
+    ],
+    [
+      'a level that costs no more Gold',
+      (b) => (b.buildings.townhall[1]!.cost.gold = 5),
+      /townhall\[1\].cost/,
+    ],
+    [
+      'a level that costs less Wood',
+      (b) => (b.buildings.units.archer![1]!.cost.wood = 4),
+      /archer\[1\].cost/,
+    ],
+    [
+      'an effect that does not rise',
+      (b) => (b.buildings.units.knight![1]!.weeklyGrowth = 2),
+      /knight\[1\].weeklyGrowth must rise/,
+    ],
+    [
+      'a level without an effect',
+      (b) => (b.buildings.townhall[0]!.dailyGold = 0),
+      /townhall\[0\].dailyGold/,
     ],
     [
       'a reversed range',
@@ -77,6 +127,11 @@ describe('validateBalance', () => {
       'a negative formula strength per unit level',
       (b) => (b.unitExperience.formulaStrengthPercent = -1),
       /formulaStrengthPercent/,
+    ],
+    [
+      'an unknown object level',
+      (b) => Object.assign(b.map.objectLevels, { resourcePiles: 'many' }),
+      /map.objectLevels.resourcePiles/,
     ],
     ['a free level', (b) => (b.heroes.levelStep = 0), /heroes.levelStep/],
     ['no level at all', (b) => (b.heroes.maxLevel = 0), /heroes.maxLevel/],
@@ -215,6 +270,56 @@ describe('validateBalance', () => {
       'zero generation attempts',
       (b) => (b.battle.maxGenerationAttempts = 0),
       /maxGenerationAttempts/,
+    ],
+    [
+      'an unknown artifact slot',
+      (b) => Object.assign(artifact(b, 'leather-cap'), { slot: 'ring' }),
+      /artifacts.leather-cap.slot/,
+    ],
+    [
+      'an unknown artifact level',
+      (b) => Object.assign(artifact(b, 'leather-cap'), { level: 4 }),
+      /artifacts.leather-cap.level/,
+    ],
+    [
+      'an unknown artifact statistic',
+      (b) =>
+        Object.assign(artifact(b, 'leather-cap'), { modifiers: { luck: 1 } }),
+      /artifacts.leather-cap.modifiers names the unknown statistic "luck"/,
+    ],
+    [
+      'a zero artifact change',
+      (b) => (artifact(b, 'leather-cap').modifiers.defense = 0),
+      /artifacts.leather-cap.modifiers.defense/,
+    ],
+    [
+      'a fractional artifact change',
+      (b) => (artifact(b, 'leather-cap').modifiers.defense = 1.5),
+      /artifacts.leather-cap.modifiers.defense/,
+    ],
+    [
+      'too few level-1 artifacts for a start zone',
+      (b) => (b.map.artifacts.perStartZone = 7),
+      /map.artifacts.perStartZone/,
+    ],
+    [
+      'too few level-2 artifacts for a neutral zone',
+      (b) => (b.map.artifacts.perNeutralZone = 7),
+      /map.artifacts.perNeutralZone/,
+    ],
+    [
+      'a camp chance above 100',
+      (b) => (b.map.artifacts.campPercent = 101),
+      /map.artifacts.campPercent/,
+    ],
+    [
+      'a camp chance without level-3 artifacts',
+      (b) => {
+        for (const [id, type] of Object.entries(b.artifacts)) {
+          if (type.level === 3) delete b.artifacts[id]
+        }
+      },
+      /level 3/,
     ],
   ])('rejects %s', (_name, change, message) => {
     expect(() => validateBalance(changed(change))).toThrow(message)

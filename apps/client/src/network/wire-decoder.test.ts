@@ -1,5 +1,6 @@
 import type { BattleView, PublicRoomState } from '@heroes/shared'
 import { describe, expect, it } from 'vitest'
+import { displayMatchSettings } from '../app/display-balance.js'
 import { createFixtureView } from '../dev/fixture-view.js'
 import { encodeState, encodeView } from '../dev/wire-state.js'
 import { createWireDecoder } from './wire-decoder.js'
@@ -8,6 +9,8 @@ const lobby: PublicRoomState = {
   phase: 'lobby',
   playerCount: 1,
   seats: [{ seat: 0, connected: true, ready: false }],
+  settings: displayMatchSettings.defaults,
+  settingsRevision: 2,
 }
 const active: PublicRoomState = { ...lobby, phase: 'active' }
 const view = createFixtureView()
@@ -18,9 +21,20 @@ describe('wire decoder', () => {
 
     expect(decode(encodeState(lobby))).toEqual({ public: lobby })
     // The server may already hold both slots, but without any values.
-    expect(decode({ ...lobby, playerView0: {}, playerView1: {} })).toEqual({
-      public: lobby,
-    })
+    expect(
+      decode({ ...encodeState(lobby), playerView0: {}, playerView1: {} }),
+    ).toEqual({ public: lobby })
+  })
+
+  it('keeps unchanged settings and reads changed ones', () => {
+    const decode = createWireDecoder()
+    const first = decode(encodeState(lobby)).public.settings
+    expect(decode(encodeState(lobby)).public.settings).toBe(first)
+
+    const settings = { ...lobby.settings, mapSize: 28 }
+    expect(decode(encodeState({ ...lobby, settings })).public.settings).toEqual(
+      settings,
+    )
   })
 
   it.each([0, 1] as const)('reads the own view from slot %i', (seat) => {
@@ -77,7 +91,7 @@ describe('wire decoder', () => {
     const decode = createWireDecoder()
     const seat = { seat: 0 as const, connected: true, ready: false }
     const slot = encodeView(view)
-    const live = { ...active, seats: [seat], playerView0: slot }
+    const live = { ...encodeState(active), seats: [seat], playerView0: slot }
     const first = decode(live)
 
     seat.ready = true
@@ -118,14 +132,18 @@ describe('wire decoder', () => {
     ['a missing section', { matchId: 'match-1' }],
   ])('reports %s instead of hiding it', (_, playerView0) => {
     const decode = createWireDecoder()
-    expect(() => decode({ ...active, playerView0 })).toThrow()
+    expect(() => decode({ ...encodeState(active), playerView0 })).toThrow()
   })
 
   it('refuses a state that reveals the view of the opponent', () => {
     const decode = createWireDecoder()
     const slot = encodeView(view)
     expect(() =>
-      decode({ ...active, playerView0: slot, playerView1: slot }),
+      decode({
+        ...encodeState(active),
+        playerView0: slot,
+        playerView1: slot,
+      }),
     ).toThrow('both players')
   })
 })

@@ -19,11 +19,24 @@ export function orderStacks(
     .sort((a, b) => order.indexOf(a.unitTypeId) - order.indexOf(b.unitTypeId))
 }
 
+/** A count for each unit type: the recruit pool or the weekly growth. */
 export function orderRecruits(
   recruits: Town['availableRecruits'],
   { balance }: MatchRules,
 ): Town['availableRecruits'] {
-  return Object.fromEntries(
-    Object.keys(balance.units).map((id) => [id, recruits[id] ?? 0]),
-  )
+  return counted(Object.keys(balance.units), recruits)
+}
+
+export function orderBuildings(
+  buildings: Town['buildings'],
+  { balance }: MatchRules,
+): Town['buildings'] {
+  return counted(['townhall', ...Object.keys(balance.units)], buildings)
+}
+
+function counted(
+  ids: readonly string[],
+  values: Partial<Record<string, number>>,
+): Record<string, number> {
+  return Object.fromEntries(ids.map((id) => [id, values[id] ?? 0]))
 }

@@ -3,6 +3,7 @@ import type { MatchEngine } from '../../application/game/index.js'
 import type { GameState, MatchPlayer } from '../../application/match/index.js'
 import { accept, reject } from '../../kernel/index.js'
 import { markReady, startTurns } from '../../modules/turns/index.js'
+import { MapGenerationError } from '../../modules/world/index.js'
 
 /**
  * A small match with real state types, to test everything around the rules:
@@ -14,8 +15,10 @@ import { markReady, startTurns } from '../../modules/turns/index.js'
 export interface FakeEngine extends MatchEngine {
   startedMatches: number
   steps: number
-  /** Makes the next start fail, like a map that cannot be generated. */
+  /** Makes the next start fail, like a broken server. */
   failNextStart: boolean
+  /** Makes the next start fail as a map that cannot be generated does. */
+  failNextMap: boolean
   failNextProjection: boolean
 }
 
@@ -32,9 +35,14 @@ export function createFakeEngine(): FakeEngine {
     startedMatches: 0,
     steps: 0,
     failNextStart: false,
+    failNextMap: false,
     failNextProjection: false,
 
     start(playerIds) {
+      if (engine.failNextMap) {
+        engine.failNextMap = false
+        throw new MapGenerationError('internal detail: no valid map')
+      }
       if (engine.failNextStart) {
         engine.failNextStart = false
         throw new Error('internal detail: no valid map')
@@ -86,7 +94,11 @@ export function createFakeEngine(): FakeEngine {
           throw new Error('internal detail: broken rule')
         case 'battle.act':
           return reject('INVALID_PHASE', 'No battle is running')
+        case 'town.build':
+          return reject('ILLEGAL_ACTION', 'The fake engine has no buildings')
         case 'hero.assignPoints':
+        case 'hero.equip':
+        case 'hero.unequip':
           return reject('ILLEGAL_ACTION', 'The fake engine has no heroes')
         case 'hero.previewRoute':
           return reject('INVALID_PHASE', 'Previews are not executed')
@@ -133,13 +145,16 @@ export function createFakeEngine(): FakeEngine {
           ready: state.turns.ready[playerId] ?? false,
           resources,
           heroes: [],
+          artifacts: {},
           town: {
             id: townId,
             ownerId: playerId,
             position: { x: 0, y: 0 },
             garrison: { stacks: [] },
+            buildings: {},
             weeklyGrowth: {},
             availableRecruits: {},
+            builtToday: false,
           },
         },
         visibleEnemies: [],

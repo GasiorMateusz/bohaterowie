@@ -48,5 +48,5 @@ No unknowns needed outside research. The decisions below come from reading the c
 
 ## 9. Balance values
 
-- **Decision**: A `unitExperience` block in the server balance with cumulative boosts per level, validated at start. Recorded as section 1.6 of `docs/08_execution_plan.md`.
+- **Decision**: A `unitExperience` block in the server balance with cumulative boosts per level, validated at start. Recorded as section 1.8 of `docs/08_execution_plan.md`.
 - **Open for the owner**: The thresholds 15, 45 and 105 are proposals from the spec. They can be tuned without code changes.

@@ -154,6 +154,37 @@ Run in two tabs of the built-in browser, with the real client and match engine o
 - A random retreat direction is drawn at most 4 times. A hero with few free neighbours can still stay: with one, in about 59% of retreats.
 - The owner of a town may get no `enemyExperience` for the attacker, as `contracts/protocol.md` describes. This is stricter than FR-014.
 
+## Feature 004: game settings in the lobby
+
+All tasks in `specs/004-lobby-game-settings/tasks.md` are done on the branch `claude/game-settings-lobby-tab-123a03`.
+
+**Checks on 2026-12-26**
+
+- `npm run check` (343 client and 940 server tests) and `npm run build` pass.
+- A review with fresh context found that a newcomer saw no sign of changed settings on the Players tab; the lobby now says so.
+- The two-device steps of `quickstart.md` passed in two browser tabs at phone size against the built server. A start failure was checked over a real socket. Phones were not used.
+
+**Behavior to know about**
+
+- "Cancel ready" sent while the other player changes a setting can show "You are not ready yet".
+- The "Settings changed" notice sits below the settings list, so a player scrolled to the top does not see it at once.
+
+## Feature 004: hero equipment and artifacts
+
+All tasks in `specs/004-hero-equipment/tasks.md` are done.
+
+**Checks on 2026-12-26**
+
+- `npm run check` (357 client and 1007 server tests) and `npm run build` pass after merging the match settings.
+- The full map settings sweep (`SWEEP_FULL=1`) passes.
+- A review with fresh context found one minor display issue, listed below.
+- The project owner ran the two-phone scenario of `quickstart.md` against the built server and reported that everything worked.
+
+**Behavior to know about**
+
+- The match setting "Neutral-zone artifacts" (default 8) does not change the two level-1 artifacts of each start zone or the camp rewards.
+- After changing boots during a turn, the movement counter can show values such as "9/6": the maximum updates at once, the remaining movement at the next turn.
+
 ## Feature 004: unit experience and levels
 
 Tasks T001–T036 and T038 in `specs/004-unit-experience-leveling/tasks.md` are done on the branch `claude/unit-exp-leveling-f35c4a`. T037 is only partly done.

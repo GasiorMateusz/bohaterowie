@@ -4,6 +4,7 @@ import {
   drawMatch,
   path,
   testRules as rules,
+  withHero,
 } from '../../tests/support/match-fixture.js'
 import {
   advanceRoutes,
@@ -168,6 +169,22 @@ describe('what the player sees of the enemy', () => {
   })
 })
 
+it('shows the buildings of an enemy town in sight, but not if it built today', () => {
+  const near = drawMatch({
+    map: wideMap,
+    heroes: { a1: [11, 11], b1: [1, 9] },
+  })
+  const enemyTown = enemiesOf(near, 'a')[0]?.town
+  expect(enemyTown?.buildings).toEqual({
+    townhall: 0,
+    militia: 1,
+    archer: 1,
+    knight: 1,
+  })
+  expect(enemyTown).not.toHaveProperty('builtToday')
+  expect(projectPlayer(near, 'a', rules).ownPlayer.town.builtToday).toBe(false)
+})
+
 it('shows both players the first result only', () => {
   const start = drawMatch({ map: wideMap, heroes: { a1: [1, 1] } })
   const ended = endByDisconnect(start)
@@ -247,5 +264,67 @@ describe('unit levels in the view', () => {
     expect(enemy?.heroes[0]?.army.stacks).toStrictEqual([
       { unitTypeId: 'militia', count: 10 },
     ])
+  })
+})
+
+describe('artifacts in a view', () => {
+  const field = drawMatch({
+    map: ['A.....', '..I...', '..K...', '......', '......', '.....B'],
+    heroes: { a1: [1, 1], b1: [4, 4] },
+  })
+  const armed = withHero(
+    withHero(
+      {
+        ...field,
+        items: {
+          ...field.items,
+          w: { id: 'w', typeId: 'short-sword' },
+          c: { id: 'c', typeId: 'worn-boots' },
+          e: { id: 'e', typeId: 'aegis' },
+        },
+      },
+      'a1',
+      { equipment: { rightArm: 'w' }, inventory: ['c'] },
+    ),
+    'b1',
+    { equipment: { leftArm: 'e' } },
+  )
+  const view = projectPlayer(armed, 'a', rules)
+
+  it('names the type of every artifact that own heroes hold, and no other', () => {
+    expect(view.ownPlayer.artifacts).toEqual({
+      w: 'short-sword',
+      c: 'worn-boots',
+    })
+  })
+
+  it('names the type of an artifact on a visible tile and in a camp', () => {
+    const objects = view.tiles.flatMap((tile) =>
+      tile.visibleObject === undefined ? [] : [tile.visibleObject],
+    )
+    expect(objects).toContainEqual({
+      kind: 'item',
+      itemId: 'item-2-1',
+      artifactType: 'leather-cap',
+    })
+    expect(objects).toContainEqual(
+      expect.objectContaining({ kind: 'camp', artifactType: 'sunblade' }),
+    )
+  })
+
+  it('tells nothing about the equipment of an enemy hero', () => {
+    const text = JSON.stringify(view)
+    expect(text).not.toContain('aegis')
+    expect(view.visibleEnemies[0]?.heroes[0]).not.toHaveProperty('equipment')
+  })
+
+  it('sends no artifact type for a tile that is out of sight', () => {
+    const far = drawMatch({
+      map: ['A.........', ...Array<string>(8).fill('..........'), '........IB'],
+      heroes: { a1: [1, 1], b1: [8, 8] },
+    })
+    expect(JSON.stringify(projectPlayer(far, 'a', rules))).not.toContain(
+      'leather-cap',
+    )
   })
 })

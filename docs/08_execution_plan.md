@@ -11,26 +11,26 @@ All sections are approved. The rows marked **protocol** affect the contracts, wh
 
 ### 1.1 Rules
 
-| ID  | Question                                                         | Decision                                                                                                                                                                                                                                                                                      |
-| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Does weekly growth give free units?                              | No. Growth fills a pool in the town, `Town.availableRecruits` (**protocol**). `town.recruit` pays for units and moves them from the pool to the garrison. The pool holds at most two weeks of growth.                                                                                         |
-| D2  | How does a player get a second hero?                             | Each player has two heroes from the start: one `active`, one `available`. `hero.buyBack` hires the second one for the same price as buying back a defeated hero. Both arrive with no army or items.                                                                                           |
-| D3  | When is a command stale?                                         | An older `expectedViewVersion` is not rejected on its own (**protocol**). The server validates against current state. If validation fails and the version was old, the error is `STALE_STATE`; otherwise it is the specific error. A version newer than the current one is `INVALID_REQUEST`. |
-| D4  | Can a route cross undiscovered tiles?                            | Yes. Acceptance checks only what the player knows, so rejection cannot reveal hidden obstacles. An undiscovered obstacle stops the hero when the step is attempted and costs no movement.                                                                                                     |
-| D5  | What if a route is longer than the remaining movement?           | The hero walks as far as the points allow. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects a second one with `ILLEGAL_ACTION`.                                                                                                                       |
-| D6  | Who may exchange, and at what cost?                              | Two of the player's heroes on adjacent tiles (including diagonals), or a hero standing on its own town. It costs no movement. Neither side may have an active route.                                                                                                                          |
-| D7  | `UnitTransfer` has no direction                                  | Add `direction: 'sourceToTarget' \| 'targetToSource'`, as in `ItemTransfer` (**protocol**).                                                                                                                                                                                                   |
-| D8  | Where does the attacker stand after combat?                      | The attacking step always costs its movement point. An attacker that wins enters the tile and stops. On a draw it stays where it was. A defeated hero leaves the board. Between players, the battle decides the outcome first (section 1.3); the consequences here still apply.               |
-| D9  | Where do dropped items go?                                       | One per tile, starting with the tile where the hero stood, then the nearest tiles that are passable and have no object or other hero. Ties break by row, then column. Items without a tile are destroyed. Items drop before a winning attacker enters, so it can pick one up.                 |
-| D10 | What if a hero defends the town tile?                            | The attacker fights the hero first, then the garrison with its survivors. Both happen in one step. Capture requires winning both and having at least one unit left. A draw at either stage ends the attack. Between players, each stage is a battle (section 1.3).                            |
-| D11 | Can a hero without units fight?                                  | Its strength is zero. It loses to anything stronger, and draws with another empty army without effect. It cannot capture an empty town; the step is stopped.                                                                                                                                  |
-| D12 | Does the match pause during a disconnect?                        | No. The connected player can keep acting and accepted routes finish. The turn cannot end unless the missing player was already ready. After 60 seconds, the match is a draw.                                                                                                                  |
-| D13 | When exactly does the turn change?                               | When both players are ready and no route is active. Ready cannot be withdrawn during a match. The first turn grants no income. The turn-limit result is calculated when the last turn ends.                                                                                                   |
-| D14 | Which end condition wins if several occur together?              | The first one processed. `ended` is final, and later conditions are ignored.                                                                                                                                                                                                                  |
-| D15 | Shared `phase: 'combat'` reveals the opponent's hidden battles   | Combat resolves within one server step, and `combat` never appears in synchronized state (**protocol**). Participants learn about it from `combat.resolved`. Battles between players are the exception: they last several steps and reach only their two participants (section 1.3).          |
-| D16 | The lobby and HUD need the opponent's readiness and connection   | Add `seats: { seat, connected, ready }[]` to `PublicRoomState` (**protocol**). `playerView` is absent until a match starts.                                                                                                                                                                   |
-| D17 | What happens to a seat when a player leaves the lobby?           | It is released at once. Resume tokens matter only during a match.                                                                                                                                                                                                                             |
-| D18 | `MatchResult.reason` has both `draw` and causes that end in draw | Remove `'draw'` from `reason` (**protocol**). `winnerId: null` means a draw, and `reason` states the cause.                                                                                                                                                                                   |
+| ID  | Question                                                         | Decision                                                                                                                                                                                                                                                                                                              |
+| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Does weekly growth give free units?                              | No. Growth fills a pool in the town, `Town.availableRecruits` (**protocol**). `town.recruit` pays for units and moves them from the pool to the garrison. The pool holds at most two weeks of growth. A unit type grows only once the town has its building (`town.build`, **protocol**; feature 004-town-buildings). |
+| D2  | How does a player get a second hero?                             | Each player has two heroes from the start: one `active`, one `available`. `hero.buyBack` hires the second one for the same price as buying back a defeated hero. Both arrive with no army or items.                                                                                                                   |
+| D3  | When is a command stale?                                         | An older `expectedViewVersion` is not rejected on its own (**protocol**). The server validates against current state. If validation fails and the version was old, the error is `STALE_STATE`; otherwise it is the specific error. A version newer than the current one is `INVALID_REQUEST`.                         |
+| D4  | Can a route cross undiscovered tiles?                            | Yes. Acceptance checks only what the player knows, so rejection cannot reveal hidden obstacles. An undiscovered obstacle stops the hero when the step is attempted and costs no movement.                                                                                                                             |
+| D5  | What if a route is longer than the remaining movement?           | The hero walks as far as the points allow. `INSUFFICIENT_MOVEMENT` applies only at zero points. A hero with an active route rejects a second one with `ILLEGAL_ACTION`.                                                                                                                                               |
+| D6  | Who may exchange, and at what cost?                              | Two of the player's heroes on adjacent tiles (including diagonals), or a hero standing on its own town. It costs no movement. Neither side may have an active route.                                                                                                                                                  |
+| D7  | `UnitTransfer` has no direction                                  | Add `direction: 'sourceToTarget' \| 'targetToSource'`, as in `ItemTransfer` (**protocol**).                                                                                                                                                                                                                           |
+| D8  | Where does the attacker stand after combat?                      | The attacking step always costs its movement point. An attacker that wins enters the tile and stops. On a draw it stays where it was. A defeated hero leaves the board. Between players, the battle decides the outcome first (section 1.3); the consequences here still apply.                                       |
+| D9  | Where do dropped items go?                                       | One per tile, starting with the tile where the hero stood, then the nearest tiles that are passable and have no object or other hero. Ties break by row, then column. Items without a tile are destroyed. Items drop before a winning attacker enters, so it can pick one up.                                         |
+| D10 | What if a hero defends the town tile?                            | The attacker fights the hero first, then the garrison with its survivors. Both happen in one step. Capture requires winning both and having at least one unit left. A draw at either stage ends the attack. Between players, each stage is a battle (section 1.3).                                                    |
+| D11 | Can a hero without units fight?                                  | Its strength is zero. It loses to anything stronger, and draws with another empty army without effect. It cannot capture an empty town; the step is stopped.                                                                                                                                                          |
+| D12 | Does the match pause during a disconnect?                        | No. The connected player can keep acting and accepted routes finish. The turn cannot end unless the missing player was already ready. After 60 seconds, the match is a draw.                                                                                                                                          |
+| D13 | When exactly does the turn change?                               | When both players are ready and no route is active. Ready cannot be withdrawn during a match. The first turn grants no income. The turn-limit result is calculated when the last turn ends.                                                                                                                           |
+| D14 | Which end condition wins if several occur together?              | The first one processed. `ended` is final, and later conditions are ignored.                                                                                                                                                                                                                                          |
+| D15 | Shared `phase: 'combat'` reveals the opponent's hidden battles   | Combat resolves within one server step, and `combat` never appears in synchronized state (**protocol**). Participants learn about it from `combat.resolved`. Battles between players are the exception: they last several steps and reach only their two participants (section 1.3).                                  |
+| D16 | The lobby and HUD need the opponent's readiness and connection   | Add `seats: { seat, connected, ready }[]` to `PublicRoomState` (**protocol**). `playerView` is absent until a match starts.                                                                                                                                                                                           |
+| D17 | What happens to a seat when a player leaves the lobby?           | It is released at once. Resume tokens matter only during a match.                                                                                                                                                                                                                                                     |
+| D18 | `MatchResult.reason` has both `draw` and causes that end in draw | Remove `'draw'` from `reason` (**protocol**). `winnerId: null` means a draw, and `reason` states the cause.                                                                                                                                                                                                           |
 
 ### 1.2 Balance
 
@@ -42,13 +42,13 @@ All values live in one validated server configuration. They are a starting point
 | Movement                | 8 points per hero per turn; one step every 250 ms                                       |
 | Vision                  | Radius 4 around the player's own active heroes                                          |
 | Starting resources      | 20 Gold, 10 Wood                                                                        |
-| Daily income            | 5 Gold, 2 Wood                                                                          |
-| Militia                 | Strength 1; costs 2 Gold; weekly growth 8                                               |
-| Archer                  | Strength 2; costs 4 Gold and 1 Wood; weekly growth 5                                    |
-| Knight                  | Strength 5; costs 10 Gold and 2 Wood; weekly growth 2                                   |
+| Daily income            | 5 Gold, 2 Wood, plus the Townhall Gold                                                  |
+| Militia                 | Strength 1; costs 2 Gold                                                                |
+| Archer                  | Strength 2; costs 4 Gold and 1 Wood                                                     |
+| Knight                  | Strength 5; costs 10 Gold and 2 Wood                                                    |
 | Starting hero army      | 10 militia, 3 archers                                                                   |
 | Starting garrison       | 5 militia, 2 archers                                                                    |
-| Starting recruit pool   | One week of growth                                                                      |
+| Starting recruit pool   | Empty; a town starts without buildings                                                  |
 | Hiring or buying a hero | 15 Gold                                                                                 |
 | Map objects             | 6 Gold piles (5–10), 4 Wood piles (3–6), 4 camps, 6 neutral groups, 4 items             |
 | Camps                   | Guard strength 6–10; reward 5 militia or 3 archers                                      |
@@ -57,6 +57,22 @@ All values live in one validated server configuration. They are a starting point
 | Town placement          | Random within opposite 5 × 5 corners; objects divided evenly between the two map halves |
 | Map generation          | Up to 50 seeds, then an explicit error                                                  |
 
+**Town buildings** (feature 004-town-buildings). A town buys at most one level a day, and a building is never sold or lost.
+
+| Building | Level | Price            | Effect            |
+| -------- | ----- | ---------------- | ----------------- |
+| Townhall | 1     | 5 Gold           | +1 Gold per day   |
+| Townhall | 2     | 7 Gold           | +2 Gold per day   |
+| Townhall | 3     | 9 Gold           | +3 Gold per day   |
+| Militia  | 1     | 6 Gold, 3 Wood   | 8 militia / week  |
+| Militia  | 2     | 10 Gold, 5 Wood  | 12 militia / week |
+| Archer   | 1     | 8 Gold, 5 Wood   | 5 archers / week  |
+| Archer   | 2     | 12 Gold, 8 Wood  | 8 archers / week  |
+| Knight   | 1     | 14 Gold, 8 Wood  | 2 knights / week  |
+| Knight   | 2     | 20 Gold, 12 Wood | 3 knights / week  |
+
+Level 1 of a unit building adds half a week of recruits, rounded up, at once. Level 2 only raises the weekly growth. A Townhall level pays from the next day.
+
 **Combat formula (neutral fights only).** Army strength is the sum of `count × unit strength`.
 
 - The stronger side wins and the weaker side loses everything.
@@ -64,7 +80,7 @@ All values live in one validated server configuration. They are a starting point
 - On equal strength, each side loses `ceil(count × 0.5)` from each stack. No hero is defeated, no reward is granted, and no town is captured.
 - The same formula applies to heroes, garrisons, camp guards, and neutral groups. Units lost by a surviving defender stay lost. Fights between players do not use this formula since feature 001-tactical-combat; see section 1.3.
 
-**Known consequence.** Document 05 scores the turn limit as Gold + Wood + number of units. Because every unit costs at least 2 Gold, recruiting lowers a player's score, so hoarding pays off in a match that reaches the limit. This plan keeps the rule; reconsider it after the first playtest.
+**Known consequence.** Document 05 scores the turn limit as Gold + Wood + number of units. Because every unit costs at least 2 Gold, recruiting lowers a player's score, so hoarding pays off in a match that reaches the limit. Buildings add nothing to the score either. This plan keeps the rule; reconsider it after the first playtest.
 
 ### 1.3 Tactical battles (feature 001-tactical-combat)
 
@@ -148,7 +164,69 @@ Rules in short:
 - A defeated hero keeps its experience, level and points, assigned and unassigned, and has them again when it is bought back. It earns nothing from the fight it lost.
 - A player sees their own hero's level, experience and points. The opponent sees hero levels and boosted damage and defense only during a battle between them; experience gained is shown to both participants.
 
-### 1.6 Unit experience and levels (feature 004-unit-experience-leveling)
+### 1.6 Match settings (feature 004-lobby-game-settings)
+
+Source: `specs/004-lobby-game-settings/spec.md`. **Approved by the project owner** (2026-12-26, by approving the spec and plan). The values in sections 1.2 to 1.5 stay as the defaults. Where this section lets players choose a value, the chosen value applies to that match.
+
+| Setting                      | Default | Allowed               |
+| ---------------------------- | ------- | --------------------- |
+| Turn limit                   | 15      | 5 to 60               |
+| Map size                     | 20 × 20 | 20 × 20 to 32 × 32    |
+| Artifacts in neutral zones   | 8       | 0 to 12, even numbers |
+| Obstacle share               | 30%     | 25 to 35%             |
+| Resource piles               | normal  | low, normal, high     |
+| Camps and neutral groups     | normal  | low, normal, high     |
+| Guard strength               | normal  | weak, normal, strong  |
+| Movement points per turn     | 8       | 4 to 20               |
+| Vision radius                | 4       | 2 to 8                |
+| Turns per week               | 5       | 2 to 10               |
+| Starting Gold, starting Wood | 20, 10  | 0 to 100              |
+| Daily Gold, daily Wood       | 5, 2    | 0 to 20               |
+
+The limits live in `apps/server/src/config/match-settings.ts`; the server does not start if a configured default is outside them. Everything else stays owner-only.
+
+Rules in short:
+
+- Either player may change any setting, only in the lobby. A change withdraws both players' readiness, and Ready counts only for the settings that the player has on screen (**protocol**).
+- The settings are fixed for the match, are kept from match to match, and return to the defaults when the server restarts.
+- Object levels apply to every zone and to both start zones equally: low keeps at most one object of each kind that the zone holds by default, high doubles the count. Totals on the map (low, normal, high): Gold piles 4, 6, 12; Wood piles 4, 4, 8; camps 4, 4, 8; neutral groups 4, 6, 12. Artifacts are split equally between the neutral zones.
+- Guard strength multiplies every passage, camp and neutral group strength, and camp and neutral group rewards, by 0.75 (weak) or 1.5 (strong), rounded, never below 1; zero stays zero. These factors and the limits above are to be tuned in playtests.
+- The blocked-tile count is clamped to `ceil(area × 25%)..floor(area × 35%)`, so that rounding never leaves the allowed share.
+- A neutral zone's contents are drawn again, up to 20 times, until they are worth more than a start zone's.
+- If no seed gives a valid map, no match starts, both players stay in the lobby, unready, and are told.
+
+### 1.7 Hero equipment and artifacts (feature 004-hero-equipment)
+
+Source: `specs/004-hero-equipment/spec.md`. **Approved by the project owner** on 2026-12-26. Where this section differs from section 1.2, it applies: items are artifacts, they change statistics, the inventory holds 6, and a default map holds 12 lying artifacts.
+
+| Parameter                      | Value | Meaning                                           |
+| ------------------------------ | ----- | ------------------------------------------------- |
+| `inventoryLimit`               | 6     | Carried artifacts; worn ones do not count         |
+| `map.artifacts.perStartZone`   | 2     | Level-1 artifacts, the same in both start zones   |
+| `map.artifacts.perNeutralZone` | 4     | Level-2 artifacts; the match setting changes this |
+| `map.artifacts.campPercent`    | 50    | Chance that a neutral-zone camp gives an artifact |
+
+| Slot       | Level 1                   | Level 2                                  | Level 3                                           |
+| ---------- | ------------------------- | ---------------------------------------- | ------------------------------------------------- |
+| Helmet     | Leather Cap: defense +1   | Horned Helm: damage +2, defense -1       | Crown of Command: damage +2, defense +2, init. +1 |
+| Chestplate | Padded Vest: health +2    | Iron Cuirass: defense +2, speed -1       | Dragon Cuirass: defense +3, health +5             |
+| Trousers   | Scout Breeches: init. +1  | Chain Leggings: health +4, initiative -1 | Giant's Greaves: health +8, damage +1             |
+| Boots      | Worn Boots: movement +1   | Striders: movement +2, defense -1        | Winged Boots: movement +3, speed +1               |
+| Left arm   | Wooden Shield: defense +1 | Tower Shield: defense +3, damage -1      | Aegis: defense +3, health +3                      |
+| Right arm  | Short Sword: damage +1    | Battle Axe: damage +3, defense -1        | Sunblade: damage +3, speed +1                     |
+
+The catalogue is `artifacts` in `apps/server/src/config/balance.ts`.
+
+Rules in short:
+
+- A hero has six slots (helmet, chestplate, trousers, boots, left arm, right arm). Only worn artifacts have an effect. A collected artifact goes to the inventory.
+- Damage, defense, health, speed and initiative changes apply to every unit of the army; movement applies to the hero and takes effect at the next renewal. Damage, health, speed and movement never fall below 1, defense and initiative never below 0, initiative never above 5.
+- Formula fights count only damage and defense changes, at the rate of level points.
+- A neutral-zone camp gives either units or one level-3 artifact. An artifact that does not fit stays on the camp's tile.
+- A defeated hero drops worn and carried artifacts. Only carried artifacts can be exchanged; garrisons hold none.
+- A player sees their own equipment. For an artifact on a visible tile they see name, slot and level but no changes (a display rule). The opponent learns nothing about equipment except the unit values during a battle.
+
+### 1.8 Unit experience and levels (feature 004-unit-experience-leveling)
 
 Source: `specs/004-unit-experience-leveling/spec.md`. The level boosts, the averaging of merged stacks and the formula effect were **chosen by the project owner**; the thresholds are proposals that the owner may tune.
 

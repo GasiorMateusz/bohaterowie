@@ -1,5 +1,7 @@
 import type {
   ArmyEndpoint,
+  ArtifactSlot,
+  BuildingId,
   Coord,
   HeroId,
   ItemId,
@@ -45,8 +47,15 @@ import {
 /** Local choices of the player. None of them is confirmed game state. */
 export interface UiState {
   interaction: MapInteraction
-  town: { tab: TownTab; counts: RecruitCounts } | null
+  town: {
+    tab: TownTab
+    counts: RecruitCounts
+    /** The building that waits for a confirmation. */
+    pendingBuild?: BuildingId
+  } | null
   exchange: ExchangeForm | null
+  /** The hero whose screen is open. */
+  hero: HeroId | null
   readyConfirmation: ReadyConfirmation | null
   surrenderConfirmation: number | null
   /** The last turn whose start notice the player dismissed. */
@@ -58,6 +67,7 @@ export const initialUiState: UiState = {
   interaction: noInteraction,
   town: null,
   exchange: null,
+  hero: null,
   readyConfirmation: null,
   surrenderConfirmation: null,
   seenTurn: null,
@@ -102,6 +112,11 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
     ...ui,
     interaction: reconcileInteraction(ui.interaction, app),
     exchange: ui.exchange && reconcileExchange(ui.exchange, view),
+    hero: view.ownPlayer.heroes.some(
+      ({ id, status }) => id === ui.hero && status === 'active',
+    )
+      ? ui.hero
+      : null,
     readyConfirmation:
       view.ownPlayer.ready || status.kind !== 'match'
         ? null
@@ -113,6 +128,7 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
   const isUnchanged =
     next.interaction === ui.interaction &&
     next.exchange === ui.exchange &&
+    next.hero === ui.hero &&
     next.readyConfirmation === ui.readyConfirmation &&
     next.surrenderConfirmation === ui.surrenderConfirmation &&
     next.battle === ui.battle
@@ -215,7 +231,34 @@ export class UiController {
 
   showTownTab(tab: TownTab): void {
     const { town } = this.#store.getState()
-    if (town !== null) this.#change({ town: { ...town, tab } })
+    if (town !== null) {
+      this.#change({ town: { tab, counts: town.counts } })
+    }
+  }
+
+  askBuild(buildingId: BuildingId): void {
+    const { town } = this.#store.getState()
+    if (town !== null) {
+      this.#change({ town: { ...town, pendingBuild: buildingId } })
+    }
+  }
+
+  cancelBuild(): void {
+    const { town } = this.#store.getState()
+    if (town !== null) {
+      this.#change({ town: { tab: town.tab, counts: town.counts } })
+    }
+  }
+
+  /** The question stays while the send is refused. */
+  confirmBuild(): void {
+    const { town } = this.#store.getState()
+    const townId = this.#app.getState().view?.ownPlayer.town.id
+    if (town?.pendingBuild === undefined || townId === undefined) return
+    const buildingId = town.pendingBuild
+    const command = { type: 'town.build', townId, buildingId } as const
+    if (this.#controls.send(command) !== 'sent') return
+    this.cancelBuild()
   }
 
   closeTown(): void {
@@ -256,6 +299,28 @@ export class UiController {
 
   closeExchange(): void {
     this.#change({ exchange: null })
+  }
+
+  openHero(heroId: HeroId): void {
+    this.#change({ hero: heroId })
+  }
+
+  closeHero(): void {
+    this.#change({ hero: null })
+  }
+
+  equip(itemId: ItemId): void {
+    const { hero } = this.#store.getState()
+    if (hero !== null) {
+      this.#controls.send({ type: 'hero.equip', heroId: hero, itemId })
+    }
+  }
+
+  unequip(slot: ArtifactSlot): void {
+    const { hero } = this.#store.getState()
+    if (hero !== null) {
+      this.#controls.send({ type: 'hero.unequip', heroId: hero, slot })
+    }
   }
 
   pressReady(): void {

@@ -18,7 +18,7 @@ import {
 } from './battle-state.js'
 import { initiativeOf } from './initiative.js'
 import { logEvent } from './battle-log.js'
-import type { BattleStack } from './stack.js'
+import { effectiveProfile, type BattleStack } from './stack.js'
 
 /** A command for one stack, with domain coordinates (x and y are q and r). */
 export type StackAction =
@@ -65,7 +65,10 @@ export function act(
       'That stack cannot act at this initiative level',
     )
   }
-  const profile = profileFor(profiles, stack.unitTypeId)
+  const profile = effectiveProfile(
+    stack,
+    profileFor(profiles, stack.unitTypeId),
+  )
   const occupied = occupiedBy(battle, stack.id)
   const action = command.action
 
@@ -127,19 +130,13 @@ export function act(
           occupied,
           stack.position,
           action.path,
-          profile.speed + stack.speedBonus,
+          profile.speed,
         )
       ) {
         return reject('INVALID_PATH', 'The path is blocked or too long')
       }
       return accept(
-        planRoute(
-          battle,
-          stack,
-          action.path,
-          profile.speed + stack.speedBonus,
-          undefined,
-        ),
+        planRoute(battle, stack, action.path, profile.speed, undefined),
       )
     }
     case 'attack': {
@@ -161,7 +158,7 @@ export function act(
           occupied,
           stack.position,
           action.path,
-          profile.speed + stack.speedBonus,
+          profile.speed,
         )
       ) {
         return reject('INVALID_PATH', 'The path is blocked or too long')
@@ -188,13 +185,7 @@ export function act(
         return accept(finish(attacked, profiles, rules))
       }
       return accept(
-        planRoute(
-          battle,
-          stack,
-          action.path,
-          profile.speed + stack.speedBonus,
-          target.id,
-        ),
+        planRoute(battle, stack, action.path, profile.speed, target.id),
       )
     }
     case 'shoot': {

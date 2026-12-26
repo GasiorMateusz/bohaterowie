@@ -1,5 +1,6 @@
 import type { Coord } from '@heroes/shared'
 import {
+  defaultArtifactTypes,
   defaultMapRules,
   defaultUnitStrength,
 } from '../../../tests/support/map-defaults.js'
@@ -10,6 +11,7 @@ import type { GeneratedWorld } from './generate-world.js'
 import { builtInLayout } from './layout.js'
 
 export const unitStrength = defaultUnitStrength
+export const artifactTypes = defaultArtifactTypes
 
 /** The checker's input for a generated map, rebuilt from the map itself. */
 export function planFor(

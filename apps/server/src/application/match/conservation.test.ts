@@ -20,7 +20,7 @@ import {
 let fights = 0
 const rules = { ...testRules, createId: () => `fight-${++fights}` }
 
-const start = drawMatch({
+const drawn = drawMatch({
   map: [
     'A.I.W..I',
     '..#.I.C.',
@@ -28,11 +28,26 @@ const start = drawMatch({
     '.RN.I..W',
     'W..I.NR.',
     '.#.R...I',
-    '.C.I.#..',
+    '.K.I.#..',
     'I..W.I.B',
   ],
   heroes: { a1: [0, 0], b1: [7, 7] },
   reserves: ['a2', 'b2'],
+})
+// Without the knight building, so that the walk also builds a first level.
+const start: GameState = deepFreeze({
+  ...drawn,
+  towns: Object.fromEntries(
+    Object.values(drawn.towns).map((town) => [
+      town.id,
+      {
+        ...town,
+        buildings: { ...town.buildings, knight: 0 },
+        weeklyGrowth: { ...town.weeklyGrowth, knight: 0 },
+        availableRecruits: { ...town.availableRecruits, knight: 0 },
+      },
+    ]),
+  ),
 })
 const unitTypes = Object.keys(defaultBalance.units)
 const resourceTypes: ResourceType[] = ['gold', 'wood']
@@ -62,12 +77,10 @@ const poolOf = (town: Town, unitTypeId: string) =>
 
 /** What the new week adds to the pools of both towns. */
 function growthAfter(state: GameState, unitTypeId: string): number {
-  const weekly = defaultBalance.units[unitTypeId]!.weeklyGrowth
-  return Object.values(state.towns).reduce(
-    (sum, town) =>
-      sum + Math.min(weekly, 2 * weekly - poolOf(town, unitTypeId)),
-    0,
-  )
+  return Object.values(state.towns).reduce((sum, town) => {
+    const weekly = town.weeklyGrowth[unitTypeId] ?? 0
+    return sum + Math.min(weekly, 2 * weekly - poolOf(town, unitTypeId))
+  }, 0)
 }
 
 /** Losses as reported; those of neutral units are known from the attacker. */
@@ -109,16 +122,42 @@ function totalOf(state: GameState, resource: ResourceType): number {
 }
 
 function itemsOf(state: GameState): string[] {
-  const onMap = Object.values(state.world.objects).flatMap((object) =>
-    object.kind === 'item' ? [object.itemId] : [],
-  )
+  const onMap = Object.values(state.world.objects).flatMap((object) => {
+    if (object.kind === 'item') return [object.itemId]
+    return object.kind === 'camp' && object.artifactId !== undefined
+      ? [object.artifactId]
+      : []
+  })
   const carried = Object.values(state.heroes).flatMap(
-    ({ inventory }) => inventory,
+    ({ inventory, equipment }) => [...inventory, ...Object.values(equipment)],
   )
   return [...onMap, ...carried].sort()
 }
 
-function costOf(command: MatchCommand, resource: ResourceType): number {
+/** The level that a build command buys, read from the state before it. */
+function boughtLevel(before: GameState, command: MatchCommand) {
+  if (command.type !== 'town.build') return undefined
+  const level = before.towns[command.townId]?.buildings[command.buildingId] ?? 0
+  const { townhall, units } = defaultBalance.buildings
+  if (command.buildingId === 'townhall') {
+    return {
+      level,
+      unitTypeId: undefined,
+      weeklyGrowth: 0,
+      ...townhall[level]!,
+    }
+  }
+  const unit = units[command.buildingId]![level]!
+  return { level, unitTypeId: command.buildingId, ...unit }
+}
+
+function costOf(
+  before: GameState,
+  command: MatchCommand,
+  resource: ResourceType,
+): number {
+  const built = boughtLevel(before, command)
+  if (built !== undefined) return built.cost[resource]
   if (command.type === 'hero.buyBack') return defaultBalance.heroPrice[resource]
   return command.type === 'town.recruit'
     ? defaultBalance.units[command.unitTypeId]!.cost[resource] * command.count
@@ -134,8 +173,18 @@ function checkStep(
 ) {
   const turnChanged = after.turns.turn > before.turns.turn
   for (const resource of resourceTypes) {
-    const income = turnChanged ? 2 * defaultBalance.dailyIncome[resource] : 0
-    const cost = spent.reduce((sum, item) => sum + costOf(item, resource), 0)
+    const townhalls = Object.values(before.towns).reduce((sum, town) => {
+      const level = town.buildings.townhall ?? 0
+      const built = defaultBalance.buildings.townhall[level - 1]
+      return sum + (resource === 'gold' ? (built?.dailyGold ?? 0) : 0)
+    }, 0)
+    const income = turnChanged
+      ? 2 * defaultBalance.dailyIncome[resource] + townhalls
+      : 0
+    const cost = spent.reduce(
+      (sum, item) => sum + costOf(before, item, resource),
+      0,
+    )
     expect(totalOf(after, resource)).toBe(
       totalOf(before, resource) + income - cost,
     )
@@ -143,8 +192,18 @@ function checkStep(
   const weekStarted = after.turns.week > before.turns.week
   for (const unitTypeId of unitTypes) {
     const growth = weekStarted ? growthAfter(before, unitTypeId) : 0
+    // A first level puts half a week of recruits into the pool.
+    const atOnce = spent.reduce((sum, item) => {
+      const built = boughtLevel(before, item)
+      return built?.unitTypeId === unitTypeId && built.level === 0
+        ? sum + Math.ceil(built.weeklyGrowth / 2)
+        : sum
+    }, 0)
     expect(unitsOf(after, unitTypeId)).toBe(
-      unitsOf(before, unitTypeId) + growth - lossesIn(messages, unitTypeId),
+      unitsOf(before, unitTypeId) +
+        growth +
+        atOnce -
+        lossesIn(messages, unitTypeId),
     )
   }
   for (const { resources } of Object.values(after.players)) {
@@ -164,7 +223,7 @@ function checkStep(
       .sort(),
   ).toEqual([...after.routeOrder].sort())
   for (const { inventory, movementRemaining } of heroes) {
-    expect(inventory.length).toBeLessThanOrEqual(3)
+    expect(inventory.length).toBeLessThanOrEqual(6)
     expect(movementRemaining).toBeGreaterThanOrEqual(0)
   }
 }
@@ -237,7 +296,10 @@ it(
     expect([...accepted.keys()].sort()).toEqual([
       'army.exchange',
       'hero.buyBack',
+      'hero.equip',
       'hero.move',
+      'hero.unequip',
+      'town.build',
       'town.recruit',
       'turn.ready',
     ])

@@ -1,7 +1,10 @@
 import type {
   Army,
   BattleView,
+  ItemId,
+  OwnTown,
   PlayerId,
+  TileView,
   Town,
   VisibleEnemyView,
 } from '@heroes/shared'
@@ -15,7 +18,7 @@ import { projectBattle } from '../battle/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules, PlayerProjection } from './match-types.js'
 import { heroesOf, requirePlayer, townOf } from './state-access.js'
-import { orderRecruits, orderStacks } from './unit-order.js'
+import { orderBuildings, orderRecruits, orderStacks } from './unit-order.js'
 import { visibleTo } from './vision.js'
 
 /**
@@ -31,13 +34,15 @@ export function projectPlayer(
   const player = requirePlayer(state, playerId)
   const heroes = heroesOf(state, player)
   const visible = visibleTo(state, playerId, rules)
-  const town = townOf(state, player)
+  const town = ownTownView(townOf(state, player), rules)
   return {
     matchId: state.matchId,
     phase: state.phase,
     turn: state.turns.turn,
     week: state.turns.week,
-    tiles: projectTiles(state.world, player.explored, visible),
+    tiles: projectTiles(state.world, player.explored, visible).map((tile) =>
+      nameArtifact(state, tile),
+    ),
     ownPlayer: {
       id: playerId,
       ready: state.turns.ready[playerId] ?? false,
@@ -47,6 +52,13 @@ export function projectPlayer(
         army: withLevels(hero.army, rules),
       })),
       town: { ...town, garrison: withLevels(town.garrison, rules) },
+      artifacts: artifactTypes(
+        state,
+        heroes.flatMap(({ inventory, equipment }) => [
+          ...inventory,
+          ...Object.values(equipment),
+        ]),
+      ),
     },
     visibleEnemies: Object.values(state.players)
       .filter(({ id }) => id !== playerId)
@@ -54,6 +66,38 @@ export function projectPlayer(
     ...(state.result === null ? {} : { result: state.result }),
     ...withBattle(state, playerId, rules),
   }
+}
+
+function artifactTypes(
+  state: GameState,
+  itemIds: readonly ItemId[],
+): Record<ItemId, string> {
+  return Object.fromEntries(
+    [...itemIds].sort().map((id) => [id, typeIdOf(state, id)]),
+  )
+}
+
+/** Adds the type of an artifact that lies on a tile or waits in a camp. */
+function nameArtifact(state: GameState, tile: TileView): TileView {
+  const object = tile.visibleObject
+  const itemId =
+    object?.kind === 'item'
+      ? object.itemId
+      : object?.kind === 'camp'
+        ? object.artifactId
+        : undefined
+  if (itemId === undefined) return tile
+  if (object?.kind !== 'item' && object?.kind !== 'camp') return tile
+  return {
+    ...tile,
+    visibleObject: { ...object, artifactType: typeIdOf(state, itemId) },
+  }
+}
+
+function typeIdOf(state: GameState, itemId: ItemId): string {
+  const item = state.items[itemId]
+  if (item === undefined) throw new Error(`The match has no item "${itemId}"`)
+  return item.typeId
 }
 
 function withBattle(
@@ -102,10 +146,20 @@ function projectEnemy(
 }
 
 /** All of an enemy town is visible, but not how it came to be so. */
-function projectTown(town: Town, rules: MatchRules): Town {
+function projectTown(town: OwnTown, rules: MatchRules): Town {
+  const { builtToday: _, ...visible } = ownTownView(town, rules)
+  void _
   return {
-    ...town,
+    ...visible,
     garrison: { stacks: orderStacks(town.garrison.stacks, rules) },
     availableRecruits: orderRecruits(town.availableRecruits, rules),
+  }
+}
+
+function ownTownView(town: OwnTown, rules: MatchRules): OwnTown {
+  return {
+    ...town,
+    buildings: orderBuildings(town.buildings, rules),
+    weeklyGrowth: orderRecruits(town.weeklyGrowth, rules),
   }
 }

@@ -18,6 +18,7 @@ import {
 import { coordKey, objectAt } from '../../modules/world/index.js'
 import { enterTile } from '../match/consequences.js'
 import {
+  artifactModifiers,
   endMatch,
   heroPositions,
   loseHero,
@@ -51,7 +52,23 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
   const attackerLeft = survivors(battle, 'attacker')
   const defenderLeft = survivors(battle, 'defender')
 
-  const lost = hitPointsLost(battle, [attackerBefore, defenderBefore], rules)
+  // Each army with the health change that its units started the battle with.
+  const healthBonus = (heroId: HeroId) =>
+    artifactModifiers(state, requireHero(state, heroId), rules).health
+  const lost = hitPointsLost(
+    battle,
+    [
+      { army: attackerBefore, healthBonus: healthBonus(attackerHeroId) },
+      {
+        army: defenderBefore,
+        healthBonus:
+          battle.defender.kind === 'hero'
+            ? healthBonus(battle.defender.heroId)
+            : 0,
+      },
+    ],
+    rules,
+  )
   const { winner } = battle.result
   const retreated = retreatingSide(battle)
   const percentFor = (side: BattleSide) => {
@@ -138,16 +155,19 @@ export function settleBattle(state: GameState, rules: MatchRules): MatchUpdate {
  */
 function hitPointsLost(
   battle: Battle,
-  armiesBefore: Army[],
+  sidesBefore: { army: Army; healthBonus: number }[],
   rules: MatchRules,
 ): number {
   const profiles = combatProfiles(rules.balance)
-  const before = armiesBefore
-    .flatMap(({ stacks }) => stacks)
-    .reduce((total, { unitTypeId, count }) => {
+  const before = sidesBefore
+    .flatMap(({ army, healthBonus }) =>
+      army.stacks.map((stack) => ({ ...stack, healthBonus })),
+    )
+    .reduce((total, { unitTypeId, count, healthBonus }) => {
       const profile = profiles[unitTypeId]
       if (!profile) throw new Error(`Unknown unit type "${unitTypeId}"`)
-      return total + count * profile.unitHealth
+      // The same floor as in the battle: see effectiveProfile.
+      return total + count * Math.max(1, profile.unitHealth + healthBonus)
     }, 0)
   return battle.stacks.reduce((left, { health }) => left - health, before)
 }

@@ -1,13 +1,25 @@
 import type {
   ArmyEndpoint,
+  ArtifactSlot,
   BattleAction,
   ClientCommand,
   ClientCommandEnvelope,
   Coord,
   ItemTransfer,
+  MatchSettingChanges,
+  MatchSettings,
   TransferDirection,
   UnitTransfer,
 } from '@heroes/shared'
+import {
+  isAllowedResourceAmount,
+  isAllowedSetting,
+  resourceSettings,
+  resourceTypes,
+  singleValueSettings,
+  type ResourceSetting,
+  type SingleValueSetting,
+} from '../../config/match-settings.js'
 import { readFields } from './read-fields.js'
 
 export interface EnvelopeLimits {
@@ -20,6 +32,14 @@ export type ParsedEnvelope =
   | { ok: false; requestId: string }
 
 const maxIdLength = 64
+const artifactSlots: readonly ArtifactSlot[] = [
+  'helmet',
+  'chestplate',
+  'trousers',
+  'boots',
+  'leftArm',
+  'rightArm',
+]
 /** Far above the few unit types and items that two armies can hold. */
 const maxTransfers = 32
 
@@ -54,10 +74,19 @@ function readCommand(
   switch (fields?.type) {
     case 'lobby.ready': {
       const { ready } = fields
-      return typeof ready === 'boolean'
-        ? { type: 'lobby.ready', ready }
+      const settingsRevision = readCount(fields.settingsRevision)
+      return typeof ready === 'boolean' && settingsRevision !== undefined
+        ? { type: 'lobby.ready', ready, settingsRevision }
         : undefined
     }
+    case 'lobby.configure': {
+      const changes = readSettingChanges(fields.changes)
+      return changes === undefined
+        ? undefined
+        : { type: 'lobby.configure', changes }
+    }
+    case 'lobby.resetSettings':
+      return { type: 'lobby.resetSettings' }
     case 'turn.ready':
       return { type: 'turn.ready' }
     case 'match.surrender':
@@ -98,6 +127,13 @@ function readCommand(
         ? { type: 'town.recruit', townId, unitTypeId, count }
         : undefined
     }
+    case 'town.build': {
+      const townId = readId(fields.townId)
+      const buildingId = readId(fields.buildingId)
+      return townId !== undefined && buildingId !== undefined
+        ? { type: 'town.build', townId, buildingId }
+        : undefined
+    }
     case 'hero.buyBack': {
       const townId = readId(fields.townId)
       const heroId = readId(fields.heroId)
@@ -115,6 +151,20 @@ function readCommand(
         ? { type: 'hero.assignPoints', heroId, damage, defense }
         : undefined
     }
+    case 'hero.equip': {
+      const heroId = readId(fields.heroId)
+      const itemId = readId(fields.itemId)
+      return heroId !== undefined && itemId !== undefined
+        ? { type: 'hero.equip', heroId, itemId }
+        : undefined
+    }
+    case 'hero.unequip': {
+      const heroId = readId(fields.heroId)
+      const slot = readSlot(fields.slot)
+      return heroId !== undefined && slot !== undefined
+        ? { type: 'hero.unequip', heroId, slot }
+        : undefined
+    }
     case 'battle.act': {
       const battleId = readId(fields.battleId)
       const stackId = readId(fields.stackId)
@@ -128,6 +178,52 @@ function readCommand(
     default:
       return undefined
   }
+}
+
+/** Undefined when a value is not allowed or no known setting is named. */
+function readSettingChanges(value: unknown): MatchSettingChanges | undefined {
+  const fields = readFields(value)
+  const changes: MatchSettingChanges = {}
+  for (const name of singleValueSettings) {
+    const setting = fields?.[name]
+    if (setting === undefined) continue
+    if (!copySetting(changes, name, setting)) return undefined
+  }
+  for (const name of resourceSettings) {
+    const setting = fields?.[name]
+    if (setting === undefined) continue
+    const amounts = readAmounts(name, setting)
+    if (amounts === undefined) return undefined
+    changes[name] = amounts
+  }
+  return Object.keys(changes).length === 0 ? undefined : changes
+}
+
+/** False, and no change, when the value is not allowed. */
+function copySetting<Field extends SingleValueSetting>(
+  changes: Partial<Pick<MatchSettings, Field>>,
+  field: Field,
+  value: unknown,
+): boolean {
+  if (!isAllowedSetting(field, value)) return false
+  changes[field] = value
+  return true
+}
+
+/** Undefined when an amount is not allowed or no resource is named. */
+function readAmounts(
+  field: ResourceSetting,
+  value: unknown,
+): MatchSettingChanges[ResourceSetting] {
+  const fields = readFields(value)
+  const amounts: MatchSettingChanges[ResourceSetting] = {}
+  for (const type of resourceTypes) {
+    const amount = fields?.[type]
+    if (amount === undefined) continue
+    if (!isAllowedResourceAmount(field, type, amount)) return undefined
+    amounts[type] = amount
+  }
+  return Object.keys(amounts).length === 0 ? undefined : amounts
 }
 
 function readBattleAction(
@@ -162,6 +258,10 @@ function readBattleAction(
     default:
       return undefined
   }
+}
+
+function readSlot(value: unknown): ArtifactSlot | undefined {
+  return artifactSlots.find((slot) => slot === value)
 }
 
 function readEndpoint(value: unknown): ArmyEndpoint | undefined {

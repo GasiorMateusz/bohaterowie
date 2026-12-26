@@ -1,3 +1,4 @@
+import type { ItemId } from './ids.js'
 import type {
   Army,
   Coord,
@@ -5,6 +6,7 @@ import type {
   Hero,
   MapObject,
   MatchResult,
+  OwnTown,
   Town,
 } from './entities.js'
 import type { BattleView } from './battle.js'
@@ -34,7 +36,9 @@ export interface OwnPlayerView {
   ready: boolean
   resources: Record<ResourceType, number>
   heroes: Hero[]
-  town: Town
+  town: OwnTown
+  /** The catalogue type of every artifact that own heroes wear or carry. */
+  artifacts: Record<ItemId, string>
 }
 
 export interface VisibleEnemyView {

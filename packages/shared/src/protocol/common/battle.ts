@@ -22,7 +22,10 @@ export interface BattleStackView {
   /** Per unit, with the hero and level bonuses, without the Defend bonus. */
   damage: number
   defense: number
+  /** Per unit, with the changes of the hero's artifacts. */
+  unitHealth: number
   speed: number
+  initiative: number
   hasActed: boolean
   isDefending: boolean
 }

@@ -7,10 +7,13 @@ import {
   defeatHero,
 } from '../heroes/index.js'
 import {
+  build,
   createTown,
+  townhallGold,
   growRecruits,
   hireHero,
   recruit,
+  type BuildingRules,
   type HireRules,
   type UnitCatalog,
 } from './index.js'
@@ -24,36 +27,41 @@ function deepFreeze<T>(value: T): T {
 }
 
 const units: UnitCatalog = deepFreeze({
-  militia: { cost: { gold: 2, wood: 0 }, weeklyGrowth: 8 },
-  archer: { cost: { gold: 4, wood: 1 }, weeklyGrowth: 5 },
+  militia: { cost: { gold: 2, wood: 0 } },
+  archer: { cost: { gold: 4, wood: 1 } },
 })
 
-function townWithPool(startingPoolWeeks: number) {
-  return deepFreeze(
-    createTown({
-      id: 'town-1',
-      ownerId: 'player-1',
-      position: { x: 2, y: 3 },
-      garrison: createArmy({ militia: 5 }),
-      units,
-      startingPoolWeeks,
-    }),
-  )
-}
+const emptyTown = deepFreeze(
+  createTown({
+    id: 'town-1',
+    ownerId: 'player-1',
+    position: { x: 2, y: 3 },
+    garrison: createArmy({ militia: 5 }),
+    unitTypeIds: Object.keys(units),
+  }),
+)
 
-const town = townWithPool(1)
+/** A town with both unit buildings and one week of growth in the pool. */
+const town = deepFreeze({
+  ...emptyTown,
+  buildings: { townhall: 0, militia: 1, archer: 1 },
+  weeklyGrowth: { militia: 8, archer: 5 },
+  availableRecruits: { militia: 8, archer: 5 },
+})
 
 describe('createTown', () => {
-  it('starts with the given weeks of growth in the pool', () => {
-    expect(townWithPool(2)).toEqual({
+  it('starts without buildings, growth, or recruits', () => {
+    expect(emptyTown).toEqual({
       id: 'town-1',
       ownerId: 'player-1',
       position: { x: 2, y: 3 },
       garrison: createArmy({ militia: 5 }),
-      weeklyGrowth: { militia: 8, archer: 5 },
-      availableRecruits: { militia: 16, archer: 10 },
+      buildings: { townhall: 0, militia: 0, archer: 0 },
+      weeklyGrowth: { militia: 0, archer: 0 },
+      availableRecruits: { militia: 0, archer: 0 },
+      builtToday: false,
     })
-    expect(townWithPool(0).availableRecruits).toEqual({ militia: 0, archer: 0 })
+    expect(growRecruits(emptyTown, 2)).toEqual(emptyTown)
   })
 })
 
@@ -175,6 +183,7 @@ describe('hireHero', () => {
           movementRemaining: 8,
           army: { stacks: [] },
           inventory: [],
+          equipment: {},
           activePath: null,
           experience: 0,
           level: 1,
@@ -223,5 +232,171 @@ describe('hireHero', () => {
     expect(
       hireHero(town, deepFreeze(heroes), heroId, tooLittle, rules),
     ).toMatchObject({ ok: false, violation: { code } })
+  })
+})
+
+describe('build', () => {
+  const rules: BuildingRules = deepFreeze({
+    townhall: [],
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+      archer: [
+        { cost: { gold: 8, wood: 5 }, weeklyGrowth: 5 },
+        { cost: { gold: 12, wood: 8 }, weeklyGrowth: 8 },
+      ],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  it('pays the price and gives half a week of recruits at once', () => {
+    expect(build(emptyTown, { gold: 7, wood: 4 }, 'militia', rules)).toEqual({
+      ok: true,
+      value: {
+        town: {
+          ...emptyTown,
+          buildings: { townhall: 0, militia: 1, archer: 0 },
+          weeklyGrowth: { militia: 8, archer: 0 },
+          availableRecruits: { militia: 4, archer: 0 },
+          builtToday: true,
+        },
+        resources: { gold: 1, wood: 1 },
+      },
+    })
+  })
+
+  it('rounds half of an odd growth up', () => {
+    const built = build(emptyTown, rich, 'archer', rules)
+    expect(built.ok && built.value.town.availableRecruits.archer).toBe(3)
+  })
+
+  it('accepts one purchase a day', () => {
+    const built = build(emptyTown, rich, 'militia', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    const town = deepFreeze(built.value.town)
+    expect(build(town, rich, 'archer', rules)).toMatchObject({
+      ok: false,
+      violation: { code: 'ILLEGAL_ACTION' },
+    })
+  })
+
+  it.each(['dragon', 'constructor', '__proto__'])(
+    'rejects the unknown building %s',
+    (buildingId) => {
+      expect(build(emptyTown, rich, buildingId, rules)).toMatchObject({
+        ok: false,
+        violation: { code: 'ILLEGAL_ACTION' },
+      })
+    },
+  )
+
+  it.each([
+    { gold: 5, wood: 3 },
+    { gold: 6, wood: 2 },
+  ])('rejects a price that $gold Gold and $wood Wood cannot pay', (poor) => {
+    const result = build(emptyTown, deepFreeze(poor), 'militia', rules)
+    expect(result).toMatchObject({
+      ok: false,
+      violation: { code: 'INSUFFICIENT_RESOURCES' },
+    })
+  })
+})
+
+describe('upgrading a unit building', () => {
+  const rules: BuildingRules = deepFreeze({
+    townhall: [],
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  function upgraded() {
+    const result = build(town, rich, 'militia', rules)
+    if (!result.ok) throw new Error(result.violation.message)
+    return result.value
+  }
+
+  it('raises the weekly growth and adds no recruits at once', () => {
+    const { town: after, resources } = upgraded()
+    expect(after.buildings.militia).toBe(2)
+    expect(after.weeklyGrowth.militia).toBe(12)
+    expect(after.availableRecruits.militia).toBe(8)
+    expect(resources).toEqual({ gold: 90, wood: 95 })
+  })
+
+  it('fills the pool up to two weeks of the new growth', () => {
+    let grown = upgraded().town
+    grown = growRecruits(grown, 2)
+    expect(grown.availableRecruits.militia).toBe(20)
+    expect(growRecruits(grown, 2).availableRecruits.militia).toBe(24)
+  })
+
+  it('has no third level', () => {
+    const next = deepFreeze({ ...upgraded().town, builtToday: false })
+    expect(build(next, rich, 'militia', rules)).toMatchObject({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This building is at its highest level',
+      },
+    })
+  })
+
+  it('starts at level 1, whatever the player can pay', () => {
+    const first = build(emptyTown, rich, 'militia', rules)
+    expect(first.ok && first.value.town.buildings.militia).toBe(1)
+  })
+})
+
+describe('the Townhall', () => {
+  const rules: BuildingRules = deepFreeze({
+    townhall: [
+      { cost: { gold: 5, wood: 0 }, dailyGold: 1 },
+      { cost: { gold: 7, wood: 0 }, dailyGold: 2 },
+      { cost: { gold: 9, wood: 0 }, dailyGold: 3 },
+    ],
+    units: {
+      militia: [{ cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 }],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  function nextDay(current: typeof emptyTown) {
+    const built = build(current, rich, 'townhall', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    return deepFreeze({ ...built.value.town, builtToday: false })
+  }
+
+  it('has three levels, which change no recruits', () => {
+    let current = emptyTown
+    const gold = [townhallGold(current, rules)]
+    for (let level = 1; level <= 3; level += 1) {
+      current = nextDay(current)
+      gold.push(townhallGold(current, rules))
+    }
+    expect(gold).toEqual([0, 1, 2, 3])
+    expect(current.buildings.townhall).toBe(3)
+    expect(current.availableRecruits).toEqual(emptyTown.availableRecruits)
+    expect(current.weeklyGrowth).toEqual(emptyTown.weeklyGrowth)
+    expect(build(current, rich, 'townhall', rules)).toMatchObject({
+      ok: false,
+      violation: { message: 'This building is at its highest level' },
+    })
+  })
+
+  it('shares the one purchase of the day', () => {
+    const built = build(emptyTown, rich, 'townhall', rules)
+    if (!built.ok) throw new Error(built.violation.message)
+    const after = deepFreeze(built.value.town)
+    expect(build(after, rich, 'militia', rules)).toMatchObject({
+      ok: false,
+      violation: { message: 'The town has already built today' },
+    })
   })
 })

@@ -25,7 +25,12 @@ import type {
 import { unitLevel } from '../../modules/heroes/index.js'
 import { objectAt } from '../../modules/world/index.js'
 import type { UnitLevel } from '../../config/balance.js'
-import { requireHero, requireTown, updateHero } from '../match/consequences.js'
+import {
+  artifactModifiers,
+  requireHero,
+  requireTown,
+  updateHero,
+} from '../match/consequences.js'
 import { combatProfiles } from './combat-profiles.js'
 
 /** One side of a battle as it stands before it starts. */
@@ -88,7 +93,7 @@ export function startBattle(
       attackerStacks,
       field.start.attacker,
       profiles,
-      attacker,
+      stackBonuses(state, attacker, rules),
       rules.balance.unitExperience.levels,
     ),
     ...placeSide(
@@ -97,7 +102,7 @@ export function startBattle(
       defenderStacks,
       field.start.defender,
       profiles,
-      defender.hero,
+      defender.hero && stackBonuses(state, defender.hero, rules),
       rules.balance.unitExperience.levels,
     ),
   ]
@@ -155,7 +160,7 @@ function placeSide(
   units: readonly UnitStack[],
   starts: readonly HexCoord[],
   profiles: Readonly<Record<string, UnitCombatProfile>>,
-  hero: Hero | undefined,
+  bonuses: StackBonuses | undefined,
   levels: readonly UnitLevel[],
 ): BattleStack[] {
   return units.map((unit, index) => {
@@ -174,13 +179,29 @@ function placeSide(
       count: unit.count,
       position: start,
       profile,
-      damageBonus: (hero?.damageBonus ?? 0) + (boost?.damage ?? 0),
-      defenseBonus: (hero?.defenseBonus ?? 0) + (boost?.defense ?? 0),
+      ...bonuses,
+      // The level boosts come on top of what the hero gives.
+      damageBonus: (bonuses?.damageBonus ?? 0) + (boost?.damage ?? 0),
+      defenseBonus: (bonuses?.defenseBonus ?? 0) + (boost?.defense ?? 0),
+      speedBonus: (bonuses?.speedBonus ?? 0) + (boost?.speed ?? 0),
       level,
-      speedBonus: boost?.speed ?? 0,
     })
   })
 }
+
+/** What a hero adds to every unit: level points and worn artifacts. */
+export function stackBonuses(state: GameState, hero: Hero, rules: MatchRules) {
+  const worn = artifactModifiers(state, hero, rules)
+  return {
+    damageBonus: hero.damageBonus + worn.damage,
+    defenseBonus: hero.defenseBonus + worn.defense,
+    healthBonus: worn.health,
+    speedBonus: worn.speed,
+    initiativeBonus: worn.initiative,
+  }
+}
+
+type StackBonuses = ReturnType<typeof stackBonuses>
 
 function stopRoute(state: GameState, heroId: HeroId): GameState {
   const hero = requireHero(state, heroId)

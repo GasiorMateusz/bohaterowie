@@ -36,6 +36,7 @@ const activeHero: Hero = deepFreeze({
   movementRemaining: 2,
   army: createArmy({ militia: 10, archer: 3 }),
   inventory: ['item-b', 'item-a'],
+  equipment: {},
   activePath: [{ x: 4, y: 4 }],
   experience: 120,
   level: 2,
@@ -92,6 +93,7 @@ describe('hero status', () => {
       movementRemaining: 0,
       army: { stacks: [] },
       inventory: [],
+      equipment: {},
       activePath: null,
       experience: 0,
       level: 1,
@@ -125,6 +127,7 @@ describe('hero status', () => {
         movementRemaining: 0,
         army: { stacks: [] },
         inventory: [],
+        equipment: {},
         activePath: null,
         experience: 120,
         level: 2,
@@ -134,6 +137,13 @@ describe('hero status', () => {
       },
       droppedItems: ['item-b', 'item-a'],
     })
+  })
+
+  it('drops the worn artifacts too and leaves the slots empty', () => {
+    const wearing = { ...activeHero, equipment: { helmet: 'item-c' } }
+    const { hero, droppedItems } = defeatHero(wearing)
+    expect(droppedItems).toEqual(['item-b', 'item-a', 'item-c'])
+    expect(hero.equipment).toEqual({})
   })
 
   it('keeps the progress of a defeated hero when it returns to the board', () => {

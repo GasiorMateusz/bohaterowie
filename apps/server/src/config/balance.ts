@@ -1,4 +1,9 @@
-import type { ResourceType, UnitTypeId } from '@heroes/shared'
+import type {
+  ArtifactType,
+  ObjectLevel,
+  ResourceType,
+  UnitTypeId,
+} from '@heroes/shared'
 import type { BiomeId, ZoneId } from '../modules/world/index.js'
 
 export type ResourceAmounts = Record<ResourceType, number>
@@ -25,9 +30,15 @@ export type UnitBattleBalance =
 export interface UnitBalance {
   strength: number
   cost: ResourceAmounts
-  weeklyGrowth: number
   /** Tactical battle values. Proposals awaiting owner approval (plan.md decision 1). */
   battle: UnitBattleBalance
+}
+
+/** One list entry for each level of a building, from level 1 up. */
+export interface BuildingsBalance {
+  /** `dailyGold` is the total at that level, not an addition. */
+  townhall: { cost: ResourceAmounts; dailyGold: number }[]
+  units: Record<UnitTypeId, { cost: ResourceAmounts; weeklyGrowth: number }[]>
 }
 
 export interface BattleBalance {
@@ -91,6 +102,8 @@ export interface MapBalance {
   townCornerSize: number
   /** Seeds tried before map generation fails with an explicit error. */
   maxSeeds: number
+  /** Low keeps at most one of each object in a zone; high doubles the counts. */
+  objectLevels: { resourcePiles: ObjectLevel; guardedObjects: ObjectLevel }
   biomes: Record<BiomeId, { movementCost: number }>
   passageMovementCost: number
   zones: Record<ZoneId, ZoneBalance>
@@ -106,6 +119,14 @@ export interface MapBalance {
   neutralGroups: {
     reward: ResourceAmounts
   }
+  artifacts: {
+    /** Level-1 artifacts; both start zones get the same ones. */
+    perStartZone: number
+    /** Level-2 artifacts. */
+    perNeutralZone: number
+    /** Chance that a neutral-zone camp gives a level-3 artifact, not units. */
+    campPercent: number
+  }
 }
 
 export interface BalanceConfig {
@@ -120,17 +141,22 @@ export interface BalanceConfig {
   units: Record<UnitTypeId, UnitBalance>
   startingHeroArmy: UnitAmounts
   startingGarrison: UnitAmounts
-  /** Weeks of growth in the recruit pool: at the start, and at most. */
-  recruitPoolWeeks: { starting: number; maximum: number }
+  /** Weeks of growth that the recruit pool holds at most. */
+  recruitPoolWeeks: { maximum: number }
+  /** Approved values: specs/004-town-buildings/spec.md. */
+  buildings: BuildingsBalance
   heroPrice: ResourceAmounts
   activeHeroLimit: number
+  /** Carried artifacts; worn ones do not count. */
   inventoryLimit: number
+  /** Approved values: section 1.6 of docs/08_execution_plan.md. */
+  artifacts: Record<string, ArtifactType>
   combat: { winnerLossPercent: number; drawLossPercent: number }
   /** Battle values for player fights. Proposals awaiting owner approval. */
   battle: BattleBalance
   /** Approved values: section 1.5 of docs/08_execution_plan.md. */
   heroes: HeroBalance
-  /** Approved values: section 1.6 of docs/08_execution_plan.md. */
+  /** Approved values: section 1.8 of docs/08_execution_plan.md. */
   unitExperience: UnitExperienceBalance
   map: MapBalance
 }
@@ -149,7 +175,6 @@ export const defaultBalance: BalanceConfig = {
     militia: {
       strength: 1,
       cost: { gold: 2, wood: 0 },
-      weeklyGrowth: 8,
       battle: {
         attackType: 'melee',
         initiative: 1,
@@ -162,7 +187,6 @@ export const defaultBalance: BalanceConfig = {
     archer: {
       strength: 2,
       cost: { gold: 4, wood: 1 },
-      weeklyGrowth: 5,
       battle: {
         attackType: 'ranged',
         initiative: 2,
@@ -176,7 +200,6 @@ export const defaultBalance: BalanceConfig = {
     knight: {
       strength: 5,
       cost: { gold: 10, wood: 2 },
-      weeklyGrowth: 2,
       battle: {
         attackType: 'melee',
         initiative: 4,
@@ -189,10 +212,141 @@ export const defaultBalance: BalanceConfig = {
   },
   startingHeroArmy: { militia: 10, archer: 3 },
   startingGarrison: { militia: 5, archer: 2 },
-  recruitPoolWeeks: { starting: 1, maximum: 2 },
+  recruitPoolWeeks: { maximum: 2 },
+  buildings: {
+    townhall: [
+      { cost: { gold: 5, wood: 0 }, dailyGold: 1 },
+      { cost: { gold: 7, wood: 0 }, dailyGold: 2 },
+      { cost: { gold: 9, wood: 0 }, dailyGold: 3 },
+    ],
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+      archer: [
+        { cost: { gold: 8, wood: 5 }, weeklyGrowth: 5 },
+        { cost: { gold: 12, wood: 8 }, weeklyGrowth: 8 },
+      ],
+      knight: [
+        { cost: { gold: 14, wood: 8 }, weeklyGrowth: 2 },
+        { cost: { gold: 20, wood: 12 }, weeklyGrowth: 3 },
+      ],
+    },
+  },
   heroPrice: { gold: 15, wood: 0 },
   activeHeroLimit: 2,
-  inventoryLimit: 3,
+  inventoryLimit: 6,
+  artifacts: {
+    'leather-cap': {
+      name: 'Leather Cap',
+      slot: 'helmet',
+      level: 1,
+      modifiers: { defense: 1 },
+    },
+    'horned-helm': {
+      name: 'Horned Helm',
+      slot: 'helmet',
+      level: 2,
+      modifiers: { damage: 2, defense: -1 },
+    },
+    'crown-of-command': {
+      name: 'Crown of Command',
+      slot: 'helmet',
+      level: 3,
+      modifiers: { damage: 2, defense: 2, initiative: 1 },
+    },
+    'padded-vest': {
+      name: 'Padded Vest',
+      slot: 'chestplate',
+      level: 1,
+      modifiers: { health: 2 },
+    },
+    'iron-cuirass': {
+      name: 'Iron Cuirass',
+      slot: 'chestplate',
+      level: 2,
+      modifiers: { defense: 2, speed: -1 },
+    },
+    'dragon-cuirass': {
+      name: 'Dragon Cuirass',
+      slot: 'chestplate',
+      level: 3,
+      modifiers: { defense: 3, health: 5 },
+    },
+    'scout-breeches': {
+      name: 'Scout Breeches',
+      slot: 'trousers',
+      level: 1,
+      modifiers: { initiative: 1 },
+    },
+    'chain-leggings': {
+      name: 'Chain Leggings',
+      slot: 'trousers',
+      level: 2,
+      modifiers: { health: 4, initiative: -1 },
+    },
+    'giants-greaves': {
+      name: "Giant's Greaves",
+      slot: 'trousers',
+      level: 3,
+      modifiers: { health: 8, damage: 1 },
+    },
+    'worn-boots': {
+      name: 'Worn Boots',
+      slot: 'boots',
+      level: 1,
+      modifiers: { movement: 1 },
+    },
+    striders: {
+      name: 'Striders',
+      slot: 'boots',
+      level: 2,
+      modifiers: { movement: 2, defense: -1 },
+    },
+    'winged-boots': {
+      name: 'Winged Boots',
+      slot: 'boots',
+      level: 3,
+      modifiers: { movement: 3, speed: 1 },
+    },
+    'wooden-shield': {
+      name: 'Wooden Shield',
+      slot: 'leftArm',
+      level: 1,
+      modifiers: { defense: 1 },
+    },
+    'tower-shield': {
+      name: 'Tower Shield',
+      slot: 'leftArm',
+      level: 2,
+      modifiers: { defense: 3, damage: -1 },
+    },
+    aegis: {
+      name: 'Aegis',
+      slot: 'leftArm',
+      level: 3,
+      modifiers: { defense: 3, health: 3 },
+    },
+    'short-sword': {
+      name: 'Short Sword',
+      slot: 'rightArm',
+      level: 1,
+      modifiers: { damage: 1 },
+    },
+    'battle-axe': {
+      name: 'Battle Axe',
+      slot: 'rightArm',
+      level: 2,
+      modifiers: { damage: 3, defense: -1 },
+    },
+    sunblade: {
+      name: 'Sunblade',
+      slot: 'rightArm',
+      level: 3,
+      modifiers: { damage: 3, speed: 1 },
+    },
+  },
   combat: { winnerLossPercent: 80, drawLossPercent: 50 },
   battle: {
     battlefieldSize: 8,
@@ -229,6 +383,7 @@ export const defaultBalance: BalanceConfig = {
     obstaclePercent: 30,
     townCornerSize: 5,
     maxSeeds: 100,
+    objectLevels: { resourcePiles: 'normal', guardedObjects: 'normal' },
     biomes: {
       grassland: { movementCost: 1 },
       forest: { movementCost: 1 },
@@ -267,5 +422,6 @@ export const defaultBalance: BalanceConfig = {
     neutralGroups: {
       reward: { gold: 8, wood: 4 },
     },
+    artifacts: { perStartZone: 2, perNeutralZone: 4, campPercent: 50 },
   },
 }

@@ -40,15 +40,19 @@ export function randomCommand(
 
   const choice = random.integer(0, 99)
   if (choice < 10) return { type: 'turn.ready' }
-  if (choice < 17) {
+  if (choice < 15) {
     const unitTypeId = pick(unitTypes)
     const count = random.integer(0, 4)
     return { type: 'town.recruit', townId, unitTypeId, count }
   }
-  if (choice < 25) {
+  if (choice < 19) {
+    const buildingId = pick(['townhall', ...unitTypes])
+    return { type: 'town.build', townId, buildingId }
+  }
+  if (choice < 27) {
     return { type: 'hero.buyBack', townId, heroId: pick(heroIds) }
   }
-  if (choice < 50) {
+  if (choice < 52) {
     const [source, target] = pick(pairs)
     const carriedBy = (side: ArmyEndpoint) =>
       side.kind === 'hero' ? (state.heroes[side.heroId]?.inventory ?? []) : []
@@ -77,6 +81,17 @@ export function randomCommand(
       ),
       items,
     }
+  }
+  if (choice < 56) {
+    const heroId = pick(heroIds)
+    const carried = state.heroes[heroId]?.inventory ?? []
+    return carried.length > 0 && random.integer(0, 2) > 0
+      ? { type: 'hero.equip', heroId, itemId: pick(carried) }
+      : {
+          type: 'hero.unequip',
+          heroId,
+          slot: pick(['helmet', 'boots'] as const),
+        }
   }
   const heroId = pick(heroIds)
   const home = positionOfTown(state, townId)

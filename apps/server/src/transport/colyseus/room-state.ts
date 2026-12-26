@@ -37,6 +37,8 @@ export const RoomStateSchema = schema(
     phase: t.string(),
     playerCount: t.uint8(),
     seats: t.array(SeatSchema),
+    settings: t.string(),
+    settingsRevision: t.uint32(),
     /** Sent only to a client whose StateView contains the instance. */
     playerView0: t.ref(PlayerViewSchema).view(),
     playerView1: t.ref(PlayerViewSchema).view(),

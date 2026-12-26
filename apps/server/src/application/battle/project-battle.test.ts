@@ -161,6 +161,54 @@ describe('hero levels and bonuses in a battle', () => {
     }
   })
 
+  it('shows both players the values that worn artifacts give', () => {
+    const items = {
+      c: { id: 'c', typeId: 'dragon-cuirass' },
+      w: { id: 'w', typeId: 'winged-boots' },
+    }
+    const armed = withHero({ ...field, items }, 'a1', {
+      equipment: { chestplate: 'c', boots: 'w' },
+    })
+    for (const view of viewsOf(armed, { kind: 'hero', heroId: 'b1' })) {
+      const own = view.stacks.find(
+        (stack) => stack.side === 'attacker' && stack.unitTypeId === 'militia',
+      )
+      // Militia has health 10, speed 3, initiative 1, defense 1.
+      expect(own).toMatchObject({
+        unitHealth: 15,
+        speed: 4,
+        initiative: 1,
+        defense: 4,
+      })
+    }
+  })
+
+  it('offers the moves that the changed speed allows', () => {
+    const items = { w: { id: 'w', typeId: 'winged-boots' } }
+    const armed = withHero({ ...field, items }, 'a1', {
+      equipment: { boots: 'w' },
+    })
+    const movesOf = (state: GameState) => {
+      const started = startBattle(
+        state,
+        'a1',
+        { kind: 'hero', heroId: 'b1' },
+        rules,
+      )
+      if (!started.ok) throw new Error(started.violation.message)
+      const views = ['a', 'b'].map((player) =>
+        projectBattle(started.value, player, rules),
+      )
+      return views.flatMap((view) =>
+        Object.values(view?.legal ?? {}).map(({ moves }) => moves.length),
+      )
+    }
+    // The fastest stack opens the battle: the archers, with speed 2 or 3.
+    expect(Math.max(...movesOf(armed))).toBeGreaterThan(
+      Math.max(...movesOf(field)),
+    )
+  })
+
   it('gives a garrison no level and no bonus', () => {
     const atTown = withHero(strong, 'a1', { position: { x: 4, y: 5 } })
     for (const view of viewsOf(atTown, { kind: 'town', townId: 'town-b' })) {

@@ -12,7 +12,12 @@ import {
   type MatchEngine,
 } from '../../application/game/index.js'
 import { defaultBalance } from '../../config/balance.js'
-import { drawMatch, path, withMilitia } from '../support/match-fixture.js'
+import {
+  drawMatch,
+  path,
+  stockedTown,
+  withMilitia,
+} from '../support/match-fixture.js'
 import { eventually } from './support/eventually.js'
 import { playBattlesOverWire } from './support/play-battles.js'
 import { joinGame, startMatch, type TestClient } from './support/test-client.js'
@@ -129,7 +134,20 @@ it('shows a walk to its owner step by step and to nobody else', async () => {
 })
 
 it('plays a turn from recruiting to the next income', async () => {
-  server = await startServerWith(realEngine)
+  // A match starts without unit buildings; this one has recruits to buy.
+  server = await startServerWith({
+    ...realEngine,
+    start: (playerIds) => {
+      const state = realEngine.start(playerIds)
+      const towns = Object.entries(state.towns)
+      return {
+        ...state,
+        towns: Object.fromEntries(
+          towns.map(([townId, town]) => [townId, stockedTown(town)]),
+        ),
+      }
+    },
+  })
   const [first, second] = await startMatch(server.port)
   await delay(60)
   const frames = second.frames.length

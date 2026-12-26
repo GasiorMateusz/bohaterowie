@@ -43,7 +43,9 @@ function stack(overrides: Partial<BattleStackView> = {}): BattleStackView {
     level: 0,
     damage: 2,
     defense: 1,
+    unitHealth: 10,
     speed: 4,
+    initiative: 3,
     hasActed: false,
     isDefending: false,
     ...overrides,
@@ -91,6 +93,16 @@ describe('describing the details of a unit', () => {
       Speed: '4',
       Initiative: '3',
       Attack: 'Melee',
+    })
+  })
+
+  it('shows the values of the stack, not those of the balance', () => {
+    const changed = stack({ unitHealth: 15, speed: 5, initiative: 4 })
+    const rows = rowsOf(describeUnitDetails(changed, 'attacker', balanceOf))
+    expect(rows).toMatchObject({
+      'Health per unit': '15',
+      Speed: '5',
+      Initiative: '4',
     })
   })
 

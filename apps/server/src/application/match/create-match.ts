@@ -1,4 +1,4 @@
-import type { Hero, MatchId, PlayerId, Town } from '@heroes/shared'
+import type { Hero, MatchId, OwnTown, PlayerId } from '@heroes/shared'
 import {
   activateHero,
   createArmy,
@@ -6,7 +6,11 @@ import {
 } from '../../modules/heroes/index.js'
 import { createTown } from '../../modules/settlement/index.js'
 import { startTurns } from '../../modules/turns/index.js'
-import { generateWorld, visibleCells } from '../../modules/world/index.js'
+import {
+  artifactTypesByLevel,
+  generateWorld,
+  visibleCells,
+} from '../../modules/world/index.js'
 import type { GameState, MatchPlayer } from './game-state.js'
 import type { MatchRules } from './match-types.js'
 
@@ -25,6 +29,7 @@ export function createMatch(
     rules: balance.map,
     firstSeed,
     townIds,
+    artifactTypes: artifactTypesByLevel(balance.artifacts),
     unitStrength: Object.fromEntries(
       Object.entries(balance.units).map(([id, { strength }]) => [id, strength]),
     ),
@@ -32,7 +37,7 @@ export function createMatch(
 
   function settle(seat: 0 | 1): {
     player: MatchPlayer
-    town: Town
+    town: OwnTown
     heroes: Hero[]
   } {
     const id = playerIds[seat]
@@ -42,8 +47,7 @@ export function createMatch(
       ownerId: id,
       position,
       garrison: createArmy(balance.startingGarrison),
-      units: balance.units,
-      startingPoolWeeks: balance.recruitPoolWeeks.starting,
+      unitTypeIds: Object.keys(balance.units),
     })
     const heroes = [
       activateHero(

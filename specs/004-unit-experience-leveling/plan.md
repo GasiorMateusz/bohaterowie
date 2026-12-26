@@ -62,14 +62,14 @@ apps/client/src/
   ui/labels.ts                               level in army text
   features/heroes, features/settlement       level and experience needed
   features/battle                            details and result messages
-docs/08_execution_plan.md                    section 1.6
+docs/08_execution_plan.md                    section 1.8
 ```
 
 **Structure Decision**: the existing layout; one new file.
 
 ## Implementation Order
 
-1. Balance block, validation and docs section 1.6.
+1. Balance block, validation and docs section 1.8.
 2. Level and share rules with tests; keep experience on merge and transfer.
 3. Awards in both kinds of fight.
 4. Boosts in formula and tactical fights.

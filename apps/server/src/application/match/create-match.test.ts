@@ -55,7 +55,10 @@ describe('createMatch', () => {
             { unitTypeId: 'archer', count: 2 },
           ],
         },
-        availableRecruits: { militia: 8, archer: 5, knight: 2 },
+        buildings: { townhall: 0, militia: 0, archer: 0, knight: 0 },
+        weeklyGrowth: { militia: 0, archer: 0, knight: 0 },
+        availableRecruits: { militia: 0, archer: 0, knight: 0 },
+        builtToday: false,
       },
     })
     expect(tiles[position.y * 20 + position.x]?.visibleObject).toEqual({

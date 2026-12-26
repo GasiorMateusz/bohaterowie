@@ -1,4 +1,5 @@
 import type { PlayerView, PublicSeat } from '@heroes/shared'
+import { displayMatchSettings } from '../app/display-balance.js'
 import { initialAppState, type AppState } from '../session/app-state.js'
 
 export const aPendingCommand = {
@@ -23,6 +24,8 @@ export function inMatch(
         { seat: 0, connected: true, ready: false, ...opponent },
         { seat: 1, connected: true, ready: view.ownPlayer.ready },
       ],
+      settings: displayMatchSettings.defaults,
+      settingsRevision: 0,
     },
     ...change,
   }

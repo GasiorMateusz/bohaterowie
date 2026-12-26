@@ -168,7 +168,7 @@ describe('Colyseus gateway', () => {
     const envelope: ClientCommandEnvelope = {
       requestId: 'request-1',
       expectedViewVersion: 0,
-      command: { type: 'lobby.ready', ready: true },
+      command: { type: 'lobby.ready', ready: true, settingsRevision: 0 },
     }
 
     connection.send(envelope)

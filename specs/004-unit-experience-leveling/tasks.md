@@ -17,7 +17,7 @@ Paths under `server/`, `client/` and `shared/` mean `apps/server/src/`, `apps/cl
 - [x] T002 [P] Add `experience?`, `level?` and `experienceToNext?` to `UnitStack` in shared/protocol/common/entities.ts (data-model.md `UnitStack.experience`, `UnitStack.level`, `UnitStack.experienceToNext`)
 - [x] T003 [P] Add tests in server/config/validate-balance.test.ts for accepted and rejected `unitExperience` values (data-model.md `Balance.levels`, `Balance.formulaStrengthPercent`)
 - [x] T004 Add the `unitExperience` block to server/config/balance.ts and its validation to server/config/validate-balance.ts (data-model.md `Balance.levels`, `Balance.formulaStrengthPercent`)
-- [x] T005 [P] Add section 1.6 "Unit experience and levels" to docs/08_execution_plan.md with the values and rules from spec.md
+- [x] T005 [P] Add section 1.8 "Unit experience and levels" to docs/08_execution_plan.md with the values and rules from spec.md
 - [x] T006 [P] Add a test in server/application/match/hidden-information.test.ts: enemy hero armies, enemy garrisons and `enemyLosses` carry only `unitTypeId` and `count`
 - [x] T007 Make `orderStacks` in server/application/match/unit-order.ts return only `unitTypeId` and `count`
 

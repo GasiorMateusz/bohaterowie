@@ -442,16 +442,20 @@ describe('dropped items', () => {
   })
 
   it('stay on the map when the winner has no room', () => {
-    const full = ['x', 'y', 'z']
+    const full = ['u', 'v', 'w', 'x', 'y', 'z']
     const state = defeatAt({}, full)
     expect(state.heroes.a1?.inventory).toEqual(full)
     expect(itemsOnMap(state)).toEqual({ i1: '6,6', i2: '6,5', i3: '7,5' })
   })
 
   it('skip obstacles, objects, and heroes', () => {
-    const state = defeatAt({ '6,5': '#', '7,5': 'R' }, ['x', 'y', 'z'], {
-      b2: [5, 6],
-    })
+    const state = defeatAt(
+      { '6,5': '#', '7,5': 'R' },
+      ['u', 'v', 'w', 'x', 'y', 'z'],
+      {
+        b2: [5, 6],
+      },
+    )
     expect(itemsOnMap(state)).toEqual({ i1: '6,6', i2: '7,6', i3: '5,7' })
   })
 
@@ -687,6 +691,22 @@ describe('a running battle holds its heroes, its town and the turn', () => {
     })
   })
 
+  it('refuses to build in the town under siege', () => {
+    const result = executeCommand(
+      sieged,
+      'b',
+      { type: 'town.build', townId: 'town-b', buildingId: 'militia' },
+      rules,
+    )
+    expect(result).toEqual({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This town is under siege',
+      },
+    })
+  })
+
   it('refuses to exchange units with the garrison under siege', () => {
     const result = executeCommand(
       sieged,
@@ -739,5 +759,66 @@ describe('a running battle holds its heroes, its town and the turn', () => {
     const state = endByDisconnect(sieged)
     expect(state.phase).toBe('ended')
     expect(state.result).toEqual({ winnerId: null, reason: 'disconnect' })
+  })
+})
+
+describe('artifacts in a formula fight', () => {
+  const cursed = {
+    ...rules,
+    balance: {
+      ...rules.balance,
+      artifacts: {
+        ...rules.balance.artifacts,
+        cursed: {
+          name: 'Cursed',
+          slot: 'rightArm' as const,
+          level: 1 as const,
+          modifiers: { damage: -6 },
+        },
+      },
+    },
+  }
+
+  /** `own` militia wearing one artifact against a guard of 10 militia. */
+  function fightWearing(typeId: string, own: number): string | undefined {
+    const field = drawMatch({
+      map: mapWith({ '6,6': 'N' }),
+      heroes: { a1: [5, 5], b1: [12, 12] },
+    })
+    const objects = Object.fromEntries(
+      Object.entries(field.world.objects).map(([id, object]) => [
+        id,
+        object.kind === 'neutral' ? { ...object, army: militia(10) } : object,
+      ]),
+    )
+    const armed = withHero(
+      withMilitia(
+        {
+          ...field,
+          items: { x: { id: 'x', typeId } },
+          world: { ...field.world, objects },
+        },
+        { a1: own },
+      ),
+      'a1',
+      { equipment: { rightArm: 'x' } },
+    )
+    return tick(move(armed, 'a1', path([6, 6])), cursed).state.heroes.a1?.status
+  }
+
+  it('wins with a positive change what would be a draw', () => {
+    // Sunblade: damage +3, so 10 x 106 against 10 x 100.
+    expect(fightWearing('sunblade', 10)).toBe('active')
+  })
+
+  it('loses strength with a negative change', () => {
+    // 11 x 88 = 968 against 10 x 100 = 1000.
+    expect(fightWearing('cursed', 11)).toBe('defeated')
+    expect(fightWearing('scout-breeches', 11)).toBe('active')
+  })
+
+  it('ignores health changes', () => {
+    // A draw halves both armies, but the hero stays.
+    expect(fightWearing('padded-vest', 9)).toBe('defeated')
   })
 })

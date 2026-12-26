@@ -9,6 +9,10 @@ export {
 } from './model.js'
 export type { MapRules } from './generation/map-rules.js'
 export {
+  artifactTypesByLevel,
+  type ArtifactTypeIds,
+} from './generation/map-objects.js'
+export {
   builtInLayout,
   layoutProblems,
   type MapLayout,
@@ -16,6 +20,7 @@ export {
 export { obstacleShareRange } from './generation/fairness-check.js'
 export {
   generateWorld,
+  MapGenerationError,
   type GeneratedWorld,
 } from './generation/generate-world.js'
 export {
