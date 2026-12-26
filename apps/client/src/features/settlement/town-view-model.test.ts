@@ -131,6 +131,36 @@ describe('hiring', () => {
   })
 })
 
+describe('unit building upgrades', () => {
+  const militiaAt = (level: number) => {
+    const base = createFixtureView().ownPlayer
+    const buildings = { ...base.town.buildings, militia: level }
+    const app = appWith({
+      resources: { gold: 20, wood: 10 },
+      town: { ...base.town, buildings },
+    })
+    return townOf(app).recruits.find(({ key }) => key === 'militia')?.building
+  }
+
+  it('offers an upgrade from level 1', () => {
+    expect(militiaAt(1)).toMatchObject({
+      status: 'Building level 1 · 8 per week',
+      offer: 'Level 2: 10 Gold, 5 Wood · 12 per week',
+      label: 'Upgrade',
+      command: { type: 'town.build', buildingId: 'militia' },
+    })
+  })
+
+  it('has no button at the highest level', () => {
+    expect(militiaAt(2)).toMatchObject({
+      status: 'Building level 2 · 12 per week',
+      offer: 'Highest level',
+      label: null,
+      command: null,
+    })
+  })
+})
+
 describe('unit buildings', () => {
   const unbuilt = { townhall: 0, militia: 0, archer: 0, knight: 0 }
   const row = (

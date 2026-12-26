@@ -300,3 +300,52 @@ describe('build', () => {
     })
   })
 })
+
+describe('upgrading a unit building', () => {
+  const rules: BuildingRules = deepFreeze({
+    units: {
+      militia: [
+        { cost: { gold: 6, wood: 3 }, weeklyGrowth: 8 },
+        { cost: { gold: 10, wood: 5 }, weeklyGrowth: 12 },
+      ],
+    },
+  })
+  const rich = deepFreeze({ gold: 100, wood: 100 })
+
+  function upgraded() {
+    const result = build(town, rich, 'militia', rules)
+    if (!result.ok) throw new Error(result.violation.message)
+    return result.value
+  }
+
+  it('raises the weekly growth and adds no recruits at once', () => {
+    const { town: after, resources } = upgraded()
+    expect(after.buildings.militia).toBe(2)
+    expect(after.weeklyGrowth.militia).toBe(12)
+    expect(after.availableRecruits.militia).toBe(8)
+    expect(resources).toEqual({ gold: 90, wood: 95 })
+  })
+
+  it('fills the pool up to two weeks of the new growth', () => {
+    let grown = upgraded().town
+    grown = growRecruits(grown, 2)
+    expect(grown.availableRecruits.militia).toBe(20)
+    expect(growRecruits(grown, 2).availableRecruits.militia).toBe(24)
+  })
+
+  it('has no third level', () => {
+    const next = deepFreeze({ ...upgraded().town, builtToday: false })
+    expect(build(next, rich, 'militia', rules)).toMatchObject({
+      ok: false,
+      violation: {
+        code: 'ILLEGAL_ACTION',
+        message: 'This building is at its highest level',
+      },
+    })
+  })
+
+  it('starts at level 1, whatever the player can pay', () => {
+    const first = build(emptyTown, rich, 'militia', rules)
+    expect(first.ok && first.value.town.buildings.militia).toBe(1)
+  })
+})

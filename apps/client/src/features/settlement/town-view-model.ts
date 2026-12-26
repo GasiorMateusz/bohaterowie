@@ -37,7 +37,7 @@ export interface BuildingRow {
   /** Price and effect of the next level, or that there is none. */
   offer: string
   /** Null at the highest level, which needs no button. */
-  label: 'Build' | null
+  label: 'Build' | 'Upgrade' | null
   /** Why the next level cannot be bought now. */
   reason: string | null
   /** Null when it cannot be bought or no command can be sent. */
@@ -146,7 +146,10 @@ function describeUnitBuilding(
   const levels = rules.buildings.units[unitTypeId] ?? []
   const level = town.buildings[unitTypeId] ?? 0
   const next = levels[level]
-  const status = level === 0 ? 'Building not built' : `Building level ${level}`
+  const built = levels[level - 1]
+  const status = built
+    ? `Building level ${level} · ${built.weeklyGrowth} per week`
+    : 'Building not built'
   if (next === undefined) {
     return {
       key: unitTypeId,
@@ -170,7 +173,7 @@ function describeUnitBuilding(
     key: unitTypeId,
     status,
     offer: `Level ${level + 1}: ${describeResources(next.cost)} · ${next.weeklyGrowth} per week${atOnce}`,
-    label: 'Build',
+    label: level === 0 ? 'Build' : 'Upgrade',
     reason,
     command:
       canAct && reason === null

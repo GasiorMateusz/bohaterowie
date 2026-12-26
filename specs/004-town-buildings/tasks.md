@@ -69,8 +69,8 @@ Paths starting `server/` and `client/` are under `apps/server/src/` and `apps/cl
 
 The build rules from US1 already work from the level list, so this story mostly proves them.
 
-- [ ] T022 [US2] Add level 2 cases to `server/modules/settlement/settlement.test.ts` (pool unchanged, growth 12, cap 24, third level rejected, level 2 only after level 1) and fix `server/modules/settlement/build.ts` if any fails
-- [ ] T023 [US2] Add upgrade and highest-level cases to `client/features/settlement/town-view-model.test.ts` (button reads Upgrade; no button at level 2) and complete `town-view-model.ts` and `town-screen.ts` in `client/features/settlement/`
+- [x] T022 [US2] Add level 2 cases to `server/modules/settlement/settlement.test.ts` (pool unchanged, growth 12, cap 24, third level rejected, level 2 only after level 1) and fix `server/modules/settlement/build.ts` if any fails
+- [x] T023 [US2] Add upgrade and highest-level cases to `client/features/settlement/town-view-model.test.ts` (button reads Upgrade; no button at level 2) and complete `town-view-model.ts` and `town-screen.ts` in `client/features/settlement/`
 
 **Checkpoint**: US1 and US2 work.
 
