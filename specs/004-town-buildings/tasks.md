@@ -102,7 +102,8 @@ The build rules from US1 already work from the level list, so this story mostly 
 - [x] T029 [P] Update `docs/08_execution_plan.md` (D1 and section 1.2: empty starting pool, buildings, prices, income)
 - [x] T030 [P] Update `docs/05_implementation_plan.md` (`Town`, `town.build`, town panel) and `README.md` (how to play)
 - [x] T031 Run `npm run check` and `npm run build`
-- [ ] T032 Run the manual steps in `specs/004-town-buildings/quickstart.md`, including the 5-tap count and portrait readability (SC-001, SC-002)
+- [x] T032 Run the manual steps in `specs/004-town-buildings/quickstart.md`, including the 5-tap count and portrait readability (SC-001, SC-002)
+  - Run on the built server with two browser tabs at 375×812, not on phones. The two-week cap (16 militia) was not played out; unit tests cover it.
 
 ---
 
