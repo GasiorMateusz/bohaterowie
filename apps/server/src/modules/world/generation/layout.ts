@@ -1,4 +1,6 @@
+import type { ObjectLevel } from '@heroes/shared'
 import type { ZoneId } from '../model.js'
+import type { MapRules } from './map-rules.js'
 
 export type ZoneRole = 'start' | 'neutral'
 
@@ -58,6 +60,25 @@ export const builtInLayout: MapLayout = {
     { zoneA: 'start-b', zoneB: 'neutral-2' },
     { zoneA: 'neutral-2', zoneB: 'start-a' },
   ],
+}
+
+/** What a zone holds on one map: the layout's counts at the chosen levels. */
+export function zoneContents(
+  { contents }: LayoutZone,
+  { objectLevels }: Pick<MapRules, 'objectLevels'>,
+): ZoneContents {
+  const { resourcePiles, guardedObjects } = objectLevels
+  return {
+    gold: atLevel(contents.gold, resourcePiles),
+    wood: atLevel(contents.wood, resourcePiles),
+    camps: atLevel(contents.camps, guardedObjects),
+    neutralGroups: atLevel(contents.neutralGroups, guardedObjects),
+  }
+}
+
+function atLevel(count: number, level: ObjectLevel): number {
+  if (level === 'low') return Math.min(count, 1)
+  return level === 'high' ? count * 2 : count
 }
 
 /**

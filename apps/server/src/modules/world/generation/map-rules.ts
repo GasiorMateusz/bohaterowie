@@ -1,4 +1,4 @@
-import type { ResourceType, UnitTypeId } from '@heroes/shared'
+import type { ObjectLevel, ResourceType, UnitTypeId } from '@heroes/shared'
 import type { BiomeId, ZoneId } from '../model.js'
 
 interface Range {
@@ -13,6 +13,8 @@ export interface MapRules {
   obstaclePercent: number
   townCornerSize: number
   maxSeeds: number
+  /** How many of the layout's objects every zone holds. */
+  objectLevels: { resourcePiles: ObjectLevel; guardedObjects: ObjectLevel }
   biomes: Readonly<Record<BiomeId, { movementCost: number }>>
   passageMovementCost: number
   zones: Readonly<

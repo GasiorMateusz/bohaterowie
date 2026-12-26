@@ -13,7 +13,7 @@ test first and see it fail.
 
 ## Phase 1: Setup
 
-- [x] T001 Record the approved rules as new section 1.6 in `docs/08_execution_plan.md`: slots, levels, the catalogue from data-model.md, map counts, camp chance 50%, inventory 6, visibility
+- [x] T001 Record the approved rules as new section 1.7 in `docs/08_execution_plan.md`: slots, levels, the catalogue from data-model.md, map counts, camp chance 50%, inventory 6, visibility
 
 ## Phase 2: Foundational (blocks all stories)
 

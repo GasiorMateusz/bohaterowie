@@ -189,3 +189,58 @@ describe('artifacts', () => {
     ).toThrow(/free tiles/)
   })
 })
+
+describe('object levels and artifacts', () => {
+  const generateWith = (changes: Partial<MapRules>): World =>
+    generateWorld({
+      rules: { ...rules, ...changes },
+      firstSeed: 1,
+      townIds: ['town-a', 'town-b'],
+      unitStrength,
+      artifactTypes,
+    }).world
+
+  it.each([
+    [
+      'high piles',
+      { resourcePiles: 'high', guardedObjects: 'normal' },
+      { gold: 2, wood: 2, camp: 1, neutral: 1, town: 1, item: 2 },
+      { gold: 4, wood: 2, camp: 1, neutral: 2, item: 4 },
+    ],
+    [
+      'high camps',
+      { resourcePiles: 'normal', guardedObjects: 'high' },
+      { gold: 1, wood: 1, camp: 2, neutral: 2, town: 1, item: 2 },
+      { gold: 2, wood: 1, camp: 2, neutral: 4, item: 4 },
+    ],
+    [
+      'all low',
+      { resourcePiles: 'low', guardedObjects: 'low' },
+      { gold: 1, wood: 1, camp: 1, neutral: 1, town: 1, item: 2 },
+      { gold: 1, wood: 1, camp: 1, neutral: 1, item: 4 },
+    ],
+  ] as const)('gives %s in every zone', (_, objectLevels, start, neutral) => {
+    const world = generateWith({ objectLevels })
+
+    expect(countsIn(world, 'start-a')).toEqual(start)
+    expect(countsIn(world, 'start-b')).toEqual(start)
+    expect(countsIn(world, 'neutral-1')).toEqual(neutral)
+    expect(countsIn(world, 'neutral-2')).toEqual(neutral)
+  })
+
+  it.each([0, 8, 12])(
+    'splits %i neutral-zone artifacts between the neutral zones',
+    (artifacts) => {
+      const world = generateWith({
+        artifacts: { ...rules.artifacts, perNeutralZone: artifacts / 2 },
+      })
+
+      for (const zone of ['neutral-1', 'neutral-2'] as const) {
+        expect(countsIn(world, zone).item ?? 0).toBe(artifacts / 2)
+      }
+      expect(countsIn(world, 'start-a').item).toBe(2)
+      expect(countsIn(world, 'start-b').item).toBe(2)
+      expect(Object.keys(world.objects).length).toBeGreaterThan(0)
+    },
+  )
+})

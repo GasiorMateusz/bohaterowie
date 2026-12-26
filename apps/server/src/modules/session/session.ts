@@ -167,6 +167,14 @@ export function setLobbyReady(
   return accept(replaceSeat(session, { ...seat, lobbyReady: ready }))
 }
 
+/** For a lobby whose players have to agree again. */
+export function clearLobbyReady(session: Session): Session {
+  return {
+    ...session,
+    seats: session.seats.map((seat) => ({ ...seat, lobbyReady: false })),
+  }
+}
+
 /** True in a lobby with two connected players who are both ready. */
 export function canStartMatch(session: Session): boolean {
   return (

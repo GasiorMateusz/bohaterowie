@@ -16,14 +16,15 @@ The POC should enable two players to play a short match on phones connected to t
 
 - A single Colyseus lobby/room for a maximum of two players; once both are ready, the match starts automatically.
 - An authoritative match state in RAM. Restarting the process ends the current session and does not restore it from disk.
-- A random 20 × 20 map with obstacles, resources, camps, artifacts, neutral monsters, and one starting town per player.
+- A random map (20 × 20 by default) with obstacles, resources, camps, artifacts, neutral monsters, and one starting town per player.
+- A Settings tab in the lobby, where either player chooses the map and pacing values of the next match (section 1.6 of `08_execution_plan.md`). Both players see the same values; any change withdraws their readiness.
 - Server-side Fog of War: discovered terrain remains explored, while enemy units are visible only within the current line of sight.
 - Heroes: each player starts with one active hero and one that can be hired in town; each hero has a separate army. At most two heroes are active. A defeated hero disappears from the board, their army is lost, and their items are dropped. They can be bought back for the same price as the first hire. Hired and bought-back heroes arrive without an army or equipment (D2).
 - Units: three types; each army contains at most one consolidated stack of each type. A town has a garrison and a pool of recruits that grows weekly (D1).
 - Economy: Gold and Wood; resources from the map and the town's daily income.
 - Parallel, two-step movement: the first tap shows the route, the second approves it. The server executes and validates every step; a step costs the movement cost of the tile it enters, diagonal steps included (grassland and forest 1, swamp 2). The server prices the route and sends it back for the first tap; the second tap approves it. A route may cross undiscovered tiles (D4).
 - Automatic resolution of an object upon entering a tile. Camps have a guard, and winning grants the indicated units; neutral monsters award a configurable resource reward.
-- Paid recruitment from the pool into the garrison, hero hiring and buyback, and exchange of units/items. Items are artifacts that change stats while worn: six slots, three levels, and an inventory of six (section 1.6 of `08_execution_plan.md`).
+- Paid recruitment from the pool into the garrison, hero hiring and buyback, and exchange of units/items. Items are artifacts that change stats while worn: six slots, three levels, and an inventory of six (section 1.7 of `08_execution_plan.md`).
 - Parallel turns ended by the “Ready” button by both players. A new turn renews movement and collects income; the recruit pool grows in a configurable weekly cycle.
 - Auto-resolve comparing army strength; loss size depends on the advantage. In a draw, both sides suffer losses and remain on their tiles. The formula is in section 1.2 of `08_execution_plan.md`.
 - End of the match upon capture of the opponent's town, reaching a configurable turn limit, or loss of reconnect for 60 seconds. At the turn limit, the result is the sum of Gold, Wood, and unit quantities; an equal score is a draw.
@@ -302,7 +303,7 @@ export interface LocalSession {
 - If a hero defends the town tile, the attacker fights that hero first and then the garrison with its survivors, in one step. Capture requires winning both with at least one unit left (D10).
 - A defeated hero's artifacts, worn and carried, drop one per tile, starting with the hero's own tile and then the nearest free tiles; items without a tile are destroyed. They drop before a winning attacker enters (D9).
 - The inventory is limited to six artifacts; if it is full, the artifact remains on the map. Worn artifacts do not count.
-- A hero can equip, swap and take off artifacts outside a battle, also after Ready. Only worn artifacts have an effect (section 1.6 of `08_execution_plan.md`).
+- A hero can equip, swap and take off artifacts outside a battle, also after Ready. Only worn artifacts have an effect (section 1.7 of `08_execution_plan.md`).
 - Exchanges move carried artifacts only; garrisons hold none.
 
 ### Town, exchange, and turns
@@ -335,7 +336,11 @@ export interface ClientCommandEnvelope {
 }
 
 export type ClientCommand =
-  | { type: 'lobby.ready'; ready: boolean }
+  // settingsRevision: that of the settings that the player has on screen
+  | { type: 'lobby.ready'; ready: boolean; settingsRevision: number }
+  // only the changed settings; a resource pair may name one resource
+  | { type: 'lobby.configure'; changes: MatchSettingChanges }
+  | { type: 'lobby.resetSettings' }
   | { type: 'turn.ready' }
   | { type: 'hero.move'; heroId: HeroId; path: Coord[] }
   | { type: 'hero.previewRoute'; heroId: HeroId; target: Coord }
@@ -377,7 +382,15 @@ Resource/item objects and entering a camp or neutral tile do not require a separ
 
 ```ts
 export type ServerMessage =
-  CommandRejectedMessage | CombatResolvedMessage | MatchEndedMessage
+  | CommandRejectedMessage
+  | CombatResolvedMessage
+  | MatchEndedMessage
+  | MatchStartFailedMessage
+
+// Both players stay in the lobby, unready: no valid map could be generated.
+export interface MatchStartFailedMessage {
+  type: 'match.startFailed'
+}
 
 export interface CommandRejectedMessage {
   type: 'command.rejected'
@@ -426,6 +439,8 @@ export interface MatchEndedMessage {
 }
 ```
 
+`lobby.configure` and `lobby.resetSettings` are accepted only in the lobby (`INVALID_PHASE` otherwise). A value that is unknown in type or outside its limits, including an odd artifact count, makes the whole command `INVALID_REQUEST`; a change that alters nothing is `ILLEGAL_ACTION`. A `lobby.ready` with `ready: true` and another `settingsRevision` than the current one is `STALE_STATE`. A higher revision is what confirms a change to the client. The types and limits are in `specs/004-lobby-game-settings/data-model.md`.
+
 Combat and match-end messages are delivered privately in a safe projection for the recipient. Battles between players use `battle.act`, the battle view in `PlayerView`, and `battle.ended` (see `specs/001-tactical-combat/contracts/battle-protocol.md`). `combat.resolved` stays for neutral fights. They must not reveal enemy data outside the player's visibility. If validation fails and the command was based on an older view, the error is `STALE_STATE`; otherwise, it is the specific error. A view version newer than the current one is `INVALID_REQUEST`. A rejected command has no effect, and the full state never appears in the error. The same `requestId` with the same payload does not reapply the effect; using it with a different payload produces `REQUEST_ID_REUSED`.
 
 ### Minimal room contract
@@ -440,6 +455,10 @@ export interface PublicRoomState {
   phase: GamePhase
   playerCount: number
   seats: Array<{ seat: 0 | 1; connected: boolean; ready: boolean }>
+  /** Of the running match, or for the next one; holds no map or opponent data. */
+  settings: MatchSettings
+  /** Starts at 0 in each room and rises with every change of the settings. */
+  settingsRevision: number
 }
 
 export interface ClientSynchronizedState {
@@ -459,7 +478,9 @@ export interface ClientSynchronizedState {
 Application
 ├── LobbyScreen
 │   ├── ConnectionBanner
+│   ├── Tabs (Players, Settings)
 │   ├── PlayerSeats
+│   ├── SettingsPanel (Game and Map groups; Reset to defaults)
 │   └── ReadyButton
 └── GameScreen
     ├── MapViewport (Phaser, portrait)
@@ -486,7 +507,7 @@ Application
 
 ### View states
 
-- **Connecting / lobby:** connection status, available places, readiness; the match does not start before both players are ready.
+- **Connecting / lobby:** connection status, available places, readiness; the match does not start before both players are ready. The Settings tab shows every value, its default and limits; switching tabs does not change readiness. A notice says when the settings changed or when no map could be made.
 - **Active turn:** map, resources, turn/week, selected hero/town, remaining movement points, readiness, and active routes.
 - **Movement preview:** the route and its total cost come from the server's `route.preview` answer; the available range is a local unit-step hint only, and it ignores movement costs. Approval occurs on the second tap.
 - **Movement in progress:** server-confirmed position animation; taps do not change the authoritative position.

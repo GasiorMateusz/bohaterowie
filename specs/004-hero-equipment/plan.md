@@ -30,7 +30,7 @@ camps may reward a level-3 one. All rules run on the server.
 | III. Smallest change             | Pass             | Existing pickup, drop, exchange, battle and map generation paths are extended.                     |
 | IV. Tested behavior              | Pass             | Each FR gets a domain test.                                                                        |
 | V. Strict types, explicit errors | Pass             | New commands return `Result` violations.                                                           |
-| POC: protected areas             | Pass with action | Protocol, balance and scope change as the owner decided; record in `docs/08` section 1.6 and `05`. |
+| POC: protected areas             | Pass with action | Protocol, balance and scope change as the owner decided; record in `docs/08` section 1.7 and `05`. |
 
 Re-check after design: unchanged. The project owner approved the artifact names and values in
 [data-model.md](data-model.md) on 2026-12-26; they are still to be recorded in `docs/08`.

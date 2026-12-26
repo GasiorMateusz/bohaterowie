@@ -2,7 +2,9 @@ import { matchMaker } from 'colyseus'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { createSettingsStore } from '../../application/game/index.js'
 import { defaultBalance } from '../../config/balance.js'
+import { defaultMatchSettings } from '../../config/match-settings.js'
 import {
   SessionRoom,
   type SessionRoomContext,
@@ -110,8 +112,9 @@ it('holds the result back until the next lobby is open', async () => {
       session: {
         balance: defaultBalance,
         clock,
-        engine,
+        createEngine: () => engine,
         log,
+        settings: createSettingsStore(defaultMatchSettings(defaultBalance)),
         createPlayerId: randomUUID,
         createResumeToken: randomUUID,
       },

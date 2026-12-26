@@ -20,6 +20,7 @@ export {
 export { obstacleShareRange } from './generation/fairness-check.js'
 export {
   generateWorld,
+  MapGenerationError,
   type GeneratedWorld,
 } from './generation/generate-world.js'
 export {

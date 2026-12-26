@@ -36,7 +36,12 @@ import {
   type ReadableStore,
 } from '../session/index.js'
 import { createElement } from '../ui/index.js'
-import { displayBalance, unitBattleOf } from './display-balance.js'
+import {
+  displayBalance,
+  displayMatchSettings,
+  matchDisplayBalance,
+  unitBattleOf,
+} from './display-balance.js'
 import type { UiController, UiState } from './ui-controller.js'
 
 const unitTypeIds: UnitTypeId[] = Object.keys(displayBalance.units)
@@ -51,6 +56,7 @@ export function mountOverlay(
   const lobby = createLobbyScreen(
     controls,
     window.location.origin + window.location.pathname,
+    displayMatchSettings,
   )
   const topHud = createTopHud()
   const mapNotices = createNotices(controls)
@@ -168,22 +174,23 @@ export function mountOverlay(
   const update = (app: AppState, local: UiState) => {
     const { view } = app
     const block = describeActionBlock(app)
+    const matchBalance = matchDisplayBalance(app.room)
     lobby.update(app)
-    topHud.update(describeTopHud(app, displayBalance))
+    topHud.update(describeTopHud(app, matchBalance))
     mapNotices.update(app)
     townNotices.update(app)
-    selection.update(describeSelection(app, local.interaction, displayBalance))
+    selection.update(describeSelection(app, local.interaction, matchBalance))
     bottomHud.update(
       describeBottomHud(
         app,
         local.interaction.selection,
         local.readyConfirmation,
         local.surrenderConfirmation,
-        displayBalance,
+        matchBalance,
       ),
     )
     town.update(
-      local.town && describeTown(app, local.town.counts, displayBalance),
+      local.town && describeTown(app, local.town.counts, matchBalance),
       local.town?.tab ?? 'garrison',
     )
     exchange.update(
@@ -202,7 +209,7 @@ export function mountOverlay(
         : describeHeroScreen(app, local.hero, displayBalance),
     )
     combat.update(describeCombat(app))
-    turnNotice.update(describeTurnNotice(app, local.seenTurn, displayBalance))
+    turnNotice.update(describeTurnNotice(app, local.seenTurn, matchBalance))
     const battle = describeBattle(app, local.battle)
     parent.classList.toggle('is-battle', battle !== null)
     battleHud.update(battle, app)

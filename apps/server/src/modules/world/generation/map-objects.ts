@@ -134,6 +134,26 @@ export function realizeContent(
   }
 }
 
+/** What a zone with these specs is worth, in the terms of `rewardValue`. */
+export function specsValue(
+  specs: readonly ContentSpec[],
+  unitStrength: Readonly<Record<UnitTypeId, number>>,
+  rules: MapRules,
+): number {
+  return specs.reduce((sum, spec) => {
+    switch (spec.kind) {
+      case 'resource':
+        return sum + spec.amount
+      case 'camp':
+        return sum + armyValue(toArmy(spec.reward), unitStrength)
+      case 'neutral':
+        return sum + resourceValue(rules.neutralGroups.reward)
+      case 'item':
+        return sum
+    }
+  }, 0)
+}
+
 /**
  * What an object is worth to the player who takes it: resource amounts, and
  * the strength of the units a camp gives. Items and other objects count as zero.
@@ -146,16 +166,9 @@ export function rewardValue(
     case 'resource':
       return object.amount
     case 'camp':
-      return object.reward.stacks.reduce(
-        (sum, { unitTypeId, count }) =>
-          sum + count * (unitStrength[unitTypeId] ?? 0),
-        0,
-      )
+      return armyValue(object.reward, unitStrength)
     case 'neutral':
-      return Object.values(object.reward).reduce(
-        (sum, amount) => sum + (amount ?? 0),
-        0,
-      )
+      return resourceValue(object.reward)
     default:
       return 0
   }
@@ -180,6 +193,23 @@ function campSpec(
   return givesArtifact
     ? { ...camp, reward: {}, artifactTypeId: pickOne(random, artifactTypes) }
     : { ...camp, reward: pickOne(random, rules.camps.rewards) }
+}
+
+function armyValue(
+  army: Army,
+  unitStrength: Readonly<Record<UnitTypeId, number>>,
+): number {
+  return army.stacks.reduce(
+    (sum, { unitTypeId, count }) =>
+      sum + count * (unitStrength[unitTypeId] ?? 0),
+    0,
+  )
+}
+
+function resourceValue(
+  amounts: Readonly<Partial<Record<ResourceType, number>>>,
+): number {
+  return Object.values(amounts).reduce((sum, amount) => sum + (amount ?? 0), 0)
 }
 
 function pileSpecs(

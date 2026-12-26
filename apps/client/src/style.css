@@ -111,7 +111,10 @@ canvas {
 .lobby {
   display: flex;
   flex-direction: column;
+  /* `safe` keeps the top reachable when the content is taller than the screen. */
+  /* The first line is for browsers without `safe`. */
   justify-content: center;
+  justify-content: safe center;
   gap: 24px;
 }
 
@@ -119,6 +122,67 @@ canvas {
   width: 100%;
   max-width: 420px;
   margin-inline: auto;
+}
+
+.lobby > * {
+  flex-shrink: 0;
+}
+
+.lobby .tabs {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.lobby__panel,
+.settings,
+.settings__list {
+  display: grid;
+  gap: 24px;
+}
+
+.setting {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.setting__heading {
+  margin: 0 0 12px;
+}
+
+.setting__label {
+  font-weight: 600;
+}
+
+.setting--changed .setting__select {
+  border-color: var(--text);
+  font-weight: 600;
+}
+
+.setting__select {
+  min-height: 48px;
+  min-width: 120px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-raised);
+  color: var(--text);
+  font: inherit;
+}
+
+.setting__select:focus-visible {
+  outline: 3px solid var(--text);
+  outline-offset: 2px;
+}
+
+.setting__select:disabled {
+  opacity: 0.5;
+  transition: opacity 0.1s 0.15s;
+}
+
+.setting__hint {
+  grid-column: 1 / -1;
+  color: var(--text-muted);
 }
 
 .lobby h1 {
@@ -147,7 +211,7 @@ canvas {
   display: grid;
   justify-items: center;
   gap: 8px;
-  margin: 0;
+  margin-block: 0;
   color: var(--text-muted);
 }
 
@@ -164,6 +228,10 @@ canvas {
   gap: 12px;
   padding: 0;
   list-style: none;
+}
+
+.lobby__notice {
+  text-align: center;
 }
 
 .lobby__error {

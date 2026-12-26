@@ -1,7 +1,9 @@
 import { expect, it } from 'vitest'
 import type { SerializedPlayerView } from '../../application/game/index.js'
-import { PlayerViewSchema } from './room-state.js'
-import { writePlayerView } from './write-room-state.js'
+import { defaultBalance } from '../../config/balance.js'
+import { defaultMatchSettings } from '../../config/match-settings.js'
+import { PlayerViewSchema, RoomStateSchema } from './room-state.js'
+import { writePlayerView, writePublicState } from './write-room-state.js'
 
 it('writes every field of a private view, also over an earlier one', () => {
   const earlier: SerializedPlayerView = {
@@ -33,4 +35,18 @@ it('writes every field of a private view, also over an earlier one', () => {
     writePlayerView(target, view)
     expect(target.toJSON()).toEqual(view)
   }
+})
+
+it('writes the match settings as JSON, with their revision', () => {
+  const settings = defaultMatchSettings(defaultBalance)
+  const target = new RoomStateSchema()
+  writePublicState(target, {
+    phase: 'lobby',
+    playerCount: 0,
+    seats: [],
+    settings,
+    settingsRevision: 3,
+  })
+  expect(target.settingsRevision).toBe(3)
+  expect(JSON.parse(target.settings)).toEqual(settings)
 })

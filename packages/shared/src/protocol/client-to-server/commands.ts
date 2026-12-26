@@ -1,6 +1,7 @@
 import type { ArtifactSlot, Coord } from '../common/entities.js'
 import type { BattleAction } from '../common/battle.js'
 import type { HeroId, ItemId, TownId, UnitTypeId } from '../common/ids.js'
+import type { MatchSettingChanges } from '../common/match-settings.js'
 
 export interface ClientCommandEnvelope {
   requestId: string
@@ -10,7 +11,11 @@ export interface ClientCommandEnvelope {
 }
 
 export type ClientCommand =
-  | { type: 'lobby.ready'; ready: boolean }
+  /** `settingsRevision`: that of the settings that the player has on screen. */
+  | { type: 'lobby.ready'; ready: boolean; settingsRevision: number }
+  /** Only the changed settings, so that two players do not overwrite each other. */
+  | { type: 'lobby.configure'; changes: MatchSettingChanges }
+  | { type: 'lobby.resetSettings' }
   | { type: 'turn.ready' }
   | { type: 'match.surrender' }
   /** The path starts with the first step, not with the current position. */
