@@ -97,6 +97,36 @@ describe('UiController', () => {
     expect(state().town).toEqual({ tab: 'garrison', counts: {} })
   })
 
+  it('opens the hero screen and sends equipment changes', () => {
+    ui.openHero('hero-1')
+    expect(state().hero).toBe('hero-1')
+    ui.equip('item-1')
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'hero.equip',
+      heroId: 'hero-1',
+      itemId: 'item-1',
+    })
+    ui.unequip('boots')
+    expect(send).toHaveBeenLastCalledWith({
+      type: 'hero.unequip',
+      heroId: 'hero-1',
+      slot: 'boots',
+    })
+    ui.closeHero()
+    expect(state().hero).toBeNull()
+  })
+
+  it('closes the hero screen of a hero that left the board', () => {
+    ui.openHero('hero-1')
+    const gone = {
+      ...createHero('hero-1', target, 0),
+      status: 'defeated' as const,
+      position: null,
+    }
+    showView({ ownPlayer: { ...start.ownPlayer, heroes: [gone] } })
+    expect(state().hero).toBeNull()
+  })
+
   it('leads from the slot of a missing hero to hiring', () => {
     const defeated = {
       ...createHero('hero-2', target, 0),

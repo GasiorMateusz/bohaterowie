@@ -72,8 +72,18 @@ const fixtures: Record<string, Fixture> = {
         ownPlayer: {
           heroes: [
             createHero('hero-1', beforeTown, 5, ['item-2', 'item-3']),
-            createHero('hero-2', inTown, 8, ['item-4', 'item-5']),
+            {
+              ...createHero('hero-2', inTown, 8, ['item-4', 'item-5']),
+              equipment: { helmet: 'item-1' },
+            },
           ],
+          artifacts: {
+            'item-1': 'horned-helm',
+            'item-2': 'leather-cap',
+            'item-3': 'battle-axe',
+            'item-4': 'crown-of-command',
+            'item-5': 'winged-boots',
+          },
         },
       }),
     )

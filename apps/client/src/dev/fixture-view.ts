@@ -101,6 +101,7 @@ export function createFixtureView(
         weeklyGrowth: { militia: 8, archer: 5, knight: 2 },
         availableRecruits: { militia: 8, archer: 5, knight: 2 },
       },
+      artifacts: {},
       ...options.ownPlayer,
     },
     visibleEnemies: options.visibleEnemies ?? [

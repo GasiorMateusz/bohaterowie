@@ -78,6 +78,17 @@ export function randomCommand(
       items,
     }
   }
+  if (choice < 54) {
+    const heroId = pick(heroIds)
+    const carried = state.heroes[heroId]?.inventory ?? []
+    return carried.length > 0 && random.integer(0, 2) > 0
+      ? { type: 'hero.equip', heroId, itemId: pick(carried) }
+      : {
+          type: 'hero.unequip',
+          heroId,
+          slot: pick(['helmet', 'boots'] as const),
+        }
+  }
   const heroId = pick(heroIds)
   const home = positionOfTown(state, townId)
   const enemyTown = positionOfTown(

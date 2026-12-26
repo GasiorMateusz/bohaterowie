@@ -16,6 +16,7 @@ const projection: PlayerProjection = {
     ready: false,
     resources: { gold: 20, wood: 10 },
     heroes: [],
+    artifacts: {},
     town: {
       id: 'town',
       ownerId: 'a',

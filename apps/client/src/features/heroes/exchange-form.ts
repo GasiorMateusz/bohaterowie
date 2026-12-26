@@ -10,6 +10,7 @@ import type {
   UnitTypeId,
 } from '@heroes/shared'
 import { basisOf, isStale, type ViewBasis } from '../../session/index.js'
+import { describeArtifact, type ArtifactCatalogue } from '../../ui/artifacts.js'
 import { heroName, unitName } from '../../ui/labels.js'
 
 /** A local plan for one `army.exchange`; nothing happens until it is sent. */
@@ -154,7 +155,11 @@ export interface ExchangeModel {
 export function describeExchange(
   form: ExchangeForm,
   view: PlayerView,
-  rules: { unitTypeIds: readonly UnitTypeId[]; inventoryLimit: number },
+  rules: {
+    unitTypeIds: readonly UnitTypeId[]
+    inventoryLimit: number
+    artifacts: ArtifactCatalogue
+  },
 ): ExchangeModel | null {
   const sides = readSides(form, view)
   if (sides === null) return null
@@ -182,11 +187,12 @@ export function describeExchange(
     source.inventory?.includes(itemId) !== form.items.includes(itemId)
   const allItems = [...(source.inventory ?? []), ...(target.inventory ?? [])]
   const canHoldItems = target.inventory !== null
-  const items = allItems.map((itemId, index): ExchangeRow => {
+  const items = allItems.map((itemId): ExchangeRow => {
     const isLeft = isWithSource(itemId)
+    const type = rules.artifacts[view.ownPlayer.artifacts[itemId] ?? '']
     return {
       key: itemId,
-      name: `Item ${index + 1}`,
+      name: type === undefined ? 'Unknown artifact' : describeArtifact(type),
       source: isLeft ? '1' : '0',
       target: isLeft ? '0' : '1',
       canGive: isLeft && canHoldItems,

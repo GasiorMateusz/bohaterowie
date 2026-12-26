@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { aPendingCommand, inMatch } from '../../dev/app-state.js'
 import { createFixtureView } from '../../dev/fixture-view.js'
 import type { AppState } from '../../session/index.js'
+import { artifacts } from '../../dev/artifact-fixture.js'
 import {
   describeBottomHud,
   describeTopHud,
@@ -88,7 +89,7 @@ describe('describeBottomHud', () => {
       { kind: 'hero', heroId: 'hero-2' },
       isAsking ? { since: 0 } : null,
       null,
-      { movementPerTurn: 8 },
+      { movementPerTurn: 8, artifacts },
     )
     if (model === null) throw new Error('There is no HUD')
     return model
@@ -98,6 +99,21 @@ describe('describeBottomHud', () => {
     expect(bottom(inMatch(view)).heroes).toMatchObject([
       { name: 'Hero 1', detail: '5/8 moves', isSelected: false },
       { name: 'Hero 2', detail: '8/8 moves', isSelected: true },
+    ])
+  })
+
+  it('counts the movement of worn boots, for that hero only', () => {
+    const { ownPlayer } = view
+    const heroes = ownPlayer.heroes.map((hero, index) =>
+      index === 0 ? { ...hero, equipment: { boots: 'b' } } : hero,
+    )
+    const booted = {
+      ...view,
+      ownPlayer: { ...ownPlayer, heroes, artifacts: { b: 'worn-boots' } },
+    }
+    expect(bottom(inMatch(booted)).heroes).toMatchObject([
+      { detail: '5/9 moves' },
+      { detail: '8/8 moves' },
     ])
   })
 

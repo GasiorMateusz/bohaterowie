@@ -28,7 +28,7 @@ const start = drawMatch({
     '.RN.I..W',
     'W..I.NR.',
     '.#.R...I',
-    '.C.I.#..',
+    '.K.I.#..',
     'I..W.I.B',
   ],
   heroes: { a1: [0, 0], b1: [7, 7] },
@@ -109,11 +109,14 @@ function totalOf(state: GameState, resource: ResourceType): number {
 }
 
 function itemsOf(state: GameState): string[] {
-  const onMap = Object.values(state.world.objects).flatMap((object) =>
-    object.kind === 'item' ? [object.itemId] : [],
-  )
+  const onMap = Object.values(state.world.objects).flatMap((object) => {
+    if (object.kind === 'item') return [object.itemId]
+    return object.kind === 'camp' && object.artifactId !== undefined
+      ? [object.artifactId]
+      : []
+  })
   const carried = Object.values(state.heroes).flatMap(
-    ({ inventory }) => inventory,
+    ({ inventory, equipment }) => [...inventory, ...Object.values(equipment)],
   )
   return [...onMap, ...carried].sort()
 }
@@ -237,7 +240,9 @@ it(
     expect([...accepted.keys()].sort()).toEqual([
       'army.exchange',
       'hero.buyBack',
+      'hero.equip',
       'hero.move',
+      'hero.unequip',
       'town.recruit',
       'turn.ready',
     ])

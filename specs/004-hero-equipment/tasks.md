@@ -57,14 +57,14 @@ values in the next fight and after the next turn change.
 **Independent test**: open the view of a hero with worn and carried artifacts; each appears in its
 place with its changes, and equip and unequip update it.
 
-- [ ] T024 [US2] Write failing tests in `server/application/match/project-player.test.ts` and `hidden-information.test.ts`: own artifact type ids present, type on visible item and camp tiles only, no equipment or ids of the opponent
-- [ ] T025 [US2] Add `OwnPlayerView.artifacts` and `artifactType` from contracts/protocol.md to `shared/common/{player-view,entities}.ts` and fill them in `server/application/match/project-player.ts`
-- [ ] T026 [US2] Add an `artifactOf(typeId)` lookup in `client/app/display-balance.ts` and a label helper for name, slot, level and changes in `client/ui/labels.ts`
-- [ ] T027 [P] [US2] Show name, slot and level, without changes, for artifact and artifact-camp tiles in `client/features/heroes/selection-view-model.ts` and `client/features/map/map-drawing.ts`, with tests beside them
-- [ ] T028 [P] [US2] Write `client/features/heroes/hero-view-model.ts` and `hero-view-model.test.ts`: six slots, carried artifacts, summed changes, which actions are enabled and why not
-- [ ] T029 [US2] Build `client/features/heroes/hero-screen.ts` (simple silhouette and six slots, portrait phone layout, styles beside the existing ones) and export it from `client/features/heroes/index.ts`
-- [ ] T030 [US2] Add the "Hero" action in `client/features/heroes/selection-view-model.ts` and wire opening, closing, equip and unequip in `client/app/ui-controller.ts` and `client/app/overlay.ts`, with a test in `ui-controller.test.ts`
-- [ ] T031 [US2] Show the hero's own movement maximum instead of `movementPerTurn` in `client/features/heroes/selection-view-model.ts` and `client/features/hud/hud-view-model.ts`, with tests
+- [x] T024 [US2] Write failing tests in `server/application/match/project-player.test.ts` and `hidden-information.test.ts`: own artifact type ids present, type on visible item and camp tiles only, no equipment or ids of the opponent
+- [x] T025 [US2] Add `OwnPlayerView.artifacts` and `artifactType` from contracts/protocol.md to `shared/common/{player-view,entities}.ts` and fill them in `server/application/match/project-player.ts`
+- [x] T026 [US2] Add an `artifactOf(typeId)` lookup in `client/app/display-balance.ts` and a label helper for name, slot, level and changes in `client/ui/labels.ts`
+- [x] T027 [P] [US2] Show name, slot and level, without changes, for artifact and artifact-camp tiles in `client/features/heroes/selection-view-model.ts` and `client/features/map/map-drawing.ts`, with tests beside them
+- [x] T028 [P] [US2] Write `client/features/heroes/hero-view-model.ts` and `hero-view-model.test.ts`: six slots, carried artifacts, summed changes, which actions are enabled and why not
+- [x] T029 [US2] Build `client/features/heroes/hero-screen.ts` (simple silhouette and six slots, portrait phone layout, styles beside the existing ones) and export it from `client/features/heroes/index.ts`
+- [x] T030 [US2] Add the "Hero" action in `client/features/heroes/selection-view-model.ts` and wire opening, closing, equip and unequip in `client/app/ui-controller.ts` and `client/app/overlay.ts`, with a test in `ui-controller.test.ts`
+- [x] T031 [US2] Show the hero's own movement maximum instead of `movementPerTurn` in `client/features/heroes/selection-view-model.ts` and `client/features/hud/hud-view-model.ts`, with tests
 
 **Checkpoint**: the feature is playable on a phone.
 
@@ -73,14 +73,14 @@ place with its changes, and equip and unequip update it.
 **Goal**: carried artifacts move in the exchange, by name, with a limit of 6.
 **Independent test**: two adjacent heroes exchange one carried artifact and the receiver equips it.
 
-- [ ] T032 [US3] Add tests in `server/application/match/town-and-exchange.test.ts` and `conservation.test.ts`: a worn id cannot be transferred, limit 6, garrison refused, no id lost or duplicated by equip, swap or exchange
-- [ ] T033 [US3] Show artifact names, slot and level instead of `Item n` in `client/features/heroes/exchange-form.ts`, with tests in `exchange-form.test.ts`
+- [x] T032 [US3] Add tests in `server/application/match/town-and-exchange.test.ts` and `conservation.test.ts`: a worn id cannot be transferred, limit 6, garrison refused, no id lost or duplicated by equip, swap or exchange
+- [x] T033 [US3] Show artifact names, slot and level instead of `Item n` in `client/features/heroes/exchange-form.ts`, with tests in `exchange-form.test.ts`
 
 ## Phase 6: Polish
 
 - [ ] T034 [P] Update scope, contracts and the items rules in `docs/05_implementation_plan.md`
-- [ ] T035 [P] Add `hero.equip` and `hero.unequip` to the random commands in `server/tests/support/random-command.ts`
-- [ ] T036 Run `npm run check` and `npm run build` from the root `package.json`
+- [x] T035 [P] Add `hero.equip` and `hero.unequip` to the random commands in `server/tests/support/random-command.ts`
+- [x] T036 Run `npm run check` and `npm run build` from the root `package.json`
 - [ ] T037 Run the two-phone scenario in quickstart.md and record the result in `docs/10_implementation_progress.md`
 - [ ] T038 Have a reviewer with fresh context compare the diff with plan.md and fix confirmed problems
 

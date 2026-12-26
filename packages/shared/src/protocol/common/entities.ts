@@ -87,8 +87,11 @@ export type MapObject =
       cleared: boolean
       /** The artifact that the camp gives instead of units; `reward` is empty. */
       artifactId?: ItemId
+      /** Set in player views only. */
+      artifactType?: string
     }
-  | { kind: 'item'; itemId: ItemId }
+  /** `artifactType` is set in player views only. */
+  | { kind: 'item'; itemId: ItemId; artifactType?: string }
   | {
       kind: 'neutral'
       army: Army

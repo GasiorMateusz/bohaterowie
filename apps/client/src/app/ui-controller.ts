@@ -1,5 +1,6 @@
 import type {
   ArmyEndpoint,
+  ArtifactSlot,
   Coord,
   HeroId,
   ItemId,
@@ -47,6 +48,8 @@ export interface UiState {
   interaction: MapInteraction
   town: { tab: TownTab; counts: RecruitCounts } | null
   exchange: ExchangeForm | null
+  /** The hero whose screen is open. */
+  hero: HeroId | null
   readyConfirmation: ReadyConfirmation | null
   surrenderConfirmation: number | null
   /** The last turn whose start notice the player dismissed. */
@@ -58,6 +61,7 @@ export const initialUiState: UiState = {
   interaction: noInteraction,
   town: null,
   exchange: null,
+  hero: null,
   readyConfirmation: null,
   surrenderConfirmation: null,
   seenTurn: null,
@@ -102,6 +106,11 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
     ...ui,
     interaction: reconcileInteraction(ui.interaction, app),
     exchange: ui.exchange && reconcileExchange(ui.exchange, view),
+    hero: view.ownPlayer.heroes.some(
+      ({ id, status }) => id === ui.hero && status === 'active',
+    )
+      ? ui.hero
+      : null,
     readyConfirmation:
       view.ownPlayer.ready || status.kind !== 'match'
         ? null
@@ -113,6 +122,7 @@ export function reconcileUi(ui: UiState, app: AppState): UiState {
   const isUnchanged =
     next.interaction === ui.interaction &&
     next.exchange === ui.exchange &&
+    next.hero === ui.hero &&
     next.readyConfirmation === ui.readyConfirmation &&
     next.surrenderConfirmation === ui.surrenderConfirmation &&
     next.battle === ui.battle
@@ -256,6 +266,28 @@ export class UiController {
 
   closeExchange(): void {
     this.#change({ exchange: null })
+  }
+
+  openHero(heroId: HeroId): void {
+    this.#change({ hero: heroId })
+  }
+
+  closeHero(): void {
+    this.#change({ hero: null })
+  }
+
+  equip(itemId: ItemId): void {
+    const { hero } = this.#store.getState()
+    if (hero !== null) {
+      this.#controls.send({ type: 'hero.equip', heroId: hero, itemId })
+    }
+  }
+
+  unequip(slot: ArtifactSlot): void {
+    const { hero } = this.#store.getState()
+    if (hero !== null) {
+      this.#controls.send({ type: 'hero.unequip', heroId: hero, slot })
+    }
   }
 
   pressReady(): void {

@@ -135,6 +135,7 @@ export function createFakeEngine(): FakeEngine {
           ready: state.turns.ready[playerId] ?? false,
           resources,
           heroes: [],
+          artifacts: {},
           town: {
             id: townId,
             ownerId: playerId,

@@ -502,3 +502,29 @@ it('hides everything that happens in a distant town', () => {
     )
   }
 })
+
+describe('exchanging artifacts', () => {
+  const wearing = withHero(start, 'a1', {
+    inventory: ['i1'],
+    equipment: { helmet: 'i2' },
+  })
+
+  it('refuses a worn artifact', () => {
+    const order = exchange(hero('a1'), hero('a2'), [], [giveItem('i2')])
+    expect(executeCommand(wearing, 'a', order, rules)).toMatchObject({
+      ok: false,
+      violation: { code: 'ILLEGAL_ACTION' },
+    })
+  })
+
+  it('lets a hero that wears artifacts still carry 6', () => {
+    const full = withHero(wearing, 'a2', {
+      inventory: ['i3', 'i4', 'i5', 'i6', 'i7'],
+      equipment: { helmet: 'i8' },
+    })
+    const order = exchange(hero('a1'), hero('a2'), [], [giveItem('i1')])
+    const after = execute(full, 'a', order)
+    expect(after.heroes.a2?.inventory).toHaveLength(6)
+    expect(after.heroes.a1?.equipment).toEqual({ helmet: 'i2' })
+  })
+})
