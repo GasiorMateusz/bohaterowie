@@ -78,7 +78,7 @@ When two of the player's heroes meet, the player moves carried artifacts from on
 - A movement change takes effect when the hero's movement is next renewed, so swapping or passing boots cannot give extra movement in the same turn.
 - Equipment cannot be changed while the hero is in a battle. A rejected change leaves everything as it was.
 
-- If the hero clearing a camp has a full inventory, the camp's artifact is left on the map next to the hero by the existing drop rule.
+- If the hero clearing a camp has a full inventory, the camp's artifact is left on the camp's tile, where the hero now stands, like any item that does not fit.
 
 ## Requirements _(mandatory)_
 
